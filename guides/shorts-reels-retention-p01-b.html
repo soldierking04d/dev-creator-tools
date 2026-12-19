@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix a loop that changes direction at the cut</title>
+<meta name="description" content="Use FFmpeg and Python to track four decoded frames around a loop seam. A two-pixel step can hide a sudden reversal.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-b.html">
+<style>
+:root{color-scheme:dark;--bg:#101722;--panel:#16212f;--line:#314054;--text:#d0dae7;--muted:#a3b4c9;--bright:#f4f8ff;--mint:#69e3c2;--blue:#a8baff;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:2rem}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffcf86;outline-offset:4px}
+.skip{position:absolute;top:-100px;padding:8px;background:var(--bg)}
+.skip:focus{top:0}
+header{border-bottom:1px solid var(--line)}
+.top,.layout{max-width:1176px;padding:0 40px;margin:auto}
+.top,.brand,.snippet figcaption,.charthead,button{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top{height:72px}
+.brand{color:var(--bright);font-weight:700;letter-spacing:-.03em;font-size:19px}
+.brand svg{color:var(--mint)}
+.brand small{border-left:1px solid var(--line);padding-left:15px;letter-spacing:0;color:var(--muted);font-weight:450;font-size:15px}
+.top>a{font:13px var(--mono);text-decoration:none}
+.layout{display:grid;grid-template-columns:222px minmax(0,774px);gap:clamp(36px,6vw,84px);padding-top:54px;padding-bottom:72px}
+nav{align-self:start;position:sticky;top:28px;max-height:94vh;overflow:auto}
+.eyebrow,nav h2,.charthead,section>small{font:600 12px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mint)}
+nav h2{font-size:11px;color:var(--muted);margin:0 0 13px;padding:0 10px}
+nav a{display:flex;gap:12px;color:var(--text);font-size:14px;line-height:1.5;text-decoration:none;padding:10px;border-radius:6px}
+nav a span{font:12px/1.75 var(--mono);color:var(--muted)}
+nav a:hover{background:var(--panel)}
+nav [aria-current],nav [aria-current] span{background:#173534;color:var(--mint)}
+.index{margin-top:30px;padding-top:29px;border-top:1px solid var(--line)}
+main{min-width:0}
+h1,h2,strong,summary,th{color:var(--bright)}
+h1{font-size:clamp(38px,4.3vw,57px);line-height:1.09;letter-spacing:-.045em;margin:17px 0 19px;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,33px);line-height:1.2;letter-spacing:-.025em;text-wrap:balance;margin:8px 0 20px}
+.lead{font-size:clamp(19px,2vw,21px);line-height:1.55;color:#b7c6d9;margin:0}
+.eyebrow span{color:var(--muted)}
+figure{margin:26px 0;border-radius:12px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.chart{margin:32px 0 0;background:linear-gradient(120deg,#162632,#182131)}
+.charthead{padding:19px 23px 0;color:var(--bright);letter-spacing:.04em}
+.charthead span{color:var(--muted);font-weight:400;font-size:11px}
+.chart>svg{display:block;width:100%;max-width:680px;margin:auto;font:14px var(--mono);fill:var(--muted)}
+.chart figcaption{font-size:15px;line-height:1.5;border-top:1px solid var(--line);padding:14px 23px}
+section,footer{margin-top:44px;padding-top:37px;border-top:1px solid var(--line)}
+article>section:first-of-type{border:0;padding-top:0}
+p,ol,table{margin:17px 0}
+ol{padding-left:24px}
+li{margin:12px 0;padding-left:4px}
+li::marker{font-weight:bold;color:var(--mint)}
+table{width:100%;border-spacing:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;line-height:1.5;font-size:15px}
+td,th{text-align:left;vertical-align:top;padding:13px 15px;overflow-wrap:anywhere}
+thead{background:#1c2a3b}
+tbody th{width:23%}
+tbody :is(td,th){border-top:1px solid var(--line)}
+.note{padding:16px 20px;border-left:3px solid var(--mint);background:#132c31;border-radius:0 8px 8px 0;font-size:16px}
+.snippet{background:#0a101a}
+.snippet figcaption{padding:10px 15px 10px 19px;font-size:14px;line-height:1.45;background:var(--panel);border-bottom:1px solid var(--line)}
+.snippet b{font:600 13px var(--mono);color:var(--mint);margin-right:13px}
+button{font:500 13px/1.3 var(--mono);gap:6px;cursor:pointer;background:#233447;border:1px solid #43546b;color:var(--bright);padding:9px 11px;border-radius:7px}
+button:hover{border-color:var(--mint)}
+button svg{fill:none;stroke:currentColor;stroke-width:1.6}
+pre{overflow:auto;margin:0;padding:20px;line-height:1.65;tab-size:4;font-size:14px;color:#d2e5fa}
+code{font-family:var(--mono)}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--mint)}
+details p{margin-bottom:0}
+.links{display:grid;gap:10px;font-size:15px}
+footer p{color:var(--muted);font-size:15px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.tools a{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:15px;color:var(--text);text-decoration:none;gap:8px}
+.tools a:hover{border-color:var(--mint)}
+.tools a:first-child{grid-column:1/-1;background:var(--mint);color:#0c2326;font-weight:bold}
+@media(max-width:900px){
+.layout{display:block;max-width:810px;padding-top:24px}
+nav{position:static;display:flex;gap:5px;margin-bottom:30px;max-height:none;overflow:visible}
+nav a{flex:1;justify-content:center;background:var(--panel);gap:6px}
+nav h2,.index{display:none}
+}
+@media(max-width:620px){
+body{font-size:16px}.layout,.top{padding-left:18px;padding-right:18px}
+.top{height:60px}.brand small,nav a span{display:none}
+.brand{font-size:17px;gap:7px}.top>a{font-size:12px}
+nav a{padding:9px 4px;text-align:center;align-items:center;line-height:1.3;font-size:13px}
+h1{font-size:clamp(32px,9vw,42px)}
+.eyebrow{font-size:11px}.eyebrow span{display:block}
+.charthead{padding:15px 12px 0;font-size:11px;flex-wrap:wrap;gap:4px}.charthead span{font-size:10px}
+.chart figcaption{padding:13px;font-size:14px}
+.chart>svg{font-size:21px}
+table{font-size:14px;table-layout:fixed}
+td,th{padding:10px 7px}
+thead th:first-child{width:25%}
+.snippet figcaption{padding:10px 12px}.snippet b{display:block;font-size:12px;margin-bottom:3px}
+button{min-height:44px}pre{padding:14px;font-size:13px}
+.tools{grid-template-columns:1fr}section,footer{margin-top:34px;padding-top:28px}
+}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Fix a loop that changes direction at the cut",
+  "description": "Use FFmpeg and Python to track four decoded frames around a loop seam. A two-pixel step can hide a sudden reversal.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-b.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-b.html",
+  "inLanguage": "en",
+  "articleSection": "Loop seams",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  }
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-b.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Should the first and last frames be identical?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For continuous travel, the first frame should be the next natural sample after the last. Repeating an identical sample can add a pause. A deliberately static hold is a different case."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a dissolve hide a reversal?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It can trade a sharp turn for two overlapping outlines. Inspect the moving edge at full size before accepting a dissolve."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why use four frames instead of three?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Four samples give one incoming step, the step across the boundary and one outgoing step. Dropping either outside sample hides one side of the motion."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="top"><div class="brand"><svg width="29" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" d="M2 10 16 3 30 10 16 17Z M2 16 16 23 30 16 M2 22 16 29 30 22"/></svg>StackCheck <small>Engineering guides</small></div><a href="#tools">Tools &amp; kits ↓</a></div></header>
+<div class="layout">
+<nav aria-label="Short video field guides"><h2>Short video · Vol. 01</h2><a href="shorts-reels-retention-p01-a.html"><span>01A</span>Hook velocity</a><a href="shorts-reels-retention-p01-b.html" aria-current="page"><span>01B</span>Loop seams</a><a href="shorts-reels-retention-p01-c.html"><span>01C</span>Sandbox diagnosis</a>
+<div class="index"><h2>On this page</h2><a href="#trace"><span>01</span>Identify the fault</a><a href="#build"><span>02</span>Build the failure</a><a href="#decode"><span>03</span>Inspect the join</a><a href="#repair"><span>04</span>Choose an out-point</a><a href="#delivery"><span>05</span>Isolate playback</a><a href="#faq">Common questions</a><a href="#sources">Documentation</a></div></nav>
+<main id="guide"><article>
+<div class="eyebrow">Guide 01B / Loop seams <span>· FFmpeg + Python</span></div>
+<h1>Fix a loop that changes direction at the cut</h1><p class="lead">Use FFmpeg and Python to track four decoded frames around a loop seam. A two-pixel step can hide a sudden reversal.</p>
+<figure class="chart"><div class="charthead">Motion across the splice<span>Sample data</span></div>
+<svg viewBox="0 0 640 224" role="img" aria-label="A dashed line marks each cut. The half cycle dips then reverses. The complete cycle continues upward on the position graph."><text x="160" y="29" fill="#a8baff" text-anchor="middle">Half cycle</text><path d="M160 44v117" stroke="#73879d" stroke-dasharray="4 5"/><polyline points="55,53 125,90 195,127 265,90" fill="none" stroke="#a8baff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="55" cy="53" r="5" fill="#a8baff"/><circle cx="125" cy="90" r="5" fill="#a8baff"/><circle cx="195" cy="127" r="5" fill="#a8baff"/><circle cx="265" cy="90" r="5" fill="#a8baff"/><text x="55" y="184" fill="#aec0d5" text-anchor="middle">36</text><text x="125" y="184" fill="#aec0d5" text-anchor="middle">34</text><text x="195" y="184" fill="#aec0d5" text-anchor="middle">32</text><text x="265" y="184" fill="#aec0d5" text-anchor="middle">34</text><text x="160" y="209" fill="#aec0d5" text-anchor="middle">x position · px</text><text x="480" y="29" fill="#69e3c2" text-anchor="middle">Full cycle</text><path d="M480 44v117" stroke="#73879d" stroke-dasharray="4 5"/><polyline points="375,149 445,117 515,85 585,53" fill="none" stroke="#69e3c2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="375" cy="149" r="5" fill="#69e3c2"/><circle cx="445" cy="117" r="5" fill="#69e3c2"/><circle cx="515" cy="85" r="5" fill="#69e3c2"/><circle cx="585" cy="53" r="5" fill="#69e3c2"/><text x="375" y="184" fill="#aec0d5" text-anchor="middle">28</text><text x="445" y="184" fill="#aec0d5" text-anchor="middle">30</text><text x="515" y="184" fill="#aec0d5" text-anchor="middle">32</text><text x="585" y="184" fill="#aec0d5" text-anchor="middle">34</text><text x="480" y="209" fill="#aec0d5" text-anchor="middle">x position · px</text></svg><figcaption>The stripe moves two pixels at both joins. Only the full cycle continues in the same direction after the cut.</figcaption></figure>
+<section id="trace"><small>01 / Identify the fault</small><h2>Why two matching endpoints can still look wrong</h2>
+<p>On a looping Short, Reel or TikTok, a fingertip drags a slider to the right. On replay it appears to tap the handle backward for an instant. Pausing on the last and first frames shows almost no gap. The missing evidence is the direction of travel on either side.</p>
+<p>Pick a small high-contrast feature that remains visible at the cut. Record its horizontal coordinate in the penultimate frame, last frame, first frame and second frame. Subtract adjacent positions in that order. The middle difference crosses the splice. The outer differences show what the motion was doing before and after it.</p><table><thead><tr><th scope="col">Four x positions</th><th scope="col">Steps in pixels</th><th scope="col">Reading</th></tr></thead><tbody><tr><th scope="row">36, 34 | 32, 34</th><td>−2, −2, +2</td><td>Leftward motion reverses just after the join.</td></tr><tr><th scope="row">28, 30 | 32, 34</th><td>+2, +2, +2</td><td>The stripe keeps moving right.</td></tr><tr><th scope="row">28, 30 | 30, 32</th><td>+2, 0, +2</td><td>A repeated endpoint inserts a hold.</td></tr></tbody></table>
+<p>A still image comparison gives the first two rows the same absolute join distance. It cannot distinguish them. For a deliberate turn, check whether the object slows into it. A sign change near zero speed can be exactly right.</p></section>
+<section id="build"><small>02 / Build the failure</small><h2>Cut a known motion at the wrong phase</h2>
+<p>Use FFmpeg with the lavfi input and FFV1 encoder, plus Python 3.10 or later. Run the four blocks in order in one empty directory. Each FFmpeg command refuses to overwrite an existing file. The fixture is silent so audio cannot mask the visual fault.</p>
+<p>This first pass draws a one-pixel stripe on a 64 × 96 gray canvas at 30 fps. The stripe moves 18 pixels either side of center. Its period is 60 frames. The sample at frame 60 would duplicate frame zero.</p><figure class="snippet"><figcaption><span><b>FFmpeg</b> Generate one full cycle</span><button type="button" data-copy="b1" aria-label="Copy generate one full cycle" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Generate one full cycle"><code id="b1" class="language-bash">ffmpeg -v error -n -f lavfi -i "nullsrc=s=64x96:r=30:d=2" \
+  -vf "format=gray,geq=lum='if(eq(X,round(32+18*sin(2*PI*N/60))),235,16)'" \
+  -an -c:v ffv1 cycle.mkv</code></pre></figure>
+<p>Now retain frames 0 through 29. The exclusive end index is 30. Halfway through the sine wave, the stripe approaches the center from the right. On restart it leaves toward the right again. Resetting timestamps sets the origin of the clip. It cannot correct this phase mismatch.</p><figure class="snippet"><figcaption><span><b>FFmpeg</b> Reproduce the bounce</span><button type="button" data-copy="b2" aria-label="Copy reproduce the bounce" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Reproduce the bounce"><code id="b2" class="language-bash">ffmpeg -v error -n -i cycle.mkv \
+  -vf "trim=end_frame=30,setpts=PTS-STARTPTS" \
+  -an -c:v ffv1 bounce.mkv</code></pre></figure><aside class="note"><strong>Why lossless?</strong> A gray FFV1 master preserves the unique brightest pixel. A delivery encode may blur the stripe across multiple pixels and turn an exact lookup into an ambiguous one.</aside></section>
+<section id="decode"><small>03 / Inspect the join</small><h2>Measure decoded pixels, including the wrap</h2>
+<p>The detector below is specific to this marker. It requests one byte per grayscale pixel and reads the top row of each decoded frame. A tie raises an error instead of silently picking the left edge of a blurred feature.</p><figure class="snippet"><figcaption><span><b>Python 3</b> Trace the stripe across the cut</span><button type="button" data-copy="b3" aria-label="Copy trace the stripe across the cut" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Trace the stripe across the cut"><code id="b3" class="language-python">import subprocess
+from itertools import pairwise
+
+for path in ("bounce.mkv", "cycle.mkv"):
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", path, "-map", "0:v:0",
+        "-pix_fmt", "gray", "-f", "rawvideo", "pipe:1"
+    ])
+    frame = 64 * 96
+    if len(raw) % frame or len(raw) &lt; 4 * frame:
+        raise ValueError("Unexpected frame buffer")
+    x = []
+    for offset in range(0, len(raw), frame):
+        row = raw[offset:offset + 64]
+        if row.count(max(row)) != 1:
+            raise ValueError("No unique marker")
+        x.append(row.index(max(row)))
+    window = x[-2:] + x[:2]
+    print(path, len(x), window, [b-a for a, b in pairwise(window)])</code></pre></figure>
+<p>Expect 30 frames in the short cut and 60 in the full cycle. The cut produces <strong>−2, −2, +2</strong>. The full cycle gives <strong>+2, +2, +2</strong>. Both have an absolute seam step of two pixels. At 30 fps the short cut switches from −60 to +60 pixels per second in one frame interval.</p>
+<p>On your own footage, advance a frame at a time in the decoded export. Track a landmark against a fixed reference, such as the slider handle relative to the rail. With camera motion, subtract the movement of a nearby stationary point. With diagonal motion, record both coordinates. A negative dot product between consecutive displacement vectors indicates a turn greater than 90° when both vectors have nonzero length.</p></section>
+<section id="repair"><small>04 / Choose an out-point</small><h2>Repair the motion and check two internal joins</h2>
+<p>Keep the full cycle, frames 0 through 59. Do not append the return-to-center sample. In a real edit, search nearby out-points for the expected next position <strong>and</strong> direction. For a locked one-second slot, plan a full action in that second. Extending this half-cycle to two seconds by slowing it down would preserve the reversal.</p><figure class="snippet"><figcaption><span><b>FFmpeg</b> Bake three passes into a preview</span><button type="button" data-copy="b4" aria-label="Copy bake three passes into a preview" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Bake three passes into a preview"><code id="b4" class="language-bash">ffmpeg -v error -n -stream_loop 2 -i cycle.mkv \
+  -vf "setpts=N/(30*TB),scale=320:480:flags=neighbor" \
+  -an -c:v ffv1 review.mkv</code></pre></figure>
+<p>The input plays once plus two repeats. This 320 × 480 inspection file has 180 frames. Nearest-neighbor scaling enlarges the stripe without smoothing it. Inspect frame pairs 59→60 and 119→120, then watch at normal speed. The internal joins need no player seek, so they isolate the edit from restart behavior.</p><aside class="note"><strong>Timebase check.</strong> The preview rebuilds a constant 30 fps timeline for this fixture. With variable frame rate material, measure displacement over actual presentation intervals and use the duration of the last frame for the wrap. Preserve the original timing during diagnosis.</aside></section>
+<section id="delivery"><small>05 / Isolate playback</small><h2>What to do when the master passes</h2><table><thead><tr><th scope="col">Observation</th><th scope="col">Isolating test</th><th scope="col">Next change</th></tr></thead><tbody><tr><th scope="row">Both internal joins jump</th><td>Track a second landmark on another depth plane.</td><td>If only the background jumps, match camera position or choose a motivated cut.</td></tr><tr><th scope="row">Only the player restart stalls</th><td>Play the same file in two local players and compare the baked joins.</td><td>Investigate buffering and restart behavior before trimming more frames.</td></tr><tr><th scope="row">Only the encoded copy jumps</th><td>Compare decoded presentation times and frame counts with the master.</td><td>Find a dropped or duplicated frame at cadence conversion.</td></tr><tr><th scope="row">Only sound reveals the cut</th><td>Mute playback, then inspect the last and first waveform cycles.</td><td>Match phase and level or audition a short audio-only crossfade.</td></tr></tbody></table>
+<p>A passing marker test covers that feature alone. Watch the full composition for exposure changes, text popping on and off, hand occlusions and background parallax. If a platform rendition differs from the local export, preserve both examples with their timestamps before changing the master.</p></section>
+
+<section id="faq"><h2>Common questions</h2><details><summary>Should the first and last frames be identical?</summary><p>For continuous travel, the first frame should be the next natural sample after the last. Repeating an identical sample can add a pause. A deliberately static hold is a different case.</p></details><details><summary>Can a dissolve hide a reversal?</summary><p>It can trade a sharp turn for two overlapping outlines. Inspect the moving edge at full size before accepting a dissolve.</p></details><details><summary>Why use four frames instead of three?</summary><p>Four samples give one incoming step, the step across the boundary and one outgoing step. Dropping either outside sample hides one side of the motion.</p></details></section>
+<section id="sources"><h2>Documentation</h2><div class="links"><a href="https://ffmpeg.org/ffmpeg-filters.html#geq">FFmpeg filters · geq, trim and setpts ↗</a><a href="https://ffmpeg.org/ffmpeg.html#Main-options">FFmpeg input options · stream_loop ↗</a></div></section>
+</article>
+<footer id="tools"><h2>Tools &amp; kits</h2><p>Explore the browser tools or browse the optional Gumroad kits. All examples above run without a purchase.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-b&amp;utm_content=tools">Open StackCheck tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-b&amp;utm_content=xrsiz">Short-video troubleshooting kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-b&amp;utm_content=ayazln">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-b&amp;utm_content=wahvap">Agent memory kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-b&amp;utm_content=mskxvc">Payment ledger starter kit<span aria-hidden="true">↗</span></a></div></footer>
+</main></div>
+<script>
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(timer);
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>

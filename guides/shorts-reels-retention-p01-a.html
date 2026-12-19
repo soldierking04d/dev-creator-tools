@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Where does your short lose viewers in the first 3 seconds?</title>
+<meta name="description" content="Measure hook velocity one second at a time. Two edits can hold 56.7% of starts at three seconds and still need different cuts.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-a.html">
+<style>
+:root{color-scheme:dark;--bg:#101722;--panel:#16212f;--line:#314054;--text:#d0dae7;--muted:#a3b4c9;--bright:#f4f8ff;--mint:#69e3c2;--blue:#a8baff;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:2rem}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffcf86;outline-offset:4px}
+.skip{position:absolute;top:-100px;padding:8px;background:var(--bg)}
+.skip:focus{top:0}
+header{border-bottom:1px solid var(--line)}
+.top,.layout{max-width:1176px;padding:0 40px;margin:auto}
+.top,.brand,.snippet figcaption,.charthead,button{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.top{height:72px}
+.brand{color:var(--bright);font-weight:700;letter-spacing:-.03em;font-size:19px}
+.brand svg{color:var(--mint)}
+.brand small{border-left:1px solid var(--line);padding-left:15px;letter-spacing:0;color:var(--muted);font-weight:450;font-size:15px}
+.top>a{font:13px var(--mono);text-decoration:none}
+.layout{display:grid;grid-template-columns:222px minmax(0,774px);gap:clamp(36px,6vw,84px);padding-top:54px;padding-bottom:72px}
+nav{align-self:start;position:sticky;top:28px;max-height:94vh;overflow:auto}
+.eyebrow,nav h2,.charthead,section>small{font:600 12px/1.6 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mint)}
+nav h2{font-size:11px;color:var(--muted);margin:0 0 13px;padding:0 10px}
+nav a{display:flex;gap:12px;color:var(--text);font-size:14px;line-height:1.5;text-decoration:none;padding:10px;border-radius:6px}
+nav a span{font:12px/1.75 var(--mono);color:var(--muted)}
+nav a:hover{background:var(--panel)}
+nav [aria-current],nav [aria-current] span{background:#173534;color:var(--mint)}
+.index{margin-top:30px;padding-top:29px;border-top:1px solid var(--line)}
+main{min-width:0}
+h1,h2,strong,summary,th{color:var(--bright)}
+h1{font-size:clamp(38px,4.3vw,57px);line-height:1.09;letter-spacing:-.045em;margin:17px 0 19px;text-wrap:balance}
+h2{font-size:clamp(26px,3vw,33px);line-height:1.2;letter-spacing:-.025em;text-wrap:balance;margin:8px 0 20px}
+.lead{font-size:clamp(19px,2vw,21px);line-height:1.55;color:#b7c6d9;margin:0}
+.eyebrow span{color:var(--muted)}
+figure{margin:26px 0;border-radius:12px;background:var(--panel);border:1px solid var(--line);overflow:hidden}
+.chart{margin:32px 0 0;background:linear-gradient(120deg,#162632,#182131)}
+.charthead{padding:19px 23px 0;color:var(--bright);letter-spacing:.04em}
+.charthead span{color:var(--muted);font-weight:400;font-size:11px}
+.chart>svg{display:block;width:100%;max-width:680px;margin:auto;font:14px var(--mono);fill:var(--muted)}
+.chart figcaption{font-size:15px;line-height:1.5;border-top:1px solid var(--line);padding:14px 23px}
+section,footer{margin-top:44px;padding-top:37px;border-top:1px solid var(--line)}
+article>section:first-of-type{border:0;padding-top:0}
+p,ol,table{margin:17px 0}
+ol{padding-left:24px}
+li{margin:12px 0;padding-left:4px}
+li::marker{font-weight:bold;color:var(--mint)}
+table{width:100%;border-spacing:0;border:1px solid var(--line);border-radius:9px;overflow:hidden;line-height:1.5;font-size:15px}
+td,th{text-align:left;vertical-align:top;padding:13px 15px;overflow-wrap:anywhere}
+thead{background:#1c2a3b}
+tbody th{width:23%}
+tbody :is(td,th){border-top:1px solid var(--line)}
+.note{padding:16px 20px;border-left:3px solid var(--mint);background:#132c31;border-radius:0 8px 8px 0;font-size:16px}
+.snippet{background:#0a101a}
+.snippet figcaption{padding:10px 15px 10px 19px;font-size:14px;line-height:1.45;background:var(--panel);border-bottom:1px solid var(--line)}
+.snippet b{font:600 13px var(--mono);color:var(--mint);margin-right:13px}
+button{font:500 13px/1.3 var(--mono);gap:6px;cursor:pointer;background:#233447;border:1px solid #43546b;color:var(--bright);padding:9px 11px;border-radius:7px}
+button:hover{border-color:var(--mint)}
+button svg{fill:none;stroke:currentColor;stroke-width:1.6}
+pre{overflow:auto;margin:0;padding:20px;line-height:1.65;tab-size:4;font-size:14px;color:#d2e5fa}
+code{font-family:var(--mono)}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--mint)}
+details p{margin-bottom:0}
+.links{display:grid;gap:10px;font-size:15px}
+footer p{color:var(--muted);font-size:15px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:11px}
+.tools a{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;background:var(--panel);border:1px solid var(--line);border-radius:8px;font-size:15px;color:var(--text);text-decoration:none;gap:8px}
+.tools a:hover{border-color:var(--mint)}
+.tools a:first-child{grid-column:1/-1;background:var(--mint);color:#0c2326;font-weight:bold}
+@media(max-width:900px){
+.layout{display:block;max-width:810px;padding-top:24px}
+nav{position:static;display:flex;gap:5px;margin-bottom:30px;max-height:none;overflow:visible}
+nav a{flex:1;justify-content:center;background:var(--panel);gap:6px}
+nav h2,.index{display:none}
+}
+@media(max-width:620px){
+body{font-size:16px}.layout,.top{padding-left:18px;padding-right:18px}
+.top{height:60px}.brand small,nav a span{display:none}
+.brand{font-size:17px;gap:7px}.top>a{font-size:12px}
+nav a{padding:9px 4px;text-align:center;align-items:center;line-height:1.3;font-size:13px}
+h1{font-size:clamp(32px,9vw,42px)}
+.eyebrow{font-size:11px}.eyebrow span{display:block}
+.charthead{padding:15px 12px 0;font-size:11px;flex-wrap:wrap;gap:4px}.charthead span{font-size:10px}
+.chart figcaption{padding:13px;font-size:14px}
+.chart>svg{font-size:21px}
+table{font-size:14px;table-layout:fixed}
+td,th{padding:10px 7px}
+thead th:first-child{width:25%}
+.snippet figcaption{padding:10px 12px}.snippet b{display:block;font-size:12px;margin-bottom:3px}
+button{min-height:44px}pre{padding:14px;font-size:13px}
+.tools{grid-template-columns:1fr}section,footer{margin-top:34px;padding-top:28px}
+}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Where does your short lose viewers in the first 3 seconds?",
+  "description": "Measure hook velocity one second at a time. Two edits can hold 56.7% of starts at three seconds and still need different cuts.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-a.html",
+  "inLanguage": "en",
+  "articleSection": "Hook velocity",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  }
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-a.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is hook velocity a platform metric?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It is a local definition for this analysis. Report its sign, time interval and denominator so another editor can reproduce it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the retention curve rises above 100%?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Check whether repeated viewing contributes to the chart. Keep that measure in a separate report. Clipping it at 100% would conceal the mismatch."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use only the first and third seconds?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "You can measure the average slope between them. You cannot locate an exit spike within that two-second gap without another observation."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="top"><div class="brand"><svg width="29" height="30" viewBox="0 0 32 32" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round" d="M2 10 16 3 30 10 16 17Z M2 16 16 23 30 16 M2 22 16 29 30 22"/></svg>StackCheck <small>Engineering guides</small></div><a href="#tools">Tools &amp; kits ↓</a></div></header>
+<div class="layout">
+<nav aria-label="Short video field guides"><h2>Short video · Vol. 01</h2><a href="shorts-reels-retention-p01-a.html" aria-current="page"><span>01A</span>Hook velocity</a><a href="shorts-reels-retention-p01-b.html"><span>01B</span>Loop seams</a><a href="shorts-reels-retention-p01-c.html"><span>01C</span>Sandbox diagnosis</a>
+<div class="index"><h2>On this page</h2><a href="#counts"><span>01</span>Define a start</a><a href="#slope"><span>02</span>Measure each second</a><a href="#mix"><span>03</span>Test audience mix</a><a href="#bounds"><span>04</span>Check missing data</a><a href="#edit"><span>05</span>Plan the recut</a><a href="#faq">Common questions</a><a href="#sources">Documentation</a></div></nav>
+<main id="guide"><article>
+<div class="eyebrow">Guide 01A / Hook velocity <span>· Python + Node.js</span></div>
+<h1>Where does your short lose viewers in the first 3 seconds?</h1><p class="lead">Measure hook velocity one second at a time. Two edits can hold 56.7% of starts at three seconds and still need different cuts.</p>
+<figure class="chart"><div class="charthead">First-pass retention<span>Sample data</span></div>
+<svg viewBox="0 0 640 224" role="img" aria-label="At seconds zero through three, cut A retains 100, 70, 63 and 56.7 percent. Cut B retains 100, 90, 81 and 56.7 percent."><polyline points="76,36 552,36" fill="none" stroke="#394a60" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="65" y="41" fill="#aec0d5" text-anchor="end">100%</text><polyline points="76,96 552,96" fill="none" stroke="#394a60" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="65" y="101" fill="#aec0d5" text-anchor="end">80%</text><polyline points="76,156 552,156" fill="none" stroke="#394a60" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="65" y="161" fill="#aec0d5" text-anchor="end">60%</text><text x="76" y="207" fill="#aec0d5" text-anchor="middle">0 s</text><text x="235" y="207" fill="#aec0d5" text-anchor="middle">1 s</text><text x="393" y="207" fill="#aec0d5" text-anchor="middle">2 s</text><text x="552" y="207" fill="#aec0d5" text-anchor="middle">3 s</text><polyline points="76,36 235,126 393,147 552,166" fill="none" stroke="#69e3c2" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="76" cy="36" r="5" fill="#69e3c2"/><circle cx="235" cy="126" r="5" fill="#69e3c2"/><circle cx="393" cy="147" r="5" fill="#69e3c2"/><circle cx="552" cy="166" r="5" fill="#69e3c2"/><polyline points="76,36 235,66 393,93 552,166" fill="none" stroke="#a8baff" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="76" cy="36" r="5" fill="#a8baff"/><circle cx="235" cy="66" r="5" fill="#a8baff"/><circle cx="393" cy="93" r="5" fill="#a8baff"/><circle cx="552" cy="166" r="5" fill="#a8baff"/><text x="235" y="156" fill="#69e3c2" text-anchor="middle">A 70%</text><text x="235" y="50" fill="#a8baff" text-anchor="middle">B 90%</text><text x="563" y="172" fill="#aec0d5" text-anchor="start">56.7%</text></svg><figcaption>Both cuts finish at 567 of 1,000 starts. The steepest drop comes first in A and last in B.</figcaption></figure>
+<section id="counts"><small>01 / Define a start</small><h2>Which plays belong in the denominator?</h2>
+<p>A screen recording opens on a title card, shows a stalled progress bar, then reveals a one-click fix. People may leave before they see the problem, or while they wait for the result. A single three-second percentage cannot tell the editor which shot to shorten.</p>
+<p>For an instrumented preview, count one first play per assigned viewer and cut. Start the clock on the first presented frame. Let <var>N(t)</var> count starts that reached at least <var>t</var> seconds of continuous first-pass playback. Log a swipe as an exit. Exclude replay time, stall time and background time. A seek over a boundary or lost telemetry leaves that outcome unresolved.</p>
+<table><thead><tr><th scope="col">Source</th><th scope="col">Usable evidence</th><th scope="col">Keep separate</th></tr></thead><tbody><tr><th scope="row">YouTube Shorts</th><td>Stayed to watch describes the view versus swipe decision.</td><td>Engaged views exclude loops. Neither field specifies an exact three-second survivor count.</td></tr><tr><th scope="row">Instagram Reels</th><td>Keep a displayed retention point with its original label and audience filter.</td><td>Do not divide plays by accounts reached to reconstruct a survival curve.</td></tr><tr><th scope="row">TikTok</th><td>Use time points only when the report exposes their timing and base.</td><td>Average watch time can combine very different exit patterns.</td></tr></tbody></table>
+<p>YouTube counts Shorts starts and replays as views under its March 2025 change. Combining those views with a first-pass numerator changes the question. If all you have is a rounded chart, report the observed dip and its time range. Keep estimates out of the exact-count lab.</p></section>
+<section id="slope"><small>02 / Measure each second</small><h2>Separate slope from conditional exits</h2>
+<p>Define hook velocity here as the change in the percentage of original starts still playing, divided by elapsed seconds. For a one-second bin the slope is <strong>100 × (end − start) / N(0)</strong> percentage points per second. A more negative value means faster loss. The conditional exit rate divides the loss by those still present at the start of that bin.</p>
+<p>Run this synthetic pair with Python 3.10 or later. Each row represents a complete, nested cohort. Keep counts in chronological order. A rise suggests a different measure, such as replay activity, or a collection error.</p><figure class="snippet"><figcaption><span><b>Python 3</b> Locate the loss</span><button type="button" data-copy="a1" aria-label="Copy locate the loss" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Locate the loss"><code id="a1" class="language-python">from itertools import pairwise
+
+# Exact counts at 0, 1, 2 and 3 seconds, in that order.
+curves = {"A": [1000, 700, 630, 567], "B": [1000, 900, 810, 567]}
+for name, counts in curves.items():
+    if len(counts) != 4 or counts[0] &lt;= 0 or any(
+        not 0 &lt;= b &lt;= a for a, b in pairwise(counts)
+    ):
+        raise ValueError("Need four nested counts and a positive start")
+    print(name, f"held at 3s: {counts[-1] / counts[0]:.1%}")
+    for t, (a, b) in enumerate(pairwise(counts)):
+        loss = f"{(a-b)/a:.1%}" if a else "unknown"
+        velocity = 100 * (b-a) / counts[0]
+        print(f"  {t}-{t+1}s  {velocity:+.1f} pp/s  exit {loss}")</code></pre></figure><table><thead><tr><th scope="col">Interval</th><th scope="col">A · slope / exit</th><th scope="col">B · slope / exit</th></tr></thead><tbody><tr><th scope="row">0–1 s</th><td>−30.0 pp/s · 30%</td><td>−10.0 pp/s · 10%</td></tr><tr><th scope="row">1–2 s</th><td>−7.0 pp/s · 10%</td><td>−9.0 pp/s · 10%</td></tr><tr><th scope="row">2–3 s</th><td>−6.3 pp/s · 10%</td><td>−24.3 pp/s · 30%</td></tr></tbody></table>
+<p>In B, 243 of 810 remaining viewers leave during the last second. That costs 24.3 points of the starting cohort and 30% of the people who reached second two. Both numbers are correct. Use the first for the size of the loss and the second to identify a difficult transition.</p></section>
+<section id="mix"><small>03 / Test audience mix</small><h2>Check whether the winner changes with the audience</h2>
+<p>Take a separate example. Cut A reaches mostly new viewers, while B reaches mostly returning viewers. The pooled figure answers how each release performed with its actual audience. To compare edits at one fixed mix, use the same stratum weights for both.</p>
+<p>Run this block in Node.js. The 50/50 target makes the arithmetic visible. In a production review, select weights from the intended audience before looking at results.</p><figure class="snippet"><figcaption><span><b>Node.js</b> Hold the audience mix constant</span><button type="button" data-copy="a2" aria-label="Copy hold the audience mix constant" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Hold the audience mix constant"><code id="a2" class="language-javascript">// Each pair is [first starts, held at 3 s]. Cold, then returning.
+const cuts = {
+  A: [[800, 400], [200, 160]],
+  B: [[200,  90], [800, 600]]
+};
+for (const [cut, rows] of Object.entries(cuts)) {
+  const sums = [0, 0];
+  let fixed = 0;
+  for (const [n, held] of rows) {
+    if (!(n &gt; 0 &amp;&amp; held &gt;= 0 &amp;&amp; held &lt;= n)) throw Error("bad stratum");
+    sums[0] += n;
+    sums[1] += held;
+    fixed += 0.5 * held / n;
+  }
+  console.log(cut, "pooled", sums[1] / sums[0], "fixed", fixed);
+}</code></pre></figure>
+<p>The pooled result favors B, 69% to 56%. Within new viewers B trails 45% to 50%, and within returning viewers it trails 75% to 80%. At equal weights A wins 65% to 60%. This is a ranking reversal caused by the audience mix. Standardizing cannot remove unmeasured differences such as topic or placement.</p><aside class="note"><strong>Missing segment?</strong> If B never reached returning viewers, its return rate is unknown. Compare only shared segments and state that smaller scope.</aside></section>
+<section id="bounds"><small>04 / Check missing data</small><h2>Could missing events reverse the decision?</h2>
+<p>Count a confirmed hold only when the player crossed the threshold. For unresolved starts, assign all to exits for a lower bound and all to holds for an upper bound. These bounds describe missing data only. Sampling uncertainty is a separate problem.</p><figure class="snippet"><figcaption><span><b>Python 3</b> Bound missing observations</span><button type="button" data-copy="a3" aria-label="Copy bound missing observations" aria-live="polite"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"/><path d="M5 13H3V3H13V5"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Bound missing observations"><code id="a3" class="language-python"># Starts, confirmed holds, unresolved outcomes by cut
+for cut, n, held, unknown in [("C", 200, 108, 20), ("D", 200, 116, 4)]:
+    if not (n &gt; 0 and 0 &lt;= held &lt;= held + unknown &lt;= n):
+        raise ValueError("Invalid outcome counts")
+    print(cut, f"{held/n:.0%} to {(held+unknown)/n:.0%}")</code></pre></figure>
+<p>Cut C spans 54–64% and D spans 58–60%. Although D has eight more confirmed holds, the unknown outcomes could change the order. Inspect event loss by device and cut before calling a winner. If every start is observed, the bounds collapse to a point.</p></section>
+<section id="edit"><small>05 / Plan the recut</small><h2>Choose one edit and one guardrail</h2>
+<ol><li><strong>For A, change frame zero.</strong> Replace the opening title card with the stalled progress bar. Keep the first spoken line, second shot and total runtime fixed. Read the 0–1 s loss first.</li>
+<li><strong>For B, change the proof shot.</strong> Show the completed bar at 2.0 s instead of waiting for an intermediate click. Leave the opening two seconds intact. Measure exits among those who reached second two.</li>
+<li><strong>Protect the payoff.</strong> In a randomized preview, assign each viewer once and hold traffic source constant. Record the planned sample size and acceptable completion-rate loss before starting. Compare completion per original start as well as the target bin.</li></ol>
+<p>If the early gain disappears by the result shot, look for an opening claim the demo cannot satisfy. For separately published organic posts, describe the comparison as observational even after matching. No value in this fixture is a platform benchmark.</p></section>
+
+<section id="faq"><h2>Common questions</h2><details><summary>Is hook velocity a platform metric?</summary><p>It is a local definition for this analysis. Report its sign, time interval and denominator so another editor can reproduce it.</p></details><details><summary>What if the retention curve rises above 100%?</summary><p>Check whether repeated viewing contributes to the chart. Keep that measure in a separate report. Clipping it at 100% would conceal the mismatch.</p></details><details><summary>Can I use only the first and third seconds?</summary><p>You can measure the average slope between them. You cannot locate an exit spike within that two-second gap without another observation.</p></details></section>
+<section id="sources"><h2>Documentation</h2><div class="links"><a href="https://support.google.com/youtube/answer/10059070?hl=en">YouTube · Shorts view counting ↗</a><a href="https://support.google.com/youtube/answer/12220281?hl=en">YouTube · Engaged views and stayed to watch ↗</a></div></section>
+</article>
+<footer id="tools"><h2>Tools &amp; kits</h2><p>Explore the browser tools or browse the optional Gumroad kits. All examples above run without a purchase.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-a&amp;utm_content=tools">Open StackCheck tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-a&amp;utm_content=xrsiz">Short-video troubleshooting kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-a&amp;utm_content=ayazln">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-a&amp;utm_content=wahvap">Agent memory kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=shorts-reels-retention-p01-a&amp;utm_content=mskxvc">Payment ledger starter kit<span aria-hidden="true">↗</span></a></div></footer>
+</main></div>
+<script>
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(timer);
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  });
+}
+</script>
+</body>
+</html>
