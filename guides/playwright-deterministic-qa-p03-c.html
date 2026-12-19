@@ -1,0 +1,260 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Test stale saves in Playwright with real HTTP requests</title>
+<meta name="description" content="Two editors open the same revision. Prove that the second save gets HTTP 412, keeps the unsaved draft visible and leaves the first writer’s data intact.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p03-c.html">
+<style>:root{color-scheme:dark;--bg:#0c131e;--surface:#121e2c;--rule:#2c3c50;--muted:#adbed1;--text:#d2deec;--white:#f5f8ff;--accent:#6fe5ce;--amber:#ffc889;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:4px}a:hover{color:white}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.wrap{width:min(1120px,90%);margin:auto}
+header{border-bottom:1px solid var(--rule)}
+header .wrap,.brand,.toolbar,.eyebrow,.tagline,footer .wrap{display:flex;align-items:center;gap:14px}
+header .wrap,footer .wrap,.toolbar{justify-content:space-between}
+header .wrap{height:73px}
+.brand{font-size:17px;letter-spacing:-.4px;color:var(--white);text-decoration:none;font-weight:720;gap:11px}
+.mark{display:inline-flex;align-items:center;gap:3px;transform:skew(-14deg)}
+.mark i{display:block;height:20px;width:6px;background:var(--accent);border-radius:1px}.mark i:nth-child(2){height:29px}.mark i:last-child{height:14px}
+.series,.eyebrow,.meta,.small,figcaption,.toolbar,footer{font:12px/1.5 var(--mono);letter-spacing:.045em;color:var(--muted)}
+.series,.eyebrow,.small,figcaption{text-transform:uppercase;font-weight:650;letter-spacing:.105em}
+.series span{color:var(--accent)}
+main{display:grid;grid-template-columns:minmax(0,1fr) 222px;gap:clamp(40px,6vw,96px);padding:58px 0 72px}
+article,section,figure,aside{min-width:0}
+.eyebrow{color:var(--accent);gap:11px;flex-wrap:wrap}.eyebrow:before{content:"";width:24px;height:2px;background:currentColor}
+h1,h2,h3{color:var(--white);line-height:1.15;margin:0;text-wrap:balance}
+h1{font-size:clamp(2.1rem,4.2vw,3.55rem);letter-spacing:-.032em;margin:19px 0 20px;line-height:1.09}
+.lead{font-size:clamp(18px,1.65vw,21px);line-height:1.55;margin:0;max-width:65ch}
+.tagline{margin:25px 0 30px;gap:10px;flex-wrap:wrap;font:13px/1.5 var(--mono);color:var(--muted)}
+.tagline b{color:var(--accent);font-weight:500}.tagline span:before{content:"/";color:#7187a1;margin-right:10px}
+figure{border:1px solid #33485c;border-radius:13px;overflow:hidden;margin:0;background:linear-gradient(112deg,#172c39,#131e30)}
+figcaption{padding:17px 22px;border-bottom:1px solid #354759;display:flex;justify-content:space-between;gap:12px}
+figcaption span{color:var(--accent)}
+.cells{display:grid;grid-template-columns:repeat(3,1fr);padding:22px 0}
+.cell{padding:0 22px;display:grid;align-content:start;gap:6px}
+.cell+.cell{border-left:1px solid #384c60}
+.cell strong{font:600 clamp(21px,2.3vw,31px)/1.25 var(--mono);letter-spacing:-.055em;color:var(--white)}
+.cell small{font-size:14px;color:#bbcbdd;line-height:1.5}
+.cell .warn{color:var(--amber)}.cell .good{color:var(--accent)}
+section{margin-top:44px;scroll-margin-top:18px}
+h2{font-size:clamp(24px,2.3vw,31px);letter-spacing:-.032em;margin-bottom:18px}
+h3{font-size:20px;letter-spacing:-.015em;margin:28px 0 10px}
+p{margin:0 0 17px}b,strong{color:var(--white)}
+li{margin:9px 0}li::marker{color:var(--accent)}ul,ol{padding-left:1.35em}
+.callout{border-left:3px solid var(--accent);background:#11262d;padding:15px 20px;margin:22px 0;border-radius:0 7px 7px 0}
+.sample{margin:21px 0;border-radius:12px;overflow:hidden;border:1px solid #36485e;background:#080f19}
+.toolbar{padding:10px 14px;background:#182638;border-bottom:1px solid var(--rule);letter-spacing:0;font-size:13px;color:#d6e4f6;flex-wrap:wrap;gap:8px}
+.controls{display:flex;gap:8px}
+button{cursor:pointer;font:600 13px/1.4 system-ui;color:var(--white);border:1px solid #49617b;border-radius:6px;padding:8px 12px;background:#23364a}
+button.copy{background:var(--accent);color:#09241e;border-color:transparent;min-width:79px}button:hover{filter:brightness(1.12)}
+pre{margin:0;overflow:auto;max-height:32rem;padding:20px;color:#daebff;tab-size:4;line-height:1.6;font:14px/1.65 var(--mono);scrollbar-color:#52667e #101927}
+pre.open{max-height:none}code{font-family:var(--mono)}pre:focus-visible{outline-offset:-4px}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55;margin:20px 0}
+th,td{text-align:left;vertical-align:top;border-bottom:1px solid var(--rule);padding:13px 12px}th{background:var(--surface);color:var(--white)}
+td:first-child{color:#f0f6ff;font-weight:600;width:34%}
+details{border-top:1px solid var(--rule)}details:last-child{border-bottom:1px solid var(--rule)}summary{padding:16px 0;font-weight:600;color:#ecf4ff;cursor:pointer}summary::marker{color:var(--accent)}
+aside>div{position:sticky;top:28px}
+nav{border-left:1px solid #3b4e65;padding-left:20px}nav a{display:block;font-size:14px;line-height:1.4;color:var(--muted);text-decoration:none;margin-top:15px}nav a:hover,nav a[aria-current]{color:var(--accent)}
+.small{color:#baccdf}
+aside p{font-size:14px;color:var(--muted);margin-top:12px;line-height:1.65}
+.env{margin-top:32px;border-top:1px solid var(--rule);padding-top:20px}
+.refs{font-size:15px}
+.tools{border-top:1px solid var(--rule);padding-top:30px}.tools p{font-size:15px;color:var(--muted)}
+.links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.links a{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--surface);border:1px solid var(--rule);border-radius:9px;padding:15px;text-decoration:none;font-size:15px;line-height:1.45;color:var(--white)}
+.links a:first-child{grid-column:1/-1}.links a:hover{border-color:var(--accent)}.links a:after{content:"↗";color:var(--accent);font-size:19px}.links small{display:block;font:12px/1.7 var(--mono);color:var(--muted)}
+footer{border-top:1px solid var(--rule);padding:25px 0}
+@media(max-width:920px){main{display:block;padding-top:38px}aside{display:none}.wrap{max-width:760px}}
+@media(max-width:600px){body{font-size:16px}.series{font-size:10px}.series b{display:none}header .wrap{height:60px}.brand{font-size:15px}.cells{display:block;padding:0 16px}.cell{grid-template-columns:1fr 1fr;align-items:center;padding:14px 0;gap:4px 12px}.cell+.cell{border:0;border-top:1px solid #384c60}.cell strong{grid-column:2;grid-row:1/3;text-align:right}.cell small{font-size:13px}.cell .small,figcaption{font-size:10px}figcaption{padding:14px 16px}.links{grid-template-columns:1fr}th,td{padding:11px 8px;font-size:14px}section{margin-top:34px}.toolbar{padding:10px}.tagline{font-size:12px;gap:7px}.tagline span:before{margin-right:7px}pre{font-size:13px;padding:15px}button{min-height:40px}.eyebrow{font-size:11px}h1{text-wrap:pretty}}
+@media print{aside,button,footer,.tools{display:none}main{display:block}pre{max-height:none;white-space:pre-wrap;overflow-wrap:anywhere}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Test stale saves in Playwright with real HTTP requests", "description": "Two editors open the same revision. Prove that the second save gets HTTP 412, keeps the unsaved draft visible and leaves the first writer’s data intact.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p03-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p03-c.html", "inLanguage": "en", "isPartOf": {"@type": "CreativeWorkSeries", "name": "Anti-Flake Playwright E2E Verification, Visual Contrast Gates & Zero-Mock Testing"}, "author": {"@type": "Organization", "name": "Dev Creator Tools", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "proficiencyLevel": "Expert", "dependencies": "Python 3.12.14, Playwright 1.66.1 and desktop Chrome 159 (headless). Requires a free loopback port.", "citation": ["https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1", "https://www.rfc-editor.org/rfc/rfc6585.html#section-3", "https://playwright.dev/python/docs/network", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/412"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why use two contexts instead of two tabs?", "acceptedAnswer": {"@type": "Answer", "text": "Separate contexts isolate browser storage and cookies. This prevents one editor’s local cache from supplying the other editor with a newer validator. Both contexts still reach the same note."}}, {"@type": "Question", "name": "Should the client retry a 412 automatically?", "acceptedAnswer": {"@type": "Answer", "text": "Blindly resending the old body with a fresh tag can erase the winning edit. Read the current version, reconcile it with the base and local draft, then submit an intentional change."}}, {"@type": "Question", "name": "Does every conflict require a 412?", "acceptedAnswer": {"@type": "Answer", "text": "A failed If-Match precondition has specific HTTP semantics. An application-level merge conflict without that condition may have a different API contract. Assert the contract your service actually exposes."}}]}</script>
+</head><body id="top">
+<header><div class="wrap"><a class="brand" href="#top"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>Dev Creator Tools</a><div class="series"><b>Engineering guides &nbsp; / &nbsp; </b><span>QA &nbsp; 03C</span></div></div></header>
+<main class="wrap"><article>
+<div class="eyebrow">Playwright &nbsp; / &nbsp; HTTP concurrency</div>
+<h1>Test stale saves in Playwright with real HTTP requests</h1><p class="lead">Two editors open the same revision. Prove that the second save gets HTTP 412, keeps the unsaved draft visible and leaves the first writer’s data intact.</p>
+<div class="tagline"><b>✓ Browser tested</b><span>Python 3.12</span><span>Chrome 159</span></div>
+<figure><figcaption>One note · two editors<span>Run 03C</span></figcaption><div class="cells"><div class="cell"><div class="small">Editor A</div><strong class="good">200</strong><small>Saved “alpha”</small></div><div class="cell"><div class="small">Editor B</div><strong class="warn">412</strong><small>Kept “beta” locally</small></div><div class="cell"><div class="small">Fresh reader</div><strong class="good">“alpha”</strong><small>Revision 2</small></div></div></figure>
+<section id="order"><h2>Reproduce a lost update without a race</h2>
+<p>A reviewer opens a draft, a teammate changes it, then the reviewer saves an older copy. Two success banners can hide a lost update. Running two clicks in parallel makes this bug hard to diagnose because the second editor may already have loaded the new revision.</p>
+<p>Force the causal order. Let both pages finish reading revision 1. Save <b>alpha</b> from A and wait for its response. Only then submit <b>beta</b> from B using its original validator. Finish with a new client that has never rendered either page. This schedule makes stale input reproducible even on a single worker.</p>
+<div class="callout"><b>Three independent checks matter.</b> Capture the validator sent by the browser, inspect the visible conflict state and fetch the resource again. A correct banner can coexist with a server that wrote the rejected body.</div></section>
+<section id="policy"><h2>Separate a stale validator from a missing one</h2>
+<p>The service returns a quoted strong ETag with the note body. Each editor sends the tag it read in the If-Match header. The server compares the precondition with the current tag and commits the new bytes and revision under one lock. The lock also protects the read that pairs the body with its tag.</p>
+<p>This lab accepts one exact strong tag. A stale value returns <b>412 Precondition Failed</b>. A missing header returns <b>428 Precondition Required</b> by explicit service policy. These outcomes exercise different paths. A missing precondition must never silently become permission to overwrite.</p>
+<p>The server implements only the request forms exercised here. A general HTTP implementation also needs the specified handling for lists, the wildcard and strong comparison. A wildcard checks existence and would defeat the precise revision check this editor needs.</p></section>
+<section id="run"><h2>Exercise the form, service and fresh read</h2>
+<p>Run the complete file with Python, Playwright and Google Chrome, with assertions enabled. It binds an ephemeral loopback port and serves a working note editor. Each browser page has its own context. The server reads and writes actual bytes in process memory. There are no intercepted requests, recorded responses or external accounts.</p>
+<div class="sample"><div class="toolbar"><span>test_editors.py</span><div class="controls"><button type="button" class="expand" aria-controls="editors" aria-expanded="false">Expand</button><button type="button" class="copy" aria-controls="editors" aria-live="polite">Copy</button></div></div>
+<pre id="editors" role="region" tabindex="0" aria-label="Python source for test_editors.py"><code class="language-python">from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Lock, Thread
+from playwright.sync_api import sync_playwright, expect
+
+# A real, single-resource HTTP service. State lasts for one run.
+lock = Lock()
+state = {"body": b"draft", "rev": 1}
+
+def tag():
+    return f'"{state["rev"]}"'
+
+ui = b"""&lt;!doctype html&gt;&lt;title&gt;Notes&lt;/title&gt;
+&lt;label&gt;Note &lt;input id="note"&gt;&lt;/label&gt;&lt;button disabled&gt;Save&lt;/button&gt;
+&lt;output&gt;Loading&lt;/output&gt;
+&lt;script&gt;
+const field = document.querySelector('input');
+const save = document.querySelector('button');
+const statusBox = document.querySelector('output');
+let version;
+fetch('/note').then(async r =&gt; {
+  version = r.headers.get('ETag');
+  field.value = await r.text();
+  statusBox.value = 'Ready';
+  save.disabled = false;
+});
+save.onclick = async () =&gt; {
+  save.disabled = true;
+  const r = await fetch('/note', {
+    method:'PUT', headers:{'If-Match':version}, body:field.value
+  });
+  statusBox.value = r.status === 412 ? 'Conflict' : r.ok ? 'Saved' : 'Error';
+};
+&lt;/script&gt;"""
+
+class Notes(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def reply(self, code, body=b"", etag=None, kind="text/plain"):
+        self.send_response(code)
+        self.send_header("Content-Type", kind + "; charset=utf-8")
+        self.send_header("Cache-Control", "no-store")
+        if etag:
+            self.send_header("ETag", etag)
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path == "/":
+            return self.reply(200, ui, kind="text/html")
+        if self.path != "/note":
+            return self.reply(404)
+        with lock:
+            snapshot = state["body"], tag()
+        self.reply(200, *snapshot)
+
+    def do_PUT(self):
+        if self.path != "/note":
+            return self.reply(404)
+        data = self.rfile.read(int(self.headers["Content-Length"]))
+        supplied = self.headers.get("If-Match")
+        with lock:
+            if supplied is None:
+                result = (428, b"", None)
+            elif supplied != tag():
+                result = (412, b"", None)
+            else:
+                state["body"] = data
+                state["rev"] += 1
+                result = (200, data, tag())
+        self.reply(*result)
+
+server = ThreadingHTTPServer(("127.0.0.1", 0), Notes)
+root = f"http://127.0.0.1:{server.server_port}"
+Thread(target=server.serve_forever, daemon=True).start()
+
+def save(page, text, code, label):
+    page.get_by_label("Note").fill(text)
+    with page.expect_response(
+        lambda r: r.url == root + "/note" and r.request.method == "PUT"
+    ) as event:
+        page.get_by_role("button", name="Save").click()
+    r = event.value
+    assert r.request.headers["if-match"] == '"1"'
+    assert r.status == code, r.status
+    expect(page.locator("output")).to_have_text(label)
+    expect(page.get_by_label("Note")).to_have_value(text)
+    print(text, r.status, label)
+
+try:
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(channel="chrome")
+        a, b = browser.new_page(), browser.new_page()
+        for page in (a, b):
+            page.goto(root)
+            expect(page.locator("output")).to_have_text("Ready")
+            expect(page.get_by_label("Note")).to_have_value("draft")
+        save(a, "alpha", 200, "Saved")
+        save(b, "beta", 412, "Conflict")
+        reader = pw.request.new_context(base_url=root)
+        assert reader.put("/note", data="blind").status == 428
+        final = reader.get("/note")
+        assert (final.status, final.text(), final.headers["etag"]) == (
+            200, "alpha", '"2"'
+        )
+        print("fresh", final.text(), final.headers["etag"])
+        reader.dispose()
+        browser.close()
+finally:
+    server.shutdown()
+    server.server_close()
+</code></pre></div>
+<p>Expected sequence — <b>alpha 200 Saved</b>, <b>beta 412 Conflict</b>, then <b>fresh alpha "2"</b>. The unprinted 428 assertion also has to pass. The independent GET checks both value and revision, catching a rejected operation that increments the version even when the body survives.</p>
+<p>Register the response listener before clicking. Match both method and exact resource URL so the initial GET cannot satisfy the write assertion. Check the response status explicitly. An HTTP error can still complete successfully at the transport layer.</p></section>
+<section id="faults"><h2>Locate the broken part of the contract</h2><table><thead><tr><th scope="col">Observation</th><th scope="col">Next check</th></tr></thead><tbody><tr><td>B sends revision 2</td><td>Inspect shared client caches or a background refresh. Updating the validator without merging the edited text can authorize an overwrite. Keep the base revision attached to the local draft.</td></tr><tr><td>B sends revision 1 but gets 200</td><td>Trace the header across the proxy and service. Confirm the comparison and mutation occur in the same atomic operation. Check that both clients addressed the same resource.</td></tr><tr><td>B gets 412 but shows Saved</td><td>Inspect response handling. A resolved fetch promise can carry an error status. Preserve the local draft and offer a comparison with the current server version.</td></tr><tr><td>The final read returns beta</td><td>Check for an unconditional retry or a second write from autosave. Capture every write to that resource, including ones sent after the first conflict.</td></tr></tbody></table>
+<h3>What the sequential run leaves open</h3>
+<p>This experiment covers stale-client behavior. It cannot expose every simultaneous check-then-write race, prove disk durability or validate a multi-process deployment. For a production integration test, provision a unique disposable note, run the same UI sequence against the actual service and read it from the authoritative store or a client with read-after-write consistency.</p>
+<p>Then test concurrent writers with a server-side synchronization point before the conditional mutation. Require one winner and one rejection for distinct bodies based on the same tag. Implement the compare and update as a single database operation or a transaction with suitable locking. A process-local lock cannot coordinate multiple service replicas.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Why use two contexts instead of two tabs?</summary><p>Separate contexts isolate browser storage and cookies. This prevents one editor’s local cache from supplying the other editor with a newer validator. Both contexts still reach the same note.</p></details><details><summary>Should the client retry a 412 automatically?</summary><p>Blindly resending the old body with a fresh tag can erase the winning edit. Read the current version, reconcile it with the base and local draft, then submit an intentional change.</p></details><details><summary>Does every conflict require a 412?</summary><p>A failed If-Match precondition has specific HTTP semantics. An application-level merge conflict without that condition may have a different API contract. Assert the contract your service actually exposes.</p></details></section>
+<section id="sources"><h2>Technical references</h2><ul class="refs"><li><a href="https://www.rfc-editor.org/rfc/rfc9110.html#section-13.1.1">RFC 9110 §13.1.1 — If-Match and strong comparison</a></li><li><a href="https://www.rfc-editor.org/rfc/rfc6585.html#section-3">RFC 6585 §3 — 428 Precondition Required</a></li><li><a href="https://playwright.dev/python/docs/network">Playwright Python — waiting for network responses</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Status/412">MDN — 412 Precondition Failed</a></li></ul></section>
+<section id="tools" class="tools"><h2>Developer tools and kits</h2><p>Optional resources from the publisher. All experiments above run without a purchase.</p><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_qa_p03&amp;utm_content=playwright-deterministic-qa-p03-c_home" rel="sponsored"><span><small>Dev Creator Tools</small>Explore developer tools</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_qa_p03&amp;utm_content=playwright-deterministic-qa-p03-c_wahvap" rel="sponsored"><span><small>Gumroad</small>Agent memory &amp; CLAUDE.md kit</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_qa_p03&amp;utm_content=playwright-deterministic-qa-p03-c_xrsiz" rel="sponsored"><span><small>Gumroad</small>Short-video export &amp; pacing kit</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_qa_p03&amp;utm_content=playwright-deterministic-qa-p03-c_ayazln" rel="sponsored"><span><small>Gumroad</small>ShortForge video QA CLI</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_qa_p03&amp;utm_content=playwright-deterministic-qa-p03-c_mskxvc" rel="sponsored"><span><small>Gumroad</small>Payment ledger &amp; billing starter kit</span></a></div></section>
+</article>
+<aside><div><nav aria-label="On this page"><div class="small">On this page</div><a href="#order">Control the order</a><a href="#policy">Define the write policy</a><a href="#run">Run two editors</a><a href="#faults">Trace a false pass</a><a href="#faq">FAQ</a><a href="#sources">References</a><a href="#tools">Developer tools</a></nav>
+<div class="env"><div class="small">Test environment</div><p>Python 3.12.14, Playwright 1.66.1 and desktop Chrome 159 (headless). Requires a free loopback port.</p></div></div></aside>
+</main>
+<footer><div class="wrap"><span>Playwright field notes / 03C</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const panel of document.querySelectorAll('.sample')) {
+  const copy = panel.querySelector('.copy');
+  const expand = panel.querySelector('.expand');
+  const pre = panel.querySelector('pre');
+  const code = pre.querySelector('code');
+  let reset;
+  copy.addEventListener('click', async () => {
+    clearTimeout(reset);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    copy.textContent = copied ? 'Copied!' : 'Select & copy';
+    reset = setTimeout(() => { copy.textContent = 'Copy'; }, 2300);
+  });
+  if (expand) expand.addEventListener('click', () => {
+    const open = pre.classList.toggle('open');
+    expand.textContent = open ? 'Collapse' : 'Expand';
+    expand.setAttribute('aria-expanded', String(open));
+  });
+}
+const links = [...document.querySelectorAll('nav a')];
+function mark() {
+  let active = links[0];
+  for (const link of links) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 100) active = link;
+    link.removeAttribute('aria-current');
+  }
+  active.setAttribute('aria-current', 'location');
+}
+addEventListener('scroll', mark, {passive:true});
+mark();
+</script></body></html>
