@@ -1,0 +1,259 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to verify CSV downloads in Playwright</title>
+<meta name="description" content="Catch missed download events, save files before teardown, and detect truncated or duplicated CSV rows even when the filename and row count look right.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html">
+<link rel="icon" href="data:,">
+<style>:root{color-scheme:dark;--bg:#0c131f;--panel:#111d2c;--rim:#2b3b4e;--text:#c8d4e2;--muted:#a2b4c9;--white:#f3f8ff;--mint:#60e4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover,summary:hover{color:white}
+:focus-visible{outline:3px solid #ffcf75;outline-offset:4px}
+.wrap{width:min(1120px,90%);margin:auto}
+header{border-bottom:1px solid var(--rim)}
+.bar,.brand,.pages,.meta,.cap,.tools a{display:flex;align-items:center;gap:12px}
+.bar,.cap,.tools a{justify-content:space-between}
+.bar{min-height:72px}
+.brand{font-size:17px;font-weight:700;letter-spacing:-.4px;color:var(--white);text-decoration:none}
+.brand svg{width:30px;height:30px}
+.brand span{color:var(--muted);font-weight:450;border-left:1px solid var(--rim);padding-left:15px;margin-left:4px;font-size:14px;letter-spacing:0}
+.small,.label,.pages,.meta,.cap,.answer,.tools b{font:600 12px/1.5 var(--mono);letter-spacing:1.3px;text-transform:uppercase}
+.pages{color:var(--muted);gap:6px}
+.pages span{margin-right:10px}
+.pages a,.pages strong{display:grid;place-items:center;width:34px;height:34px;border:1px solid var(--rim);border-radius:7px;color:var(--text);text-decoration:none}
+.pages strong{background:var(--mint);border-color:var(--mint);color:#092c29}
+.pages a:hover,.tools a:hover{border-color:var(--mint)}
+.hero{display:grid;grid-template-columns:1fr 31%;align-items:center;gap:5%;padding:55px 0 47px;border-bottom:1px solid var(--rim)}
+.label,.answer{color:var(--mint)}
+.label span{color:var(--muted);margin:0 8px}
+h1,h2,h3,summary,strong,th{color:var(--white)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(40px,4.5vw,57px);letter-spacing:-.048em;line-height:1.08;margin:18px 0}
+.hero p{font-size:19px;line-height:1.55;max-width:660px}
+.meta{color:var(--muted);margin-top:24px;letter-spacing:.1px;text-transform:none;flex-wrap:wrap;gap:7px 12px}
+.meta i{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 0 4px #163338;margin-left:4px}
+.meta span{height:13px;border-left:1px solid #445469}
+.diagram{width:100%;display:block;background:radial-gradient(ellipse,#142b38,transparent 74%),radial-gradient(#2f455a 1px,transparent 1px);background-size:auto,14px 14px;border:1px solid var(--rim);border-radius:14px}
+.diagram text{font:600 12px var(--mono);letter-spacing:1px;fill:#bfd1e0;text-anchor:middle}
+.layout{display:grid;grid-template-columns:218px minmax(0,780px);gap:7%;padding:45px 0 70px}
+aside nav{position:sticky;top:32px}
+.small{color:var(--muted);margin-bottom:16px}
+aside a{display:block;font-size:14px;line-height:1.45;text-decoration:none;color:var(--muted);padding:9px 12px;border-left:1px solid var(--rim)}
+aside a[aria-current],aside a:hover{border-left:2px solid var(--mint);padding-left:11px;background:#112530;color:var(--mint)}
+aside .small:nth-of-type(2){margin-top:34px}
+aside a[aria-current=page]{color:var(--white);background:none;border-color:#648096}
+section{scroll-margin-top:22px}
+section+section{margin-top:46px}
+h2{font-size:29px;letter-spacing:-.035em;line-height:1.24;margin-bottom:16px}
+h3{font-size:20px;line-height:1.35;letter-spacing:-.018em;margin:26px 0 8px}
+p+p{margin-top:14px}
+.callout{border-left:3px solid var(--mint);background:#11262e;margin:24px 0 30px;padding:18px 22px;border-radius:0 9px 9px 0;color:#e0f1ef}
+.answer{display:block;margin-bottom:6px}
+table{width:100%;border:1px solid var(--rim);border-spacing:0;border-radius:10px;overflow:hidden;line-height:1.5;font-size:15px}
+th,td{text-align:left;padding:15px 16px;vertical-align:top}
+thead{background:var(--panel)}
+tbody th{width:23%;font-weight:600}
+tbody td,tbody th{border-top:1px solid var(--rim)}
+figure{margin:22px 0;border:1px solid #314459;background:#080f19;border-radius:12px;overflow:hidden}
+.cap{padding:10px 16px;background:#152233;color:#cfdae7;letter-spacing:.5px;text-transform:none}
+button{display:flex;align-items:center;gap:7px;background:#1f3043;border:1px solid #455b73;padding:8px 13px;color:var(--white);font:600 13px/1.25 -apple-system,sans-serif;cursor:pointer;border-radius:7px}
+button:hover{border-color:var(--mint)}
+button svg{width:15px;height:15px}
+pre,.result{font:14px/1.65 var(--mono);overflow:auto;tab-size:4;padding:20px;margin:0;color:#dde7f5;max-height:min(72vh,650px)}
+pre:focus-visible{outline-offset:-3px}
+code{font:inherit}
+.result{border-top:1px solid var(--rim);background:#0d1e26;white-space:pre-wrap;color:#abf3e2}
+.result b{color:var(--muted);display:block;font:600 11px/1.5 var(--mono);letter-spacing:1px;margin-bottom:9px}
+details{border-bottom:1px solid var(--rim);padding:16px 0}
+summary{font-weight:600;cursor:pointer;line-height:1.45}
+summary::marker{color:var(--mint)}
+details p{margin-top:10px}
+.refs a{display:block;width:fit-content;font-size:15px;margin:8px 0}
+.tools{border-top:1px solid var(--rim);padding-top:32px}
+.tools a{border:1px solid var(--rim);border-radius:8px;text-decoration:none;margin-top:9px;padding:13px 17px;font-size:15px;color:var(--white);background:var(--panel)}
+.tools b{font-size:11px;color:var(--mint);white-space:nowrap}
+@media(max-width:900px){.layout{display:block;padding-top:20px}.hero{padding:38px 0;gap:3%}.hero p{font-size:17px}aside{margin-bottom:32px}aside nav{display:flex;flex-wrap:wrap;gap:6px 16px}aside a,aside a:hover,aside a[aria-current]{padding:4px 0;background:none;border:none}aside .small,aside .other{display:none}}
+@media(max-width:690px){.brand span,.pages span{display:none}.brand{gap:8px;font-size:16px}.bar{min-height:62px}.hero{display:block;padding:30px 0 24px}.diagram{margin-top:24px;height:165px}.meta{font-size:11px}.label{font-size:11px}body{font-size:16px}.wrap{width:90%}h1{font-size:clamp(32px,8vw,40px)}h2{font-size:25px}.callout{padding:16px}table,tbody,tr,td,tbody th{display:block;width:100%}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}tbody th{background:var(--panel);padding:11px 14px}td{padding:12px 14px;border:0!important}td+td{padding-top:0}td::before{content:attr(data-label);display:block;color:var(--mint);font-size:12px;font-weight:600}pre,.result{padding:15px;font-size:13px}.cap{padding:10px;font-size:11px}.tools a{padding:12px;font-size:14px}.tools b{letter-spacing:0}.pages a,.pages strong{width:30px;height:32px}}
+.kw{color:#c1aeff}.num{color:#ffc589}.str{color:#87e2c5}.comment{color:#a2b4c9}
+@media(max-width:460px){.meta{gap:6px;font-size:10px}.meta i{margin-right:4px}.diagram{height:185px}.diagram text{font-size:14px}}
+@media(max-width:360px){.meta{gap:5px}.meta span{display:none}}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "TechArticle",
+      "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html#article",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html",
+      "headline": "How to verify CSV downloads in Playwright",
+      "description": "Catch missed download events, save files before teardown, and detect truncated or duplicated CSV rows even when the filename and row count look right.",
+      "inLanguage": "en",
+      "author": {
+        "@type": "Organization",
+        "name": "Dev Creator Tools",
+        "url": "https://soldierking04d.github.io/dev-creator-tools/"
+      },
+      "articleSection": "Download integrity",
+      "proficiencyLevel": "Expert",
+      "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html"
+    },
+    {
+      "@type": "FAQPage",
+      "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html#faq",
+      "inLanguage": "en",
+      "mainEntity": [
+        {
+          "@type": "Question",
+          "name": "Why does the test pass locally but time out in CI?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "Check listener order and page ownership before changing timeouts. Faster transfers can finish before a late listener attaches. A preview page may also own a separate download action."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Does save_as prove the export is complete?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "It waits for Playwright to finish saving the transfer. A server can successfully return a CSV that omits the final page of results. Reconcile the saved data with the requested scope."
+          }
+        },
+        {
+          "@type": "Question",
+          "name": "Should I compare a checksum instead?",
+          "acceptedAnswer": {
+            "@type": "Answer",
+            "text": "A digest is useful when the entire byte sequence is a stable contract. Generated timestamps, encoding markers and line endings can change the digest while preserving the rows. Parse fields when the business content is the contract."
+          }
+        }
+      ]
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><div class="wrap bar">
+<a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#60e4cb"/><path d="m7 10 6 6-6 6m9 0h9" stroke="#0b2531" stroke-width="2.8" fill="none"/></svg>Dev Creator Tools<span>Engineering guides</span></a>
+<nav class="pages" aria-label="Batch 2 guides"><span>Batch 02</span><strong aria-current="page">A</strong><a href="playwright-deterministic-qa-p02-b.html" aria-label="Focus rings">B</a><a href="playwright-deterministic-qa-p02-c.html" aria-label="SSE streaming">C</a></nav>
+</div></header>
+<main class="wrap" id="top"><article>
+<div class="hero"><div>
+<div class="label">Playwright <span>/</span> Browser events</div>
+<h1>How to verify CSV downloads in Playwright</h1><p>Catch missed download events, save files before teardown, and detect truncated or duplicated CSV rows even when the filename and row count look right.</p>
+<div class="meta"><i></i>Chrome 159<span></span>Python 3.12<span></span>Playwright 1.66</div></div>
+<svg class="diagram" viewBox="0 0 336 236" aria-hidden="true"><g stroke="#60e4cb" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" fill="none">
+<path d="M16 30V16h14m276 0h14v14M16 206v14h14m276 0h14v-14" stroke="#527388"/>
+<path d="M112 40h79l30 30v79H112z" fill="#132739"/><path d="M191 40v30h30M130 84h48m-48 17h72m-72 17h55" stroke="#8faac5"/>
+<path d="M80 100H47v68h121v-10M249 100h36v68h-52" stroke="#68869f" stroke-dasharray="4 6"/>
+<circle cx="222" cy="143" r="31" fill="#103834" stroke="#60e4cb"/><path d="m209 143 9 9 18-19" stroke="#60e4cb" stroke-width="4"/>
+<text stroke="none" x="168" y="207">EVENT  →  FILE  →  ROWS</text></g></svg></div>
+<div class="layout">
+<aside><nav aria-label="Article navigation"><div class="small">On this page</div><a href="#diagnose">Diagnosis</a><a href="#lab">Runnable test</a><a href="#repair">How to fix it</a><a href="#faq">FAQ</a><a href="#sources">References</a><a href="#tools">Related tools</a><div class="small">In this batch</div><a class="other" href="playwright-deterministic-qa-p02-a.html" aria-current="page">A &nbsp; CSV downloads</a><a class="other" href="playwright-deterministic-qa-p02-b.html">B &nbsp; Focus rings</a><a class="other" href="playwright-deterministic-qa-p02-c.html">C &nbsp; SSE streaming</a></nav></aside>
+<div class="body">
+<section id="diagnose"><h2>Diagnose the failure</h2>
+<p>An export test turns green. The finance team opens the file and finds the same order twice. A successful transfer can deliver the wrong report, and a correct report can disappear when a worker closes its browser context. Diagnose those failures separately.</p>
+<div class="callout"><span class="answer">Quick fix</span>Arm the listener before the click. Save to a path owned by this run. Parse the saved copy after closing the browser context.</div>
+<table aria-label="Troubleshooting by symptom"><thead><tr><th scope="col">Failure</th><th scope="col">What to inspect</th><th scope="col">First correction</th></tr></thead><tbody><tr><th scope="row">No download event</th><td data-label="What to inspect">Did the click open a preview tab, start a job or trigger a download in this page?</td><td data-label="First correction">Identify the page and the final action that actually starts the transfer.</td></tr><tr><th scope="row">File disappears</th><td data-label="What to inspect">Was the only path a browser-managed temporary file?</td><td data-label="First correction">Finish save_as before teardown. Read your own copy afterward.</td></tr><tr><th scope="row">Wrong report passes</th><td data-label="What to inspect">Do two valid files share a name, size or row count?</td><td data-label="First correction">Compare the filter scope, header and business fields against independent expectations.</td></tr></tbody></table></section>
+<section id="lab"><h2>Reproduce three exports with one filename</h2><p>Each case opens a clean context. A data URL supplies known bytes to Chrome’s real download pipeline. This isolates event handling and file validation from HTTP. The fixture deliberately uses a quoted comma and CRLF line endings. Splitting each line at commas would turn the first item into two fields.</p><p>Use Python 3.12 with Playwright and desktop Chrome installed. Run the complete file with assertions enabled. The temporary directory cleans itself up after all three checks.</p>
+<figure><figcaption class="cap">verify_export.py
+<button type="button"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Python source"><code class="language-python"><span class="kw">import</span> csv
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+<span class="kw">from</span> tempfile <span class="kw">import</span> TemporaryDirectory
+<span class="kw">from</span> urllib.parse <span class="kw">import</span> quote
+<span class="kw">from</span> playwright.sync_api <span class="kw">import</span> sync_playwright
+
+header = [<span class="str">&quot;order&quot;</span>, <span class="str">&quot;item&quot;</span>, <span class="str">&quot;units&quot;</span>]
+rows = [[<span class="str">&quot;A17&quot;</span>, <span class="str">&quot;Cable, USB&quot;</span>, <span class="str">&quot;2&quot;</span>], [<span class="str">&quot;B23&quot;</span>, <span class="str">&quot;Stand&quot;</span>, <span class="str">&quot;1&quot;</span>]]
+line = <span class="str">&#x27;order,item,units\r\nA17,&quot;Cable, USB&quot;,2\r\n&#x27;</span>
+good = line + <span class="str">&quot;B23,Stand,1\r\n&quot;</span>
+cases = {
+    <span class="str">&quot;complete&quot;</span>: good,
+    <span class="str">&quot;short&quot;</span>: line,
+    <span class="str">&quot;duplicate&quot;</span>: line + <span class="str">&#x27;A17,&quot;Cable, USB&quot;,2\r\n&#x27;</span>,
+}
+
+<span class="kw">def</span> check_file(path):
+    <span class="kw">with</span> path.open(encoding=<span class="str">&quot;utf-8-sig&quot;</span>, newline=<span class="str">&quot;&quot;</span>) <span class="kw">as</span> stream:
+        reader = csv.reader(stream, strict=<span class="kw">True</span>)
+        <span class="kw">if</span> next(reader, <span class="kw">None</span>) != header:
+            <span class="kw">return</span> <span class="str">&quot;schema&quot;</span>
+        records = list(reader)
+    <span class="kw">if</span> len(records) != len(rows):
+        <span class="kw">return</span> <span class="str">&quot;count&quot;</span>
+    <span class="kw">return</span> <span class="str">&quot;ok&quot;</span> <span class="kw">if</span> records == rows <span class="kw">else</span> <span class="str">&quot;values&quot;</span>
+
+<span class="kw">with</span> TemporaryDirectory() <span class="kw">as</span> folder, sync_playwright() <span class="kw">as</span> pw:
+    browser = pw.chromium.launch(channel=<span class="str">&quot;chrome&quot;</span>)
+    results = {}
+    <span class="kw">for</span> case, payload <span class="kw">in</span> cases.items():
+        context = browser.new_context(accept_downloads=<span class="kw">True</span>)
+        page = context.new_page()
+        href = <span class="str">&quot;data:text/csv;charset=utf-8,&quot;</span> + quote(payload)
+        page.set_content(
+            f&#x27;&lt;a href=&quot;{href}&quot; download=&quot;orders.csv&quot;&gt;Export&lt;/a&gt;&#x27;
+        )
+        target = Path(folder) / f&quot;{case}.csv&quot;
+        <span class="kw">with</span> page.expect_download(timeout=<span class="num">5000</span>) <span class="kw">as</span> pending:
+            page.get_by_role(<span class="str">&quot;link&quot;</span>, name=<span class="str">&quot;Export&quot;</span>).click(timeout=<span class="num">5000</span>)
+        transfer = pending.value
+        <span class="kw">assert</span> transfer.suggested_filename == <span class="str">&quot;orders.csv&quot;</span>
+        transfer.save_as(target)
+        context.close()
+        results[case] = check_file(target)
+        print(case, results[case])
+    browser.close()
+    <span class="kw">assert</span> results == {
+        <span class="str">&quot;complete&quot;</span>: <span class="str">&quot;ok&quot;</span>, <span class="str">&quot;short&quot;</span>: <span class="str">&quot;count&quot;</span>, <span class="str">&quot;duplicate&quot;</span>: <span class="str">&quot;values&quot;</span>
+    }</code></pre>
+<div class="result"><b>OBSERVED OUTPUT</b><samp>complete ok
+short count
+duplicate values</samp></div></figure>
+<p>The short file ends at a valid record boundary. The parser has no syntax error to report. The duplicate file has the expected header and two well-formed rows. Only the comparison with the independently specified orders detects that B23 was replaced by A17.</p></section>
+<section id="repair"><h2>How to fix it in your suite</h2><h3>Separate start from completion</h3><p>Playwright emits the download event at the start of a transfer. A listener installed after the click can miss a small export entirely. Enter the expectation first and put only the initiating action inside it. If a page can launch unrelated downloads, filter the event on a known URL pattern or isolate the export in its own page.</p><h3>Control the file lifetime</h3><p>A suggested filename is browser metadata. Use it as a contract check only if the product promises that name. Choose the destination yourself so two parallel workers cannot overwrite each other. The save operation waits for completion. If it raises, record the transfer failure and stop before parsing. Never fall back to the newest file in a shared directory.</p><h3>Define what equality means</h3><p>Here the report promises a stable order, so the list comparison is intentional. If order is unspecified, compare multisets of typed row tuples. A set silently discards multiplicity. For monetary values, agree on scale and currency before parsing. For large reports, stream into a bounded reconciliation step and keep counts per business key.</p><h3>Move the check to the real endpoint</h3><p>Seed distinctive rows inside and outside the requested filter. Use a separate expected result derived from that seed, then replace the data link with the application’s export control. Check response headers at the origin when diagnosing attachment behavior. The local fixture does not exercise authentication, proxy limits or server-side pagination.</p>
+<div class="callout"><span class="answer">Scope of the test</span>For a live success test, require the single result “ok”. The other two outcomes are deliberate controls. If the export contract changes, update the fixture and its expectations in the same review. Store only redacted counts and a run ID in CI.</div></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Why does the test pass locally but time out in CI?</summary><p>Check listener order and page ownership before changing timeouts. Faster transfers can finish before a late listener attaches. A preview page may also own a separate download action.</p></details><details><summary>Does save_as prove the export is complete?</summary><p>It waits for Playwright to finish saving the transfer. A server can successfully return a CSV that omits the final page of results. Reconcile the saved data with the requested scope.</p></details><details><summary>Should I compare a checksum instead?</summary><p>A digest is useful when the entire byte sequence is a stable contract. Generated timestamps, encoding markers and line endings can change the digest while preserving the rows. Parse fields when the business content is the contract.</p></details></section>
+<section id="sources" class="refs"><h2>References</h2><a href="https://playwright.dev/python/docs/downloads">Playwright · Download events and temporary files ↗</a><a href="https://playwright.dev/python/docs/api/class-download">Playwright · Download lifecycle and save_as ↗</a><a href="https://docs.python.org/3/library/csv.html">Python · CSV dialects and newline handling ↗</a></section>
+<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
+</div></div></article></main>
+<script>const button = document.querySelector('button');
+const label = button.querySelector('span');
+let reset;
+button.addEventListener('click', async () => {
+  const source = document.querySelector('pre code');
+  clearTimeout(reset);
+  try {
+    await navigator.clipboard.writeText(source.textContent);
+    label.textContent = 'Copied';
+  } catch {
+    const range = document.createRange();
+    range.selectNodeContents(source);
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    let copied = false;
+    try { copied = document.execCommand('copy'); } catch {}
+    if (copied) selection.removeAllRanges();
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+  }
+  reset = setTimeout(() => { label.textContent = 'Copy'; }, 2200);
+});
+const links = [...document.querySelectorAll('aside a[href^="#"]')];
+function highlight() {
+  let current = links[0];
+  for (const link of links) {
+    link.removeAttribute('aria-current');
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 90) current = link;
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) current = links.at(-1);
+  current.setAttribute('aria-current','location');
+}
+addEventListener('scroll', highlight, {passive:true});
+addEventListener('resize', highlight);
+highlight();
+</script>
+</body></html>
