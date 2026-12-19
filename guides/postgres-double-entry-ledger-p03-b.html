@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Reproduce a PostgreSQL READ COMMITTED lock wait with two sessions, then separate mutable business priority from a stable account lock order.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-b.html">
+<title>When FOR UPDATE returns rows out of order</title>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "When FOR UPDATE returns rows out of order", "description": "Reproduce a PostgreSQL READ COMMITTED lock wait with two sessions, then separate mutable business priority from a stable account lock order.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-b.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "PostgreSQL concurrency", "proficiencyLevel": "Expert", "citation": ["https://www.postgresql.org/docs/16/sql-select.html#SQL-FOR-UPDATE-SHARE", "https://www.postgresql.org/docs/16/explicit-locking.html#LOCKING-DEADLOCKS", "https://www.postgresql.org/docs/16/functions-info.html", "https://www.postgresql.org/docs/16/mvcc-serialization-failure-handling.html"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Would a secondary sort on account ID fix priority drift?", "acceptedAnswer": {"@type": "Answer", "text": "It resolves ties only. Changing the leading priority can still swap two accounts. Put the unique immutable identity first for lock acquisition."}}, {"@type": "Question", "name": "Does SKIP LOCKED make a transfer safe?", "acceptedAnswer": {"@type": "Answer", "text": "It can omit a busy row. That can be useful when claiming independent queue items. A multi-account posting requires its complete set, so reject partial results."}}, {"@type": "Question", "name": "What changes under REPEATABLE READ?", "acceptedAnswer": {"@type": "Answer", "text": "In this concurrent-update scenario PostgreSQL can abort with 40001 instead of returning the newer row. Retry the full transaction with a fresh snapshot. Stronger isolation still requires a consistent resource order."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0d1521;--surface:#121f2f;--border:#293b50;--fg:#f0f5fb;--copy:#c4d1e1;--mute:#9fb3ca;--teal:#68e2c2;--gold:#ffc783;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--copy);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.wrap{width:min(1120px,92%);margin:auto}
+header{border-bottom:1px solid var(--border);background:#0a121d}
+.bar,.brand,.tabs,.eyebrow,.tool,.meta{display:flex;align-items:center}
+.bar,.tool{justify-content:space-between}
+.bar{min-height:74px;gap:12px}
+.brand{gap:12px;color:var(--fg);font-weight:720;letter-spacing:-.5px;font-size:21px}
+.brand span{border-left:1px solid #435266;color:var(--mute);padding-left:15px;margin-left:4px;font-size:14px;font-weight:450;letter-spacing:0}
+.tabs{gap:5px}
+.tabs a{font-size:14px;color:var(--mute);text-decoration:none;border-radius:6px;padding:7px 13px;font-weight:540}
+.tabs a:hover,.tabs [aria-current]{background:#183333;color:var(--teal)}
+.hero{display:grid;grid-template-columns:1.58fr 1fr;gap:44px;align-items:center;padding:60px 0 48px;border-bottom:1px solid var(--border)}
+.eyebrow,.caps,.num,.tool,.meta,figcaption{font:600 12px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase}
+.eyebrow,.num{color:var(--teal)}
+.eyebrow:before{content:"";display:inline-block;width:26px;height:2px;background:var(--teal);margin-right:11px}
+h1,h2,h3{color:var(--fg);text-wrap:balance}
+h1{font-size:clamp(38px,4.1vw,56px);letter-spacing:-.041em;line-height:1.095;margin:18px 0}
+.lead{font-size:19px;line-height:1.55;margin:0;max-width:63ch;color:#bacbdd}
+.meta{gap:10px;flex-wrap:wrap;color:var(--mute);font-size:11px;letter-spacing:.6px;margin-top:24px}
+.meta i{width:4px;height:4px;background:#60748a;border-radius:50%}
+figure{margin:0;background:radial-gradient(#203043 1px,transparent 1px) 0 0/16px 16px,#101c2b;border:1px solid #304359;border-radius:13px;overflow:hidden}
+figure svg{display:block;width:100%;height:auto;font-family:var(--mono);font-size:13px;fill:var(--fg)}
+figcaption{border-top:1px solid var(--border);background:#142334;padding:13px 17px;letter-spacing:.4px;color:var(--mute);font-size:11px}
+figcaption b{color:var(--gold)}
+.layout{display:grid;grid-template-columns:235px minmax(0,765px);gap:clamp(34px,6vw,90px);align-items:start;padding:44px 0 75px}
+.toc{position:sticky;top:32px;display:grid;gap:2px}
+.caps{color:var(--mute);margin:0 0 13px}
+.toc a{display:flex;gap:13px;align-items:baseline;font-size:14px;color:#b6c7dc;padding:8px 0;text-decoration:none;line-height:1.45}
+.toc a:hover,.toc a[aria-current]{color:var(--teal)}
+.toc a span{font:12px var(--mono);color:#829bb4}
+.toc a[aria-current] span{color:var(--teal)}
+section{scroll-margin-top:24px}
+section+section{margin-top:38px;padding-top:36px;border-top:1px solid var(--border)}
+h2{font-size:29px;letter-spacing:-.025em;line-height:1.25;margin:0 0 16px}
+h3{font-size:20px;letter-spacing:-.01em;line-height:1.35;margin:26px 0 10px}
+p{margin:0 0 17px}
+strong{color:var(--fg)}
+ol,ul{padding-left:22px}
+li{margin-bottom:10px;padding-left:5px}
+li::marker{color:var(--teal)}
+.note{background:#10292b;border-left:3px solid var(--teal);padding:16px 20px;margin:24px 0 0;border-radius:0 7px 7px 0;font-size:16px}
+.note strong{color:var(--teal)}
+.sample{margin:22px 0;border:1px solid #34475e;border-radius:10px;overflow:hidden;background:#090f1a}
+.tool{gap:8px;background:#19283b;padding:9px 15px;color:#c9d9eb;font-size:11px;letter-spacing:.75px}
+button{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--fg);background:#21364b;border:1px solid #455c74;padding:8px 12px;border-radius:6px}
+button:hover{border-color:var(--teal);color:var(--teal)}
+button svg{flex:none}
+pre{padding:20px;margin:0;overflow:auto;color:#d4e3f6;tab-size:4}
+code,.output{font:14px/1.65 var(--mono)}
+.kw{color:#84ceff}.str{color:#a6e3ba}.lit{color:#fbc382}
+.output{padding:14px 18px;border-top:1px solid var(--border);background:#0e1c25;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#bce9d6}
+.output b{display:block;color:var(--teal);font-size:11px;letter-spacing:1px;margin-bottom:6px}
+table{width:100%;border-spacing:0;margin:22px 0 12px;font-size:15px;line-height:1.55}
+th,td{padding:13px 15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+th{background:#172536;color:var(--fg);font-size:14px}
+td:first-child{width:33%;color:#e1ebf7;font-weight:550}
+details{border-bottom:1px solid var(--border);padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--fg)}
+summary::marker{color:var(--teal)}
+details p{margin:11px 0 3px}
+.refs{font-size:15px;margin-top:32px}
+.refs a{display:block;margin-top:8px}
+footer{background:#0a121d;border-top:1px solid var(--border);padding:42px 0}
+.resources{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:17px}
+.resources a{font-size:14px;color:#c4d3e3}
+.resources a:hover{color:var(--teal)}
+.primary{display:inline-block;border-radius:6px;background:var(--teal);color:#052522;font-weight:660;text-decoration:none;padding:10px 17px;font-size:15px;margin-right:18px}
+.primary:hover{color:#052522;background:#9af5df}
+.skip{position:absolute;left:10px;top:-120px;background:var(--bg);padding:10px}
+.skip:focus{top:10px}
+@media(max-width:930px){.hero{grid-template-columns:1.3fr 1fr;gap:22px}.layout{grid-template-columns:180px minmax(0,1fr)}.brand span{display:none}}
+@media(max-width:760px){.bar{align-items:flex-start;flex-direction:column;padding:15px 0 12px;gap:7px}.brand span{display:inline}.tabs{width:100%;justify-content:space-between;gap:1px}.tabs a{padding:7px 9px;font-size:13px}.wrap{width:90%}.hero{grid-template-columns:minmax(0,1fr);padding:33px 0 28px;gap:25px}figure{width:min(100%,440px)}.lead{font-size:17px}.layout{display:block;padding:22px 0 44px}.toc{position:static;display:flex;flex-wrap:wrap;gap:2px 15px;margin:0 0 26px;border-bottom:1px solid var(--border);padding-bottom:17px}.toc .caps{display:none}.toc a{font-size:13px;padding:5px 0;gap:6px}h2{font-size:25px}body{font-size:16px}th,td{padding:10px 7px;font-size:14px;overflow-wrap:anywhere}.tool{padding:9px 10px}.primary{margin-bottom:12px}pre{padding:15px}code{font-size:13px}.meta{font-size:10px;gap:8px}.eyebrow{font-size:11px}button{min-height:40px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#incident">Skip to diagnosis</a>
+<header><div class="wrap bar">
+<div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true" fill="none" stroke="#68e2c2" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2 9 15 2 28 9 15 16Z" fill="#1b4a48"/><path d="m2 16 13 7 13-7M2 23l13 7 13-7"/></svg>StackCheck <span>Engineering guides</span></div>
+<nav class="tabs" aria-label="Batch three guides"><a href="postgres-double-entry-ledger-p03-a.html">Ledger scope</a><a href="postgres-double-entry-ledger-p03-b.html" aria-current="page">Lock order</a><a href="postgres-double-entry-ledger-p03-c.html">Payouts</a></nav>
+</div></header>
+<main class="wrap"><article>
+<div class="hero"><div>
+<div class="eyebrow">03B &nbsp; / &nbsp; PostgreSQL concurrency</div>
+<h1>When FOR UPDATE returns rows out of order</h1>
+<p class="lead">A worker asks for the lowest priority number first. After waiting on a row lock, it gets 30 before 20. A second worker sees the reverse sequence.</p>
+<div class="meta">PostgreSQL 16 <i></i> SQLite 3 <i></i> 2 tested examples</div>
+</div><figure><svg viewBox="0 0 400 219" role="img" aria-label="The waiting query returns account 11 first. A fresh priority sort returns account 22 first."><text x="98" y="35" fill="#aec2da" text-anchor="middle" font-size="13">WAITING QUERY</text><text x="302" y="35" fill="#aec2da" text-anchor="middle" font-size="13">FRESH QUERY</text><rect x="27" y="54" width="141" height="56" rx="8" fill="#17283b" stroke="#435d79"/><text x="97" y="77" fill="#eff6ff" text-anchor="middle" font-size="15">Account 11</text><text x="97" y="96" fill="#ffc783" text-anchor="middle" font-size="12">rank key 30</text><rect x="27" y="136" width="141" height="56" rx="8" fill="#17283b" stroke="#435d79"/><text x="97" y="159" fill="#eff6ff" text-anchor="middle" font-size="15">Account 22</text><text x="97" y="178" fill="#68e2c2" text-anchor="middle" font-size="12">rank key 20</text><rect x="232" y="54" width="141" height="56" rx="8" fill="#17283b" stroke="#435d79"/><text x="302" y="77" fill="#eff6ff" text-anchor="middle" font-size="15">Account 22</text><text x="302" y="96" fill="#68e2c2" text-anchor="middle" font-size="12">rank key 20</text><rect x="232" y="136" width="141" height="56" rx="8" fill="#17283b" stroke="#435d79"/><text x="302" y="159" fill="#eff6ff" text-anchor="middle" font-size="15">Account 11</text><text x="302" y="178" fill="#ffc783" text-anchor="middle" font-size="12">rank key 30</text><path d="M168 82 C202 82 195 164 229 164 m-6 -5 6 5 -6 5" fill="none" stroke="#ffc783" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><path d="M168 164 C202 164 195 82 229 82 m-6 -5 6 5 -6 5" fill="none" stroke="#68e2c2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/></svg><figcaption>Read committed  /  two sessions · <b>Rank changed</b></figcaption></figure></div>
+<div class="layout">
+<nav class="toc" aria-label="On this page"><div class="caps">On this page</div><a href="#incident"><span>01</span>Read the timeline</a><a href="#diagnose"><span>02</span>Compare ranks</a><a href="#lab"><span>03</span>Reproduce the wait</a><a href="#recovery"><span>04</span>Fix the protocol</a><a href="#faq"><span>05</span>FAQ &amp; sources</a></nav>
+<div class="reading"><section id="incident"><h2>The sort happened before the wait</h2>
+<p>At PostgreSQL’s READ COMMITTED isolation level, a locking query can find and order candidate rows, then wait while another transaction finishes updating one of them. When that transaction commits, PostgreSQL can lock and return the updated version if it still qualifies. The original ordering step is not repeated for the returned values.</p>
+<table><thead><tr><th>Moment</th><th>What each session sees</th></tr></thead><tbody>
+<tr><td>Initial state</td><td>Account 11 has priority 10. Account 22 has priority 20. Lower numbers go first.</td></tr>
+<tr><td>A writes</td><td>A changes 11 to priority 30 and holds the transaction open. Other readers still see the committed 10.</td></tr>
+<tr><td>B waits</td><td>B orders the visible rows as 11, 22. Its first lock request waits for A on account 11.</td></tr>
+<tr><td>A commits</td><td>B returns 11 at 30 followed by 22 at 20. A fresh priority sort now produces 22, 11.</td></tr></tbody></table>
+<div class="note"><strong>Read the symptom precisely.</strong> This trace establishes a wait and two different orders. A deadlock also requires a cycle of incompatible waits. The example has one edge, from B to A.</div></section>
+<section id="diagnose"><h2>Test the proposed order offline</h2>
+<p>Before investigating the lock manager, compare two candidate lists for the same account set. This portable SQL ranks each snapshot twice. The tie-breaker makes equal priorities deterministic but cannot stop a priority change from moving a row.</p>
+<div class="sample"><div class="tool">SQL · Snapshot comparison<button type="button" data-copy="code-1"><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" stroke="currentColor" fill="none" stroke-width="1.4"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10 4V3Q10 1.5 8.5 1.5H3Q1.5 1.5 1.5 3V8.5Q1.5 10 3 10H4"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0" role="region" aria-label="SQL · Snapshot comparison"><code class="language-sql" id="code-1"><span class="kw">WITH</span> snapshots(view_id, account_id, priority) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="str">&#x27;before&#x27;</span>, <span class="lit">11</span>, <span class="lit">10</span>), (<span class="str">&#x27;before&#x27;</span>, <span class="lit">22</span>, <span class="lit">20</span>),
+         (<span class="str">&#x27;after&#x27;</span>,  <span class="lit">11</span>, <span class="lit">30</span>), (<span class="str">&#x27;after&#x27;</span>,  <span class="lit">22</span>, <span class="lit">20</span>)
+), plan <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> view_id, account_id,
+         ROW_NUMBER() OVER (
+           PARTITION <span class="kw">BY</span> view_id <span class="kw">ORDER</span> <span class="kw">BY</span> priority, account_id
+         ) <span class="kw">AS</span> by_priority,
+         ROW_NUMBER() OVER (
+           PARTITION <span class="kw">BY</span> view_id <span class="kw">ORDER</span> <span class="kw">BY</span> account_id
+         ) <span class="kw">AS</span> by_id
+  <span class="kw">FROM</span> snapshots
+)
+<span class="kw">SELECT</span> a.account_id, a.by_priority <span class="kw">AS</span> old_rank,
+       b.by_priority <span class="kw">AS</span> new_rank, a.by_id <span class="kw">AS</span> stable_rank
+<span class="kw">FROM</span> plan a <span class="kw">JOIN</span> plan b <span class="kw">ON</span> b.account_id = a.account_id
+<span class="kw">WHERE</span> a.view_id = <span class="str">&#x27;before&#x27;</span> <span class="kw">AND</span> b.view_id = <span class="str">&#x27;after&#x27;</span>
+  <span class="kw">AND</span> a.by_priority &lt;&gt; b.by_priority <span class="kw">AND</span> a.by_id = b.by_id
+<span class="kw">ORDER</span> <span class="kw">BY</span> a.account_id;</code></pre>
+<div class="output"><b>EXPECTED RESULT</b>11 | 1 | 2 | 1
+22 | 2 | 1 | 2</div></div>
+<p>Read each row as account ID, old priority rank, new priority rank and stable ID rank. Both priority ranks changed. The ID ranks stayed fixed. This SQLite-compatible comparison tests the ordering policy only. The next experiment observes an actual PostgreSQL wait.</p></section>
+<section id="lab"><h2>Observe a real blocked backend</h2>
+<p>Use Python 3 with Psycopg 3. Set the LOCK_LAB_DSN environment variable to a disposable, empty PostgreSQL database with table creation rights and two direct connections. Use a private schema with no existing lock_lab table. The lab creates a shared table, commits test changes and drops that table on cleanup. Never point it at a live ledger.</p>
+<p>Session A polls PostgreSQL for evidence that it is blocking B. The four-second deadline fails the test if the wait never materializes. The two sort expressions are fixed literals. Keep arbitrary input out of SQL ordering clauses.</p>
+<div class="sample"><div class="tool">Python · PostgreSQL lock lab<button type="button" data-copy="code-2"><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" stroke="currentColor" fill="none" stroke-width="1.4"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10 4V3Q10 1.5 8.5 1.5H3Q1.5 1.5 1.5 3V8.5Q1.5 10 3 10H4"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0" role="region" aria-label="Python · PostgreSQL lock lab"><code class="language-python" id="code-2"><span class="kw">import</span> os
+<span class="kw">import</span> time
+<span class="kw">from</span> concurrent.futures <span class="kw">import</span> ThreadPoolExecutor
+<span class="kw">import</span> psycopg
+
+dsn = os.environ[<span class="str">&quot;</span><span class="str">LOCK_LAB_DSN</span><span class="str">&quot;</span>]
+options = <span class="str">&quot;</span><span class="str">-c statement_timeout=8000 -c default_transaction_isolation=read</span><span class="str">\\</span><span class="str"> committed</span><span class="str">&quot;</span>
+<span class="kw">with</span> psycopg.connect(dsn, options=options) <span class="kw">as</span> a, \
+     psycopg.connect(dsn, options=options) <span class="kw">as</span> b:
+    a.execute(<span class="str">&quot;</span><span class="str">CREATE TABLE lock_lab (id int PRIMARY KEY, priority int)</span><span class="str">&quot;</span>)
+    a.execute(<span class="str">&quot;</span><span class="str">INSERT INTO lock_lab VALUES (11,10), (22,20)</span><span class="str">&quot;</span>)
+    a.commit()
+    <span class="kw">try</span>:
+        <span class="kw">for</span> order in (<span class="str">&quot;</span><span class="str">priority, id</span><span class="str">&quot;</span>, <span class="str">&quot;</span><span class="str">id</span><span class="str">&quot;</span>):
+            a.execute(<span class="str">&quot;</span><span class="str">UPDATE lock_lab SET priority=10 WHERE id=11</span><span class="str">&quot;</span>)
+            a.commit()
+            a.execute(<span class="str">&quot;</span><span class="str">UPDATE lock_lab SET priority=30 WHERE id=11</span><span class="str">&quot;</span>)
+            query = <span class="str">&quot;</span><span class="str">SELECT id, priority FROM lock_lab ORDER BY </span><span class="str">&quot;</span> + order
+            pid = b.info.backend_pid
+            <span class="kw">with</span> ThreadPoolExecutor(<span class="lit">1</span>) <span class="kw">as</span> pool:
+                work = pool.submit(b.execute, query + <span class="str">&quot;</span><span class="str"> FOR UPDATE</span><span class="str">&quot;</span>)
+                deadline = time.monotonic() + <span class="lit">4</span>
+                <span class="kw">try</span>:
+                    <span class="kw">while</span> <span class="kw">True</span>:
+                        row = a.execute(
+                            <span class="str">&quot;</span><span class="str">SELECT pg_backend_pid() = ANY(pg_blocking_pids(</span><span class="str">%s</span><span class="str">))</span><span class="str">&quot;</span>,
+                            (pid,)
+                        ).fetchone()
+                        <span class="kw">if</span> row[<span class="lit">0</span>]:
+                            <span class="kw">break</span>
+                        <span class="kw">if</span> time.monotonic() &gt;= deadline:
+                            <span class="kw">raise</span> TimeoutError(<span class="str">&quot;</span><span class="str">no confirmed wait</span><span class="str">&quot;</span>)
+                        time.sleep(<span class="lit">0.02</span>)
+                <span class="kw">finally</span>:
+                    a.commit()
+                held = work.result().fetchall()
+            b.commit()
+            fresh = a.execute(query).fetchall()
+            a.commit()
+            print(order, held, fresh)
+    <span class="kw">finally</span>:
+        a.rollback()
+        b.rollback()
+        a.execute(<span class="str">&quot;</span><span class="str">DROP TABLE lock_lab</span><span class="str">&quot;</span>)
+        a.commit()</code></pre>
+<div class="output"><b>EXPECTED RESULT</b>priority, id [(11, 30), (22, 20)] [(22, 20), (11, 30)]
+id [(11, 30), (22, 20)] [(11, 30), (22, 20)]</div></div>
+<p>Each line prints the sort key, B’s locked rows and A’s fresh read after B commits. In the first run their ID sequences disagree. In the second, both return 11 then 22 even though the priorities are still 30 then 20. This is the intended acquisition order. If presentation needs 20 first, sort a copy after acquisition.</p>
+<p>A timeout before confirmation is inconclusive. Check that the connections use different backends, the transaction pooler is bypassed, and no other process is touching the fixture. A single snapshot taken after commit will usually miss the wait.</p></section>
+<section id="recovery"><h2>Separate scheduling from acquisition</h2>
+<ol><li><strong>Select the work.</strong> Business priority can choose a transfer. Freeze its full resource set, including fee and reserve accounts. Deduplicate aliases and include the tenant key if IDs are local.</li>
+<li><strong>Acquire consistently.</strong> Use one immutable, unique ordering such as tenant ID then account ID. Request the necessary lock mode up front. For complex joins, issue ordered primary-key lookups one at a time inside the same transaction and restrict which tables are locked.</li>
+<li><strong>Validate under lock.</strong> Compare the exact returned key set with the intended set. Abort on missing rows, changed eligibility or insufficient funds. If a new account becomes necessary, roll back and reacquire the expanded set from the beginning.</li>
+<li><strong>Recover by SQLSTATE.</strong> For 40P01 or 40001, roll back and retry the complete decision with bounded jitter and the same operation identity. Keep remote calls outside the lock window. After an ambiguous commit, look up the durable outcome before replaying.</li></ol>
+<p>For a production incident capture waiting and blocking backend IDs, transaction start times, SQLSTATE and ordered resource keys with customer data redacted. Compare transfer, refund and maintenance writers. If they already agree on accounts, inspect earlier locks on headers, unique indexes and foreign-key parents. A common order only protects the resources covered by it.</p></section>
+
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Would a secondary sort on account ID fix priority drift?</summary><p>It resolves ties only. Changing the leading priority can still swap two accounts. Put the unique immutable identity first for lock acquisition.</p></details><details><summary>Does SKIP LOCKED make a transfer safe?</summary><p>It can omit a busy row. That can be useful when claiming independent queue items. A multi-account posting requires its complete set, so reject partial results.</p></details><details><summary>What changes under REPEATABLE READ?</summary><p>In this concurrent-update scenario PostgreSQL can abort with 40001 instead of returning the newer row. Retry the full transaction with a fresh snapshot. Stronger isolation still requires a consistent resource order.</p></details>
+<div class="refs"><h3>Primary sources</h3><a href="https://www.postgresql.org/docs/16/sql-select.html#SQL-FOR-UPDATE-SHARE">PostgreSQL 16 · SELECT and the locking-clause ordering caveat ↗</a><a href="https://www.postgresql.org/docs/16/explicit-locking.html#LOCKING-DEADLOCKS">PostgreSQL 16 · Deadlocks and consistent acquisition ↗</a><a href="https://www.postgresql.org/docs/16/functions-info.html">PostgreSQL 16 · Blocking backend IDs ↗</a><a href="https://www.postgresql.org/docs/16/mvcc-serialization-failure-handling.html">PostgreSQL 16 · Retrying serialization failures ↗</a></div></section>
+</div></div></article></main>
+<footer><div class="wrap">
+<div class="caps">Tools &amp; implementation kits</div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-b&amp;utm_content=mskxvc">Payment ledger starter kit ↗</a> <a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-b&amp;utm_content=tools">Explore StackCheck tools ↗</a>
+<div class="resources"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-b&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-b&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-b&amp;utm_content=ayazln">ShortForge QA CLI ↗</a></div>
+</div></footer>
+<script>for (const btn of document.querySelectorAll('button[data-copy]')) {
+  let timer;
+  btn.addEventListener('click', async () => {
+    const code = document.getElementById(btn.dataset.copy);
+    const label = btn.querySelector('span');
+    clearTimeout(timer);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2100);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const a of links) {
+    if (a === current) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll',markSection,{passive:true});
+markSection();
+</script>
+</body></html>

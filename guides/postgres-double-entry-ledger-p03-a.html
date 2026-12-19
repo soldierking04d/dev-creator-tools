@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Trace a zero-sum posting to the wrong account owner, then enforce tenant and currency boundaries with composite foreign keys in PostgreSQL.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-a.html">
+<title>A balanced journal hit the wrong tenant</title>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "A balanced journal hit the wrong tenant", "description": "Trace a zero-sum posting to the wrong account owner, then enforce tenant and currency boundaries with composite foreign keys in PostgreSQL.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-a.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Double-entry integrity", "proficiencyLevel": "Expert", "citation": ["https://www.postgresql.org/docs/16/ddl-constraints.html", "https://www.postgresql.org/docs/16/sql-altertable.html", "https://www.sqlite.org/foreignkeys.html"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Does a globally unique account ID solve this?", "acceptedAnswer": {"@type": "Answer", "text": "It stops collisions between local numbers. An existing globally unique account can still belong to another tenant. Enforce the owner relationship and authorize the request separately."}}, {"@type": "Question", "name": "Why include currency in both references?", "acceptedAnswer": {"@type": "Answer", "text": "A valid account and a valid header can use different currencies. Sharing currency on the references rejects that pair. Multi-currency journals need a different design with balances checked per currency and explicit FX legs."}}, {"@type": "Question", "name": "Can row-level security replace these constraints?", "acceptedAnswer": {"@type": "Answer", "text": "Row policies govern which rows a role may read or write. A privileged importer can have wider access. Composite references still constrain the stored relationships regardless of the importer’s ordinary visibility."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0d1521;--surface:#121f2f;--border:#293b50;--fg:#f0f5fb;--copy:#c4d1e1;--mute:#9fb3ca;--teal:#68e2c2;--gold:#ffc783;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--copy);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--teal);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.wrap{width:min(1120px,92%);margin:auto}
+header{border-bottom:1px solid var(--border);background:#0a121d}
+.bar,.brand,.tabs,.eyebrow,.tool,.meta{display:flex;align-items:center}
+.bar,.tool{justify-content:space-between}
+.bar{min-height:74px;gap:12px}
+.brand{gap:12px;color:var(--fg);font-weight:720;letter-spacing:-.5px;font-size:21px}
+.brand span{border-left:1px solid #435266;color:var(--mute);padding-left:15px;margin-left:4px;font-size:14px;font-weight:450;letter-spacing:0}
+.tabs{gap:5px}
+.tabs a{font-size:14px;color:var(--mute);text-decoration:none;border-radius:6px;padding:7px 13px;font-weight:540}
+.tabs a:hover,.tabs [aria-current]{background:#183333;color:var(--teal)}
+.hero{display:grid;grid-template-columns:1.58fr 1fr;gap:44px;align-items:center;padding:60px 0 48px;border-bottom:1px solid var(--border)}
+.eyebrow,.caps,.num,.tool,.meta,figcaption{font:600 12px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase}
+.eyebrow,.num{color:var(--teal)}
+.eyebrow:before{content:"";display:inline-block;width:26px;height:2px;background:var(--teal);margin-right:11px}
+h1,h2,h3{color:var(--fg);text-wrap:balance}
+h1{font-size:clamp(38px,4.1vw,56px);letter-spacing:-.041em;line-height:1.095;margin:18px 0}
+.lead{font-size:19px;line-height:1.55;margin:0;max-width:63ch;color:#bacbdd}
+.meta{gap:10px;flex-wrap:wrap;color:var(--mute);font-size:11px;letter-spacing:.6px;margin-top:24px}
+.meta i{width:4px;height:4px;background:#60748a;border-radius:50%}
+figure{margin:0;background:radial-gradient(#203043 1px,transparent 1px) 0 0/16px 16px,#101c2b;border:1px solid #304359;border-radius:13px;overflow:hidden}
+figure svg{display:block;width:100%;height:auto;font-family:var(--mono);font-size:13px;fill:var(--fg)}
+figcaption{border-top:1px solid var(--border);background:#142334;padding:13px 17px;letter-spacing:.4px;color:var(--mute);font-size:11px}
+figcaption b{color:var(--gold)}
+.layout{display:grid;grid-template-columns:235px minmax(0,765px);gap:clamp(34px,6vw,90px);align-items:start;padding:44px 0 75px}
+.toc{position:sticky;top:32px;display:grid;gap:2px}
+.caps{color:var(--mute);margin:0 0 13px}
+.toc a{display:flex;gap:13px;align-items:baseline;font-size:14px;color:#b6c7dc;padding:8px 0;text-decoration:none;line-height:1.45}
+.toc a:hover,.toc a[aria-current]{color:var(--teal)}
+.toc a span{font:12px var(--mono);color:#829bb4}
+.toc a[aria-current] span{color:var(--teal)}
+section{scroll-margin-top:24px}
+section+section{margin-top:38px;padding-top:36px;border-top:1px solid var(--border)}
+h2{font-size:29px;letter-spacing:-.025em;line-height:1.25;margin:0 0 16px}
+h3{font-size:20px;letter-spacing:-.01em;line-height:1.35;margin:26px 0 10px}
+p{margin:0 0 17px}
+strong{color:var(--fg)}
+ol,ul{padding-left:22px}
+li{margin-bottom:10px;padding-left:5px}
+li::marker{color:var(--teal)}
+.note{background:#10292b;border-left:3px solid var(--teal);padding:16px 20px;margin:24px 0 0;border-radius:0 7px 7px 0;font-size:16px}
+.note strong{color:var(--teal)}
+.sample{margin:22px 0;border:1px solid #34475e;border-radius:10px;overflow:hidden;background:#090f1a}
+.tool{gap:8px;background:#19283b;padding:9px 15px;color:#c9d9eb;font-size:11px;letter-spacing:.75px}
+button{display:inline-flex;align-items:center;gap:8px;cursor:pointer;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,sans-serif;color:var(--fg);background:#21364b;border:1px solid #455c74;padding:8px 12px;border-radius:6px}
+button:hover{border-color:var(--teal);color:var(--teal)}
+button svg{flex:none}
+pre{padding:20px;margin:0;overflow:auto;color:#d4e3f6;tab-size:4}
+code,.output{font:14px/1.65 var(--mono)}
+.kw{color:#84ceff}.str{color:#a6e3ba}.lit{color:#fbc382}
+.output{padding:14px 18px;border-top:1px solid var(--border);background:#0e1c25;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;color:#bce9d6}
+.output b{display:block;color:var(--teal);font-size:11px;letter-spacing:1px;margin-bottom:6px}
+table{width:100%;border-spacing:0;margin:22px 0 12px;font-size:15px;line-height:1.55}
+th,td{padding:13px 15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--border)}
+th{background:#172536;color:var(--fg);font-size:14px}
+td:first-child{width:33%;color:#e1ebf7;font-weight:550}
+details{border-bottom:1px solid var(--border);padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--fg)}
+summary::marker{color:var(--teal)}
+details p{margin:11px 0 3px}
+.refs{font-size:15px;margin-top:32px}
+.refs a{display:block;margin-top:8px}
+footer{background:#0a121d;border-top:1px solid var(--border);padding:42px 0}
+.resources{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:17px}
+.resources a{font-size:14px;color:#c4d3e3}
+.resources a:hover{color:var(--teal)}
+.primary{display:inline-block;border-radius:6px;background:var(--teal);color:#052522;font-weight:660;text-decoration:none;padding:10px 17px;font-size:15px;margin-right:18px}
+.primary:hover{color:#052522;background:#9af5df}
+.skip{position:absolute;left:10px;top:-120px;background:var(--bg);padding:10px}
+.skip:focus{top:10px}
+@media(max-width:930px){.hero{grid-template-columns:1.3fr 1fr;gap:22px}.layout{grid-template-columns:180px minmax(0,1fr)}.brand span{display:none}}
+@media(max-width:760px){.bar{align-items:flex-start;flex-direction:column;padding:15px 0 12px;gap:7px}.brand span{display:inline}.tabs{width:100%;justify-content:space-between;gap:1px}.tabs a{padding:7px 9px;font-size:13px}.wrap{width:90%}.hero{grid-template-columns:minmax(0,1fr);padding:33px 0 28px;gap:25px}figure{width:min(100%,440px)}.lead{font-size:17px}.layout{display:block;padding:22px 0 44px}.toc{position:static;display:flex;flex-wrap:wrap;gap:2px 15px;margin:0 0 26px;border-bottom:1px solid var(--border);padding-bottom:17px}.toc .caps{display:none}.toc a{font-size:13px;padding:5px 0;gap:6px}h2{font-size:25px}body{font-size:16px}th,td{padding:10px 7px;font-size:14px;overflow-wrap:anywhere}.tool{padding:9px 10px}.primary{margin-bottom:12px}pre{padding:15px}code{font-size:13px}.meta{font-size:10px;gap:8px}.eyebrow{font-size:11px}button{min-height:40px}}
+</style>
+</head>
+<body>
+<a class="skip" href="#incident">Skip to diagnosis</a>
+<header><div class="wrap bar">
+<div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true" fill="none" stroke="#68e2c2" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"><path d="M2 9 15 2 28 9 15 16Z" fill="#1b4a48"/><path d="m2 16 13 7 13-7M2 23l13 7 13-7"/></svg>StackCheck <span>Engineering guides</span></div>
+<nav class="tabs" aria-label="Batch three guides"><a href="postgres-double-entry-ledger-p03-a.html" aria-current="page">Ledger scope</a><a href="postgres-double-entry-ledger-p03-b.html">Lock order</a><a href="postgres-double-entry-ledger-p03-c.html">Payouts</a></nav>
+</div></header>
+<main class="wrap"><article>
+<div class="hero"><div>
+<div class="eyebrow">03A &nbsp; / &nbsp; Double-entry integrity</div>
+<h1>A balanced journal hit the wrong tenant</h1>
+<p class="lead">Both sides of a $125.00 transfer posted. The journal nets to zero, yet the credit landed in another tenant’s account. Start with the identity of each account.</p>
+<div class="meta">PostgreSQL 16 <i></i> SQLite 3 <i></i> 2 tested examples</div>
+</div><figure><svg viewBox="0 0 400 219" role="img" aria-label="Only the credit belongs to a foreign tenant."><text x="100" y="37" fill="#aec2da" text-anchor="middle" font-size="13">JOURNAL LEGS</text><text x="301" y="37" fill="#aec2da" text-anchor="middle" font-size="13">ACCOUNT OWNER</text><rect x="23" y="54" width="154" height="56" rx="8" fill="#17283b" stroke="#435d79"/><text x="100" y="77" fill="#aec2da" text-anchor="middle" font-size="13">Debit · A/7</text><text x="100" y="98" fill="#eff6ff" text-anchor="middle" font-size="17">+125.00</text><path d="M177 82 h48 m-6 -5 6 5 -6 5" fill="none" stroke="#68e2c2" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><rect x="230" y="54" width="146" height="56" rx="8" fill="#152b32" stroke="#68e2c2"/><text x="303" y="78" fill="#68e2c2" text-anchor="middle" font-size="16">Tenant A</text><text x="303" y="96" fill="#68e2c2" text-anchor="middle" font-size="12">in scope</text><rect x="23" y="136" width="154" height="56" rx="8" fill="#17283b" stroke="#435d79"/><text x="100" y="159" fill="#aec2da" text-anchor="middle" font-size="13">Credit · B/8</text><text x="100" y="180" fill="#eff6ff" text-anchor="middle" font-size="17">−125.00</text><path d="M177 164 h48 m-6 -5 6 5 -6 5" fill="none" stroke="#ffc783" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"/><rect x="230" y="136" width="146" height="56" rx="8" fill="#2c2826" stroke="#ffc783"/><text x="303" y="160" fill="#ffc783" text-anchor="middle" font-size="16">Tenant B</text><text x="303" y="178" fill="#ffc783" text-anchor="middle" font-size="12">wrong owner</text></svg><figcaption>Journal 81  /  net 0 · <b>1 foreign owner</b></figcaption></figure></div>
+<div class="layout">
+<nav class="toc" aria-label="On this page"><div class="caps">On this page</div><a href="#incident"><span>01</span>Trace the mismatch</a><a href="#diagnose"><span>02</span>Audit the legs</a><a href="#lab"><span>03</span>Enforce scope</a><a href="#recovery"><span>04</span>Repair &amp; verify</a><a href="#faq"><span>05</span>FAQ &amp; sources</a></nav>
+<div class="reading"><section id="incident"><h2>Why the trial balance stayed green</h2>
+<p>In this example, account numbers are local to a tenant. A and B both have an account numbered 8. A legacy importer stored two independent identities on a line — the journal tenant and the account owner. Both foreign keys resolve, even when those identities disagree.</p>
+<p>Use debit-positive, credit-negative integer minor units for this trace. Journal 81 belongs to A. Its debit of 12,500 points to A/7 and its credit of 12,500 points to B/8. Group by journal and the signs cancel. Group the same lines by actual account owner and the two totals are +12,500 and −12,500.</p>
+<div class="note"><strong>First containment step.</strong> Pause the affected importer and downstream releases for the implicated accounts. Preserve the original request, resolved account keys, posting IDs and journal state. A current directory lookup alone cannot establish the intended beneficiary.</div></section>
+<section id="diagnose"><h2>Find the exact boundary violation</h2>
+<p>Run this standalone fixture in SQLite or PostgreSQL. The first pair is corrupt. Journal 82 is a clean control with the same local account numbers. The audit starts at the header so a posted header with no lines also surfaces.</p>
+<div class="sample"><div class="tool">SQL · Ownership audit<button type="button" data-copy="code-1"><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" stroke="currentColor" fill="none" stroke-width="1.4"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10 4V3Q10 1.5 8.5 1.5H3Q1.5 1.5 1.5 3V8.5Q1.5 10 3 10H4"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0" role="region" aria-label="SQL · Ownership audit"><code class="language-sql" id="code-1"><span class="kw">WITH</span> journal(tenant, journal_id, ccy) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="str">&#x27;A&#x27;</span>, <span class="lit">81</span>, <span class="str">&#x27;USD&#x27;</span>), (<span class="str">&#x27;A&#x27;</span>, <span class="lit">82</span>, <span class="str">&#x27;USD&#x27;</span>)
+), account(tenant, account_id, ccy) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="str">&#x27;A&#x27;</span>, <span class="lit">7</span>, <span class="str">&#x27;USD&#x27;</span>), (<span class="str">&#x27;A&#x27;</span>, <span class="lit">8</span>, <span class="str">&#x27;USD&#x27;</span>), (<span class="str">&#x27;B&#x27;</span>, <span class="lit">8</span>, <span class="str">&#x27;USD&#x27;</span>)
+), leg(tenant, journal_id, line_no, owner_id, acct, amount) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="str">&#x27;A&#x27;</span>, <span class="lit">81</span>, <span class="lit">1</span>, <span class="str">&#x27;A&#x27;</span>, <span class="lit">7</span>,  <span class="lit">12500</span>),
+         (<span class="str">&#x27;A&#x27;</span>, <span class="lit">81</span>, <span class="lit">2</span>, <span class="str">&#x27;B&#x27;</span>, <span class="lit">8</span>, -<span class="lit">12500</span>),
+         (<span class="str">&#x27;A&#x27;</span>, <span class="lit">82</span>, <span class="lit">1</span>, <span class="str">&#x27;A&#x27;</span>, <span class="lit">7</span>,   <span class="lit">3000</span>),
+         (<span class="str">&#x27;A&#x27;</span>, <span class="lit">82</span>, <span class="lit">2</span>, <span class="str">&#x27;A&#x27;</span>, <span class="lit">8</span>,  -<span class="lit">3000</span>)
+), audit <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> j.tenant, j.journal_id, j.ccy,
+         <span class="kw">COUNT</span>(l.line_no) <span class="kw">AS</span> legs, <span class="kw">SUM</span>(l.amount) <span class="kw">AS</span> net,
+         <span class="kw">SUM</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> l.line_no <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">THEN</span> <span class="lit">0</span>
+                  <span class="kw">WHEN</span> a.account_id <span class="kw">IS</span> <span class="kw">NULL</span>
+                    <span class="kw">OR</span> a.tenant &lt;&gt; j.tenant <span class="kw">OR</span> a.ccy &lt;&gt; j.ccy
+                  <span class="kw">THEN</span> <span class="lit">1</span> <span class="kw">ELSE</span> <span class="lit">0</span> <span class="kw">END</span>) <span class="kw">AS</span> bad_scope
+  <span class="kw">FROM</span> journal j
+  <span class="kw">LEFT</span> <span class="kw">JOIN</span> leg l <span class="kw">ON</span> (l.tenant, l.journal_id)
+                   = (j.tenant, j.journal_id)
+  <span class="kw">LEFT</span> <span class="kw">JOIN</span> account a <span class="kw">ON</span> (a.tenant, a.account_id)
+                       = (l.owner_id, l.acct)
+  <span class="kw">GROUP</span> <span class="kw">BY</span> j.tenant, j.journal_id, j.ccy
+)
+<span class="kw">SELECT</span> * <span class="kw">FROM</span> audit
+<span class="kw">WHERE</span> legs &lt; <span class="lit">2</span> <span class="kw">OR</span> net &lt;&gt; <span class="lit">0</span> <span class="kw">OR</span> bad_scope &gt; <span class="lit">0</span>
+<span class="kw">ORDER</span> <span class="kw">BY</span> tenant, journal_id, ccy;</code></pre>
+<div class="output"><b>EXPECTED RESULT</b>A | 81 | USD | 2 | 0 | 1</div></div>
+<p>The columns are tenant, journal, currency, leg count, net and bad-scope count. The last value catches the defect. Joining on account number alone would duplicate each line for account 8. Joining only to the expected owner could silently relabel the bad line as A/8.</p>
+<h3>Adapt the audit to a live ledger</h3>
+<ul><li>Read posted headers and their complete line sets from one consistent snapshot. Filter the header population by close period first. Filtering line timestamps independently can cut a journal in half.</li><li>Require unique account keys and non-null signed amounts, currencies and owners. For nullable legacy data, flag null fields explicitly before comparing them. The fixture assumes one currency per journal and one per account.</li><li>Check orphan lines separately by starting from the lines and looking for absent headers. A header-led scan cannot see them. If account ownership can change, use the immutable account version recorded at posting time.</li></ul></section>
+<section id="lab"><h2>Make both references share one scope</h2>
+<p>In a fresh database, put a single tenant and currency on each posting. Reuse those exact columns in both references. The parent keys include currency explicitly so each referenced tuple has a matching uniqueness constraint. The shorter primary keys still prevent a second currency for the same local ID.</p>
+<p>For SQLite, enable foreign-key enforcement on the connection before starting a transaction. PostgreSQL enforces these declared references by default. Run the fixture once in an empty schema.</p>
+<div class="sample"><div class="tool">SQL · Constrained fixture<button type="button" data-copy="code-2"><svg aria-hidden="true" viewBox="0 0 16 16" width="15" height="15" stroke="currentColor" fill="none" stroke-width="1.4"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10 4V3Q10 1.5 8.5 1.5H3Q1.5 1.5 1.5 3V8.5Q1.5 10 3 10H4"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0" role="region" aria-label="SQL · Constrained fixture"><code class="language-sql" id="code-2"><span class="kw">CREATE</span> <span class="kw">TABLE</span> books (
+  tenant TEXT <span class="kw">NOT</span> <span class="kw">NULL</span>, journal_id INTEGER <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  ccy TEXT <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  <span class="kw">PRIMARY</span> <span class="kw">KEY</span> (tenant, journal_id),
+  <span class="kw">UNIQUE</span> (tenant, journal_id, ccy)
+);
+<span class="kw">CREATE</span> <span class="kw">TABLE</span> accounts (
+  tenant TEXT <span class="kw">NOT</span> <span class="kw">NULL</span>, acct INTEGER <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  ccy TEXT <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  <span class="kw">PRIMARY</span> <span class="kw">KEY</span> (tenant, acct),
+  <span class="kw">UNIQUE</span> (tenant, acct, ccy)
+);
+<span class="kw">CREATE</span> <span class="kw">TABLE</span> postings (
+  tenant TEXT <span class="kw">NOT</span> <span class="kw">NULL</span>, journal_id INTEGER <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  line_no INTEGER <span class="kw">NOT</span> <span class="kw">NULL</span>, ccy TEXT <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  acct INTEGER <span class="kw">NOT</span> <span class="kw">NULL</span>, amount BIGINT <span class="kw">NOT</span> <span class="kw">NULL</span> <span class="kw">CHECK</span> (amount &lt;&gt; <span class="lit">0</span>),
+  <span class="kw">PRIMARY</span> <span class="kw">KEY</span> (tenant, journal_id, line_no),
+  <span class="kw">FOREIGN</span> <span class="kw">KEY</span> (tenant, journal_id, ccy)
+    <span class="kw">REFERENCES</span> books (tenant, journal_id, ccy),
+  <span class="kw">FOREIGN</span> <span class="kw">KEY</span> (tenant, acct, ccy)
+    <span class="kw">REFERENCES</span> accounts (tenant, acct, ccy)
+);
+<span class="kw">INSERT</span> <span class="kw">INTO</span> books <span class="kw">VALUES</span> (<span class="str">&#x27;A&#x27;</span>, <span class="lit">83</span>, <span class="str">&#x27;USD&#x27;</span>);
+<span class="kw">INSERT</span> <span class="kw">INTO</span> accounts <span class="kw">VALUES</span>
+  (<span class="str">&#x27;A&#x27;</span>, <span class="lit">7</span>, <span class="str">&#x27;USD&#x27;</span>), (<span class="str">&#x27;A&#x27;</span>, <span class="lit">8</span>, <span class="str">&#x27;USD&#x27;</span>), (<span class="str">&#x27;B&#x27;</span>, <span class="lit">9</span>, <span class="str">&#x27;USD&#x27;</span>);
+<span class="kw">INSERT</span> <span class="kw">INTO</span> postings <span class="kw">VALUES</span>
+  (<span class="str">&#x27;A&#x27;</span>, <span class="lit">83</span>, <span class="lit">1</span>, <span class="str">&#x27;USD&#x27;</span>, <span class="lit">7</span>, <span class="lit">12500</span>),
+  (<span class="str">&#x27;A&#x27;</span>, <span class="lit">83</span>, <span class="lit">2</span>, <span class="str">&#x27;USD&#x27;</span>, <span class="lit">8</span>, -<span class="lit">12500</span>);
+<span class="kw">SELECT</span> tenant, journal_id, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> legs, <span class="kw">SUM</span>(amount) <span class="kw">AS</span> net
+<span class="kw">FROM</span> postings <span class="kw">GROUP</span> <span class="kw">BY</span> tenant, journal_id;</code></pre>
+<div class="output"><b>EXPECTED RESULT</b>A | 83 | 2 | 0</div></div>
+<p>Try an A posting to account 9 in a rolled-back test. Only B owns 9, so a foreign-key violation is required. A EUR line against the USD header must also fail. If either succeeds, stop the migration and inspect connection settings, nullability and constraint validation.</p>
+<div class="note"><strong>One remaining failure mode.</strong> If a caller strips B from B/8 before insertion, A/8 is valid and the database cannot recover the lost intent. Validate the full requested identity against the authenticated tenant before resolving a local number. Bind the resolved identity to the immutable request record.</div></section>
+<section id="recovery"><h2>Correct history without hiding it</h2>
+<ol><li><strong>Bound the incident.</strong> Reconcile by tenant, account and currency against the last trusted snapshot. Compare the importer version and request provenance for every flagged journal. Route legitimate intercompany flows through explicit due-to and due-from accounts in separately balanced books.</li>
+<li><strong>Backfill only proven mappings.</strong> Quarantine ambiguous lines. In PostgreSQL, first prepare the parent unique keys and supporting child indexes. Adding foreign keys as NOT VALID can protect new writes while historical rows are investigated. Schedule the required locks and validate each constraint before declaring success.</li>
+<li><strong>Post approved adjustments.</strong> Preserve the original evidence in the legacy audit trail. Correct each affected book through reviewed, balanced entries linked to the incident, using approved control accounts and a controlled opening-balance migration where necessary. A new balanced journal alone cannot erase a historical per-owner imbalance.</li>
+<li><strong>Prove the close.</strong> Require no unexplained historical exceptions, no new scope violations, and agreement with independently verified account balances. Rebuild derived balances from the approved boundary and check that rerunning the repair cannot post twice.</li></ol>
+<p>Keep the aggregate invariant separate. A row-level check cannot prove that all sibling legs sum to zero. Have one posting transaction serialize edits against the draft header, verify complete totals and seal it. Every writer must observe the seal. Deny ordinary roles direct mutation of posted lines.</p></section>
+
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Does a globally unique account ID solve this?</summary><p>It stops collisions between local numbers. An existing globally unique account can still belong to another tenant. Enforce the owner relationship and authorize the request separately.</p></details><details><summary>Why include currency in both references?</summary><p>A valid account and a valid header can use different currencies. Sharing currency on the references rejects that pair. Multi-currency journals need a different design with balances checked per currency and explicit FX legs.</p></details><details><summary>Can row-level security replace these constraints?</summary><p>Row policies govern which rows a role may read or write. A privileged importer can have wider access. Composite references still constrain the stored relationships regardless of the importer’s ordinary visibility.</p></details>
+<div class="refs"><h3>Primary sources</h3><a href="https://www.postgresql.org/docs/16/ddl-constraints.html">PostgreSQL 16 · Composite foreign keys and CHECK limits ↗</a><a href="https://www.postgresql.org/docs/16/sql-altertable.html">PostgreSQL 16 · Adding and validating constraints ↗</a><a href="https://www.sqlite.org/foreignkeys.html">SQLite · Enabling foreign key support ↗</a></div></section>
+</div></div></article></main>
+<footer><div class="wrap">
+<div class="caps">Tools &amp; implementation kits</div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-a&amp;utm_content=mskxvc">Payment ledger starter kit ↗</a> <a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-a&amp;utm_content=tools">Explore StackCheck tools ↗</a>
+<div class="resources"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-a&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-a&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres-double-entry-ledger-p03-a&amp;utm_content=ayazln">ShortForge QA CLI ↗</a></div>
+</div></footer>
+<script>for (const btn of document.querySelectorAll('button[data-copy]')) {
+  let timer;
+  btn.addEventListener('click', async () => {
+    const code = document.getElementById(btn.dataset.copy);
+    const label = btn.querySelector('span');
+    clearTimeout(timer);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2100);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const a of links) {
+    if (a === current) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll',markSection,{passive:true});
+markSection();
+</script>
+</body></html>
