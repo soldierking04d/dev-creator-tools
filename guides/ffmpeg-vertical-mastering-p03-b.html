@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why FFmpeg loudnorm falls back to dynamic mode</title>
+<meta name="description" content="Diagnose a −14 LUFS master that ignores linear=true. Check loudness range and peak headroom, compare two AAC encodes, then verify an offset-corrected dynamic pass.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-b.html">
+<style>:root{color-scheme:dark;--bg:#0c121c;--panel:#111d2b;--line:#2a394d;--muted:#a2b3c8;--body:#cbd6e3;--white:#f3f7fb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace;--accent:#c1adff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:16px/1.72 system-ui,-apple-system,sans-serif;color:var(--body)}.wrap{width:min(1090px,90%);margin:auto}a{color:var(--accent);text-underline-offset:4px}a:hover{text-decoration:underline;color:white}a,button,summary{touch-action:manipulation}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}header{border-bottom:1px solid var(--line)}.top,.brand,.badge,.bar,button,.legend{display:flex;align-items:center}.top,.bar,.legend{justify-content:space-between}.top{min-height:72px}.brand{gap:12px;color:var(--white);font-weight:730;font-size:18px;letter-spacing:-.04em;text-decoration:none}.brand span{font-size:14px;font-weight:450;color:var(--muted);letter-spacing:0;border-left:1px solid var(--line);padding-left:15px;margin-left:4px}.badge{font:12px var(--mono);gap:8px;color:var(--body);text-decoration:none}.badge:before{content:"";border-radius:50%;width:7px;height:7px;background:#69dfb0}.hero{padding:56px 0 48px;display:grid;grid-template-columns:1.78fr 1fr;gap:5%;align-items:center;border-bottom:1px solid var(--line)}.kicker,.eyebrow,figcaption{font:600 12px/1.5 var(--mono);color:var(--accent);text-transform:uppercase;letter-spacing:.095em}.kicker span{color:var(--muted)}h1,h2,h3{color:var(--white);line-height:1.15;letter-spacing:-.035em}h1{font-size:clamp(36px,4vw,52px);margin:15px 0 18px;font-weight:720;max-width:22ch}.lead{margin:0;font-size:18px;line-height:1.6;max-width:61ch;color:#b6c6d9}figure{margin:0;padding:20px 22px;border-radius:14px;border:1px solid #324358;background:linear-gradient(145deg,#152334,#101926)}figcaption{color:#b6c7db;font-size:11px;letter-spacing:.07em}figure svg{width:100%;display:block;font:13px var(--mono);color:var(--accent);margin-top:12px}svg text{fill:var(--body)}.legend{color:var(--muted);border-top:1px solid var(--line);padding-top:12px;font:12px/1.5 var(--mono);gap:10px}.legend b{color:var(--accent);text-align:right}.layout{display:grid;grid-template-columns:220px minmax(0,754px);gap:7%;padding:46px 0 70px}.layout nav{align-self:start;position:sticky;top:36px}.eyebrow{margin:0 0 16px}.layout nav a{display:flex;align-items:baseline;gap:12px;color:#b1c2d8;font-size:14px;line-height:1.45;padding:8px 0;text-decoration:none}.layout nav a:hover,.layout nav a[aria-current]{color:var(--accent)}nav small{color:#879bb4;font:12px var(--mono)}.run{margin-top:23px;border-top:1px solid var(--line);padding-top:18px;font-size:13px;line-height:1.8;color:var(--muted)}.run b{color:var(--white)}.contents{min-width:0}section,footer{scroll-margin-top:24px}section+section{margin-top:44px}h2{font-size:28px;margin:0 0 16px}p{margin:0 0 17px}b,strong{color:var(--white);font-weight:640}aside,.setup{border-left:3px solid var(--accent);padding:16px 20px;background:var(--panel);margin:24px 0;font-size:15px;border-radius:0 8px 8px 0}.setup{margin:0 0 32px;background:transparent;border:1px solid var(--line);border-radius:10px;color:#b5c5d7}.setup strong{display:block;margin-bottom:4px}ul,ol{padding-left:22px}li{padding-left:4px;margin-bottom:10px}li::marker{color:var(--accent)}.snippet{margin:23px 0;background:#080e17;border:1px solid var(--line);border-radius:11px;overflow:hidden}.bar{padding:8px 12px 8px 16px;border-bottom:1px solid var(--line);background:#162232;gap:14px;font-size:14px;line-height:1.4;color:#e3edf9}.bar span{display:block}.bar small{font:11px var(--mono);color:var(--accent);margin-right:10px}button{color:var(--white);background:#202f43;border:1px solid #40516a;border-radius:6px;padding:8px 10px;gap:7px;font:600 13px system-ui;cursor:pointer;min-height:36px;white-space:nowrap}button:hover{border-color:var(--accent);color:var(--accent)}pre{padding:18px 19px;margin:0;overflow:auto;tab-size:4;font:13.5px/1.68 var(--mono);color:#d1ebf7}code{font:inherit}.table{overflow:auto;margin:23px 0;border:1px solid var(--line);border-radius:10px}table{border-collapse:collapse;width:100%;font-size:14px;line-height:1.45;font-variant-numeric:tabular-nums;text-align:left}th,td{padding:13px 15px}thead{background:#1a293c;color:var(--white)}tbody tr{border-top:1px solid var(--line)}tbody tr:last-child{color:var(--accent)}tbody th{font-weight:550}details{border-top:1px solid var(--line)}summary{cursor:pointer;padding:15px 0;font-weight:600;color:var(--white)}summary::marker{color:var(--accent)}details p{font-size:15px}.refs a{display:block;margin:8px 0;font-size:15px}.refs a:after,.tools a:after{content:" ↗";text-decoration:none}footer{border-top:1px solid var(--line);padding:38px 0 54px;background:#101925}footer p{color:var(--muted);font-size:14px}.tools{display:flex;gap:10px;flex-wrap:wrap}.tools a{padding:9px 13px;border-radius:7px;border:1px solid #334359;color:var(--body);font-size:14px;text-decoration:none}.tools a:first-child,.tools a:hover{color:var(--accent);border-color:var(--accent)}.skip{position:absolute;left:10px;top:-100px;background:#111;padding:8px}.skip:focus{top:8px}
+@media(max-width:900px){.hero{grid-template-columns:1.3fr 1fr;gap:28px}.layout{grid-template-columns:1fr;display:block;padding-top:25px}.layout nav{position:static;display:flex;flex-wrap:wrap;gap:5px 16px;margin-bottom:27px}.layout nav a{padding:5px 0;font-size:13px;gap:5px}.run{display:none}.layout .eyebrow{width:100%;margin:0}.lead{font-size:16px}figure{padding:16px}}
+@media(max-width:700px){.hero{grid-template-columns:minmax(0,1fr);padding:34px 0 28px;gap:23px}figure{width:100%;max-width:410px;justify-self:center}.top{min-height:60px}.brand span{display:none}.brand{font-size:16px;gap:8px}.badge{font-size:11px}h1{font-size:clamp(31px,8.2vw,39px)}h2{font-size:24px}body{font-size:15.5px}.bar{padding-left:12px;font-size:13px;gap:7px}.bar small{display:block;margin-bottom:4px}button{min-height:42px;padding:8px}.kicker{font-size:11px}pre{padding:14px;font-size:13px}th,td{padding:10px 8px;font-size:13px}.setup,aside{padding:14px}.layout{padding-bottom:42px}.tools a{font-size:13px}section+section{margin-top:36px}.legend{font-size:11px}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-b.html#article", "headline": "Why FFmpeg loudnorm falls back to dynamic mode", "description": "Diagnose a −14 LUFS master that ignores linear=true. Check loudness range and peak headroom, compare two AAC encodes, then verify an offset-corrected dynamic pass.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-b.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Audio mastering", "proficiencyLevel": "Expert", "dependencies": "FFmpeg and FFprobe 8.1.2, Python 3 and a POSIX shell"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Does linear=true force a fixed gain?", "acceptedAnswer": {"@type": "Answer", "text": "No. FFmpeg can revert to dynamic processing if the required statistics are missing, the loudness range is too wide or the gain would break the peak ceiling. Inspect the render report."}}, {"@type": "Question", "name": "Can I reuse the target offset after changing LRA?", "acceptedAnswer": {"@type": "Answer", "text": "Analyze the new target profile again. Source statistics describe the input mix, while the offset describes the result of a particular normalization run."}}, {"@type": "Question", "name": "Why measure after AAC encoding?", "acceptedAnswer": {"@type": "Answer", "text": "Lossy encoding and reconstruction can change peaks and loudness. Verify the decoded delivery file against the agreed limits and keep the render report for diagnosis."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap top"><a class="brand" href="#top"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true" fill="none" stroke="var(--accent)" stroke-width="2.2" stroke-linejoin="round"><path d="M2 8 14 2 26 8 14 14Z M2 14 14 20 26 14 M2 20 14 26 26 20"/></svg>StackCheck<span>Engineering guides</span></a><a class="badge" href="#guide">Tested · FFmpeg 8.1.2</a></div></header>
+<main class="wrap"><article id="article">
+<div class="hero"><div><div class="kicker">Lab 03B &nbsp; / &nbsp; <span>Audio mastering</span></div>
+<h1>Why FFmpeg loudnorm falls back to dynamic mode</h1><p class="lead">A second pass can accept every measurement and still change the balance between speech and music. Read the mode FFmpeg actually used, then decide which part of the delivery brief can change.</p></div>
+<figure><figcaption>Loudness range • measured in LU</figcaption><svg viewBox="0 0 316 134" role="img" aria-label="Loudness range • measured in LU"><text x="0" y="24">7 LU</text><rect x="96" y="14" width="212" height="11" rx="3" fill="#2b384d"/><rect x="96" y="14" width="92.75" height="11" rx="3" fill="#ffc789"/><text x="0" y="63">12.1 LU</text><rect x="96" y="53" width="212" height="11" rx="3" fill="#2b384d"/><rect x="96" y="53" width="160.325" height="11" rx="3" fill="#e5edf9"/><text x="0" y="102">16 LU</text><rect x="96" y="92" width="212" height="11" rx="3" fill="#2b384d"/><rect x="96" y="92" width="212.0" height="11" rx="3" fill="currentColor"/><path d="M256.3 6V117" stroke="white" stroke-dasharray="3 4"/></svg><div class="legend"><span>Input LRA</span><b>12.10 LU</b></div></figure></div>
+<div class="layout"><nav aria-label="On this page"><div class="eyebrow">On this page</div><a href="#rules"><small>01</small>Test linear eligibility</a><a href="#analyze"><small>02</small>Build a two-level signal</a><a href="#render"><small>03</small>Compare two second passes</a><a href="#audit"><small>04</small>Audit the AAC files</a><a href="#correct"><small>05</small>Keep the tighter range</a><a href="#faq"><small>06</small>Frequently asked questions</a><a href="#references"><small>07</small>Primary sources</a><div class="run"><b>Reproduce locally</b><br>5 terminal snippets<br>Python 3.12 · FFmpeg 8.1.2<br>No downloads or uploads</div></nav>
+<div class="contents" id="guide"><div class="setup"><strong>Before you start</strong>Use a fresh directory in a POSIX shell with Python 3, grep and FFmpeg with the native AAC encoder. The source is a synthetic 24-second tone. No listening is required. Keep playback volume low if you monitor it. Run the blocks in order in the same directory.</div><section id="rules"><h2>Test linear eligibility</h2><p>Linear normalization applies one gain to the entire program. It can move integrated loudness while preserving the contrast between quiet and loud sections. The <b>loudnorm</b> filter checks two constraints before honoring a request for linear processing.</p>
+<ol><li><strong>Loudness range.</strong> The requested LRA must be at least the measured input LRA. Constant gain cannot squeeze a 12.1 LU spread into a 7 LU target.</li><li><strong>True peak.</strong> Add the proposed gain in dB to the measured true peak. If the projected peak is higher than the ceiling, a simple gain change cannot satisfy both targets.</li></ol>
+<p>Supply all four measurements from the same signal, including the gating threshold. The first analysis pass may itself report dynamic processing. The field that decides this investigation is <b>normalization_type</b> from the render pass.</p>
+<aside><strong>Delivery brief for this test</strong> Integrated loudness is −14 LUFS with a ±0.2 LU acceptance band and a true-peak ceiling of −1.5 dBTP. These are local test criteria. Use the actual distributor or client specification for a release.</aside></section><section id="analyze"><h2>Build a two-level signal</h2><p>Generate twelve seconds of a 1 kHz sine at quarter gain followed by twelve at unity. The roughly 12 dB step gives the short-term loudness meter enough time on either side of the transition. This is a reproducible stress test, with none of the unpredictable edit points of a real mix.</p>
+<div class="snippet"><div class="bar"><span><small>Shell</small>Make a stepped 48 kHz PCM source</span><button type="button" data-copy="b1" aria-controls="b1"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V3Q11 1.5 9 1.5H3Q1.5 1.5 1.5 3V9Q1.5 11 3 11H4"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Make a stepped 48 kHz PCM source"><code id="b1" class="language-bash">ffmpeg -v error -f lavfi -i "sine=f=1000:r=48000:d=24" \
+  -af "volume='if(lt(t,12),0.25,1)':eval=frame" \
+  -c:a pcm_s24le mix.wav</code></pre></div>
+<div class="snippet"><div class="bar"><span><small>Shell</small>Capture the 7 LU analysis report</span><button type="button" data-copy="b2" aria-controls="b2"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V3Q11 1.5 9 1.5H3Q1.5 1.5 1.5 3V9Q1.5 11 3 11H4"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Capture the 7 LU analysis report"><code id="b2" class="language-bash">ffmpeg -hide_banner -nostats -i mix.wav -map 0:a:0 \
+  -af "loudnorm=I=-14:TP=-1.5:LRA=7:print_format=json" \
+  -f null - 2&gt; pass1.log</code></pre></div>
+<p>The null muxer discards processed audio. The report goes to standard error, which the shell writes to pass1.log. Keep the input measurements separate from the predicted output fields. Here the input measures <strong>−23.40 LUFS, 12.10 LU and −17.97 dBTP</strong>.</p>
+<p>The gain needed is −14 − (−23.40) = +9.40 dB. The projected peak is −8.57 dBTP, safely under the ceiling. That leaves range as the reason a 7 LU request fails the linear check.</p></section><section id="render"><h2>Compare two second passes</h2><p>Read the four source statistics once and hold them constant. The two renders request linear mode with 7 and 16 LU targets. Leave offset at zero for both to expose how an uncorrected fallback behaves. The wider target is a control. It does not expand the range.</p>
+<div class="snippet"><div class="bar"><span><small>Shell + Python</small>Parse the report and print both render modes</span><button type="button" data-copy="b3" aria-controls="b3"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V3Q11 1.5 9 1.5H3Q1.5 1.5 1.5 3V9Q1.5 11 3 11H4"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Parse the report and print both render modes"><code id="b3" class="language-bash">python3 - &lt;&lt;'PY'
+import json, math, re, subprocess as sp
+from pathlib import Path
+
+def report(log):
+    matches = re.findall(r'\{[^{}]*"input_i"[^{}]*\}', log)
+    if len(matches) != 1:
+        raise ValueError('Expected one loudnorm report')
+    return json.loads(matches[0])
+
+first = report(Path('pass1.log').read_text())
+fields = {'measured_I': 'input_i', 'measured_TP': 'input_tp',
+          'measured_LRA': 'input_lra', 'measured_thresh': 'input_thresh'}
+if not all(math.isfinite(float(first[k])) for k in fields.values()):
+    raise ValueError('Unmeasurable input')
+stats = ':'.join(f'{key}={first[val]}' for key, val in fields.items())
+peak = float(first['input_tp']) - 14 - float(first['input_i'])
+print('input', first['input_i'], first['input_lra'], first['input_tp'])
+print('projected peak', round(peak, 2))
+for lra in (7, 16):
+    target = f'loudnorm=I=-14:TP=-1.5:LRA={lra}:print_format=json'
+    graph = f'{target}:{stats}:linear=true'
+    run = sp.run(['ffmpeg', '-n', '-hide_banner', '-nostats', '-i', 'mix.wav',
+                  '-map', '0:a:0', '-af', graph, '-ar', '48000',
+                  '-c:a', 'aac', '-b:a', '160k', f'range-{lra}.m4a'],
+                 check=True, capture_output=True, text=True)
+    print(lra, report(run.stderr)['normalization_type'])
+PY</code></pre></div>
+<p>On this build the 7 LU run reports <strong>dynamic</strong> and the 16 LU run reports <strong>linear</strong>. Only input statistics are reused. A correction offset depends on the target and algorithm. Never carry it to a different delivery profile without measuring again.</p>
+<p>The explicit 48 kHz output rate keeps the files comparable. Dynamic loudnorm can upsample internally to 192 kHz for true-peak detection. Reassert the required delivery rate after the filter.</p></section><section id="audit"><h2>Audit the AAC files</h2><p>Decode both M4A files and read the meter’s <strong>input</strong> fields. The output fields describe a further round of processing. Using those to approve the current file can hide a failed master.</p>
+<div class="snippet"><div class="bar"><span><small>Shell</small>Measure the encoded programs</span><button type="button" data-copy="b4" aria-controls="b4"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V3Q11 1.5 9 1.5H3Q1.5 1.5 1.5 3V9Q1.5 11 3 11H4"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Measure the encoded programs"><code id="b4" class="language-bash">for file in range-7.m4a range-16.m4a; do
+  ffmpeg -hide_banner -nostats -i "$file" -map 0:a:0 \
+    -af "loudnorm=I=-14:TP=-1.5:LRA=16:print_format=json" \
+    -f null - 2&gt; "$file.log" || exit 1
+  echo "$file"
+  grep '"input_' "$file.log"
+done</code></pre></div>
+<div class="table"><table><thead><tr><th scope="col">Render</th><th scope="col">LUFS</th><th scope="col">LRA (LU)</th><th scope="col">dBTP</th></tr></thead><tbody><tr><th scope="row">7 · dynamic</th><td>−11.57</td><td>4.40</td><td>−2.44</td></tr><tr><th scope="row">16 · linear</th><td>−14.02</td><td>12.10</td><td>−8.57</td></tr><tr><th scope="row">7 · corrected</th><td>−13.92</td><td>4.50</td><td>−4.75</td></tr></tbody></table></div>
+<p>The first render exceeds the loudness target by 2.43 LU despite staying below the peak limit. The linear version preserves the measured spread. Accept that version only if preserving dynamics is allowed. The last row comes from the correction below.</p></section><section id="correct"><h2>Keep the tighter range</h2><p>If a narrower program is required, deliberately choose dynamic processing and pass the offset from the original 7 LU analysis. Start again from the PCM mix. Applying the correction to the lossy output would compress the program twice.</p>
+<div class="snippet"><div class="bar"><span><small>Shell + Python</small>Apply the matching offset and remeasure</span><button type="button" data-copy="b5" aria-controls="b5"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V3Q11 1.5 9 1.5H3Q1.5 1.5 1.5 3V9Q1.5 11 3 11H4"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0" role="region" aria-label="Apply the matching offset and remeasure"><code id="b5" class="language-bash">python3 - &lt;&lt;'PY'
+import json, re, subprocess as sp
+from pathlib import Path
+log = Path('pass1.log').read_text()
+offset = json.loads(re.search(r'\{[^{}]*"target_offset"[^{}]*\}', log)[0])['target_offset']
+target = 'loudnorm=I=-14:TP=-1.5:LRA=7:print_format=json'
+sp.run(['ffmpeg', '-v', 'error', '-n', '-i', 'mix.wav', '-map', '0:a:0',
+        '-af', f'{target}:linear=false:offset={offset}', '-ar', '48000',
+        '-c:a', 'aac', '-b:a', '160k', 'adjusted.m4a'], check=True)
+log = sp.run(['ffmpeg', '-hide_banner', '-nostats', '-i', 'adjusted.m4a',
+              '-af', target, '-f', 'null', '-'], check=True,
+             text=True, capture_output=True).stderr
+meter = json.loads(re.search(r'\{[^{}]*"input_i"[^{}]*\}', log)[0])
+print(offset, meter['input_i'], meter['input_lra'], meter['input_tp'])
+PY</code></pre></div>
+<p>The initial estimate was −2.34 dB. The decoded result lands 0.08 LU above target and remains below the ceiling. The achieved range is 4.50 LU. A 7 LU setting does not guarantee exactly 7 LU. If a client requires a specific artistic balance, automate the mix by section and measure again.</p>
+<aside><strong>Stop and reanalyze</strong> after any trim, channel remap, EQ, dialogue edit or gain adjustment upstream. Silence and very short clips may return nonfinite measurements. Reject those reports. If an AAC decode crosses the ceiling, lower the processing ceiling, rerun both passes and meter the new encode.</aside></section><section id="faq"><h2>Frequently asked questions</h2><details><summary>Does linear=true force a fixed gain?</summary><p>No. FFmpeg can revert to dynamic processing if the required statistics are missing, the loudness range is too wide or the gain would break the peak ceiling. Inspect the render report.</p></details><details><summary>Can I reuse the target offset after changing LRA?</summary><p>Analyze the new target profile again. Source statistics describe the input mix, while the offset describes the result of a particular normalization run.</p></details><details><summary>Why measure after AAC encoding?</summary><p>Lossy encoding and reconstruction can change peaks and loudness. Verify the decoded delivery file against the agreed limits and keep the render report for diagnosis.</p></details></section><section id="references"><h2>Primary sources</h2><div class="refs"><a href="https://ffmpeg.org/ffmpeg-filters.html#loudnorm">FFmpeg loudnorm · linear mode, offset and true peak</a><a href="https://ffmpeg.org/ffmpeg-filters.html#volume">FFmpeg volume · expression evaluation</a><a href="https://ffmpeg.org/ffmpeg-filters.html#sine">FFmpeg sine · deterministic audio source</a></div></section></div></div>
+</article></main>
+<footer><div class="wrap"><h2>Related tools</h2><p>StackCheck runs in your browser. The four optional kits open on Gumroad. None is required for this lab.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ffmpeg_vertical_mastering&amp;utm_content=ffmpeg-vertical-mastering-p03-b_tools">Open StackCheck</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ffmpeg_vertical_mastering&amp;utm_content=ffmpeg-vertical-mastering-p03-b_xrsiz">Short-video export kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ffmpeg_vertical_mastering&amp;utm_content=ffmpeg-vertical-mastering-p03-b_ayazln">ShortForge QA CLI</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ffmpeg_vertical_mastering&amp;utm_content=ffmpeg-vertical-mastering-p03-b_wahvap">Agent memory kit</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ffmpeg_vertical_mastering&amp;utm_content=ffmpeg-vertical-mastering-p03-b_mskxvc">Payment ledger kit</a></div></div></footer>
+<script>const links=[...document.querySelectorAll('nav a')];
+function track(){
+  let active=links[0];
+  for(const link of links){
+    if(document.querySelector(link.hash).getBoundingClientRect().top<=105)active=link;
+  }
+  for(const link of links){
+    if(link===active)link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+track();
+addEventListener('scroll',track,{passive:true});
+for(const button of document.querySelectorAll('button[data-copy]')){
+  button.addEventListener('click',async()=>{
+    const block=document.getElementById(button.dataset.copy);
+    const label=button.querySelector('span');
+    let ok=false;
+    try{await navigator.clipboard.writeText(block.textContent);ok=true}
+    catch{
+      const area=document.createElement('textarea');
+      area.value=block.textContent;
+      area.style.cssText='position:fixed;left:-10000px;top:0';
+      document.body.append(area);
+      area.select();
+      try{ok=document.execCommand('copy')}catch{}
+      area.remove();
+      button.focus({preventScroll:true});
+    }
+    if(!ok){
+      const range=document.createRange();
+      range.selectNodeContents(block);
+      const selection=getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    label.textContent=ok?'Copied':'Selected';
+    clearTimeout(button.resetTimer);
+    button.resetTimer=setTimeout(()=>label.textContent='Copy',2000);
+  });
+}
+</script>
+</body></html>
