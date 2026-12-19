@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why one SQLite update writes two WAL frames</title>
+<meta name="description" content="Measure the WAL cost of a queue index, test a partial index against the actual read path, and catch the queries that lose their sort order optimization.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-a.html">
+<style>:root{color-scheme:dark;--base:#0c1420;--panel:#111e2d;--line:#2a3b50;--text:#c7d3e1;--dim:#a0b3c9;--bright:#f2f7fd;--mint:#66e4c4;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--base);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--mint);text-underline-offset:4px}a:hover{color:#fff}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #ffd98e;outline-offset:3px}
+h1,h2,h3,b,strong,summary{color:var(--bright)}h1,h2,h3,p,pre,figure{margin:0}h1,h2,h3{line-height:1.14;letter-spacing:-.035em;text-wrap:balance}h1{font-size:clamp(36px,4.1vw,56px);margin:16px 0 18px;font-weight:730}h2{font-size:clamp(25px,2.35vw,32px)}p,ol,table,aside{margin-top:18px}li+li{margin-top:14px}ol{padding-left:24px}li::marker{color:var(--mint);font-weight:bold}
+.wrap{width:min(1140px,92%);margin:auto}.top,.brand,.switch,.cap,.runhead,.copy,.byline,.foot{display:flex;align-items:center}.top,.cap,.runhead,.foot{justify-content:space-between}
+header{border-bottom:1px solid var(--line);background:#0e1825}.top{min-height:74px;gap:15px}.brand{gap:10px;font-size:20px;letter-spacing:-.7px}.brand svg{width:30px;color:var(--mint)}.brand span{font-size:14px;color:var(--dim);font-weight:450;letter-spacing:0;border-left:1px solid var(--line);padding-left:16px;margin-left:6px}
+.switch{gap:5px}.switch a{font-size:14px;font-weight:550;text-decoration:none;padding:7px 13px;color:var(--dim);border:1px solid transparent;border-radius:6px}.switch a:hover,.switch [aria-current]{background:#143332;color:var(--mint);border-color:#24534f}
+main{display:grid;grid-template-columns:230px minmax(0,795px);gap:6%;padding:56px 0 60px;align-items:start}article{min-width:0}.rail{position:sticky;top:40px;min-width:0}.eyebrow,.cap,.byline,.lang,.result b,.rail small,.foot{font:600 12px/1.55 var(--mono);letter-spacing:.08em;text-transform:uppercase}.eyebrow,.lang,.result b{color:var(--mint)}.rail small,.foot,.byline{color:var(--dim)}.rail small{display:block;margin:3px 0 16px}.rail a{display:flex;gap:12px;color:var(--dim);text-decoration:none;border-left:1px solid var(--line);padding:10px 0 10px 14px;font-size:14px;line-height:1.45}.rail a span{font:12px/1.75 var(--mono);color:#869db8}.rail a:hover,.rail a.active{border-color:var(--mint);color:var(--bright)}.rail a.active span{color:var(--mint)}
+.lead{font-size:20px;line-height:1.6;margin:0;color:#bccce0}.byline{gap:10px;flex-wrap:wrap;font-weight:450;margin-top:21px;letter-spacing:0;text-transform:none}.byline i{width:7px;height:7px;background:var(--mint);border-radius:50%}
+figure{border:1px solid #30465c;border-radius:12px;background:var(--panel);overflow:hidden;margin:30px 0 0}.cap{padding:15px 23px;color:var(--bright);background:#172637;border-bottom:1px solid var(--line);gap:12px}.cap span{color:var(--mint);text-align:right}figcaption{font-size:14px;line-height:1.55;color:var(--dim);padding:0 23px 19px}
+.bars,.matrix,.trace{padding:18px 23px;font:14px/1.5 var(--mono)}.bars div,.matrix div,.trace div{display:grid;align-items:center;gap:12px;padding:7px 0}.bars div{grid-template-columns:92px 1fr 92px}.bars i{display:block;height:16px;background:#80aaff;border-radius:3px}.bars div+div i{width:50%;background:var(--mint)}.bars b{text-align:right}.matrix div{grid-template-columns:1.5fr 1fr 1fr}.trace div{grid-template-columns:1fr 1fr}.trace div+div,.matrix div+div{border-top:1px solid var(--line)}.matrix strong,.trace strong{color:var(--mint)}.matrix .bad,.trace .bad{color:#ffbc91}.matrix div:first-child,.trace div:first-child{color:var(--dim);font-size:13px}
+section{margin-top:44px}section h2{display:flex;gap:14px;align-items:baseline}h2 span{font:500 15px var(--mono);color:var(--mint);letter-spacing:0}aside{padding:15px 20px;background:#152735;border-left:3px solid var(--mint);border-radius:0 8px 8px 0;font-size:16px}
+.lab{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#080f19;margin:24px 0}.runhead{padding:10px 15px 10px 20px;background:#142234;gap:10px;border-bottom:1px solid var(--line)}.runhead b{font-size:15px;line-height:1.35}.lang{display:block;font-size:11px}
+.copy{cursor:pointer;gap:7px;padding:8px 12px;min-height:38px;border:1px solid #41566c;background:#203247;color:var(--bright);font:600 13px system-ui;border-radius:6px;flex-shrink:0}.copy:hover{border-color:var(--mint)}.copy svg{width:15px;height:15px}pre{padding:20px;overflow:auto;white-space:pre;font:14px/1.65 var(--mono);color:#d3e4fb;tab-size:4}code{font:inherit}.result{border-top:1px solid var(--line);background:#0e2027;font:14px/1.6 var(--mono);white-space:pre-wrap;padding:14px 20px}.result b{display:block;margin-bottom:5px;font-size:11px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:16px;line-height:1.55}th,td{padding:13px 14px;border-bottom:1px solid var(--line);vertical-align:top}td:first-child,th{color:var(--bright);width:36%}th{background:#182638}details{border-bottom:1px solid var(--line);padding:16px 0}details p{margin:10px 0}summary{cursor:pointer;font-weight:600}summary::marker{color:var(--mint)}.refs,.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-top:20px;font-size:15px}.tools a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--bright);text-decoration:none;line-height:1.45}.tools a:first-child{grid-column:1/-1;color:var(--mint)}.tools a:hover{border-color:var(--mint)}.tools span{color:var(--mint)}.note{font-size:15px;color:var(--dim)}.foot{border-top:1px solid var(--line);padding:24px 0 36px;gap:12px}
+@media(max-width:940px){main{display:block;padding-top:30px}.wrap{width:min(92%,765px)}.rail{position:static;display:flex;overflow:auto;gap:14px;margin-bottom:26px;padding-bottom:5px}.rail small{display:none}.rail a{padding:3px 0 6px;white-space:nowrap;border:0;border-bottom:1px solid var(--line);gap:6px}.brand span{display:none}}
+@media(max-width:620px){body{font-size:16px}.wrap{width:90%}.top{min-height:62px;gap:8px}.brand{font-size:17px;gap:6px}.brand svg{width:24px}.switch{gap:0}.switch a{font-size:12px;padding:5px 7px}.lead{font-size:18px}.eyebrow,.foot{font-size:11px}.byline{gap:6px;font-size:11px}.cap,.bars,.matrix,.trace,figcaption{padding-left:14px;padding-right:14px}.cap{font-size:10px}.bars,.matrix,.trace,.matrix div:first-child,.trace div:first-child{font-size:12px}.bars div{grid-template-columns:73px 1fr 76px;gap:6px}.matrix div{grid-template-columns:1.3fr 1fr 1fr;gap:5px}.matrix b{font-size:11px}.trace div{gap:6px}figcaption{font-size:13px}section{margin-top:36px}pre,.result{font-size:13px;padding:14px}.runhead{padding:10px 12px}.runhead b,table{font-size:14px}.copy{min-height:44px}td,th{padding:10px 7px}.refs,.tools{grid-template-columns:1fr;gap:12px}.foot{letter-spacing:0}}
+@media(max-width:375px){.switch a{padding:5px 4px}.brand{font-size:15px}.brand svg{width:20px}.switch a{font-size:11px}.matrix div,.trace div{font-size:11px}}
+.byline{flex-wrap:nowrap;align-items:flex-start}.byline i{flex-shrink:0;margin-top:.48em}
+.contents{display:none}
+@media(max-width:940px){main{padding-top:20px}.rail{display:none}.contents{display:block;margin:0 0 26px;padding:0 0 14px;font-size:14px}.contents summary{font-weight:500;color:var(--dim)}.contents a{display:block;padding:7px 0;text-decoration:none}.contents a span{margin-right:12px;color:var(--dim);font:12px var(--mono)}.byline{font-size:12px}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-a.html#article", "headline": "Why one SQLite update writes two WAL frames", "description": "Measure the WAL cost of a queue index, test a partial index against the actual read path, and catch the queries that lose their sort order optimization.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-a.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "WAL performance", "proficiencyLevel": "Expert"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-a.html#faq", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Will every full index double WAL traffic?", "acceptedAnswer": {"@type": "Answer", "text": "No. Page splits, key distribution, cache spills and transaction grouping change the count. The two-to-one ratio comes from this small, controlled workload."}}, {"@type": "Question", "name": "Why does the WAL file stay large after the change?", "acceptedAnswer": {"@type": "Answer", "text": "SQLite can reuse allocated space after a checkpoint. Compare new frames over an isolated workload and track available disk space separately."}}, {"@type": "Question", "name": "Can I keep both indexes permanently?", "acceptedAnswer": {"@type": "Answer", "text": "Yes, if reads justify the cost. The full index still tracks completed jobs, so keeping it forfeits the measured saving for those updates."}}]}</script>
+</head>
+<body id="top">
+<header><div class="wrap top"><div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#193d40"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg><b>StackCheck</b><span>Engineering guides</span></div>
+<nav class="switch" aria-label="SQLite guides"><a href="sqlite-wal-production-p02-a.html" aria-current="page">WAL</a><a href="sqlite-wal-production-p02-b.html">Restore</a><a href="sqlite-wal-production-p02-c.html">Locks</a></nav></div></header>
+<main class="wrap">
+<nav class="rail" aria-label="On this page"><small>On this page</small><a href="#diagnosis"><span>01</span>Isolate the extra writes</a><a href="#experiment"><span>02</span>Count frames per commit</a><a href="#sql"><span>03</span>Check the read plan</a><a href="#operations"><span>04</span>Decide whether to switch</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>Primary sources</a><a href="#tools"><span>07</span>Tools and kits</a></nav>
+<details class="contents"><summary>On this page</summary><nav aria-label="Jump to section"><a href="#diagnosis"><span>01</span>Isolate the extra writes</a><a href="#experiment"><span>02</span>Count frames per commit</a><a href="#sql"><span>03</span>Check the read plan</a><a href="#operations"><span>04</span>Decide whether to switch</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>Primary sources</a><a href="#tools"><span>07</span>Tools and kits</a></nav></details>
+<article id="article">
+<div class="eyebrow">SQLite &nbsp;/&nbsp; WAL performance &nbsp;·&nbsp; 02A</div>
+<h1>Why one SQLite update writes two WAL frames</h1>
+<p class="lead">A queue worker touches one row per commit. After a due-date index ships, the WAL fills twice as fast. Before changing the checkpoint threshold, measure how many B-trees each update changes.</p>
+<div class="byline"><i aria-hidden="true"></i>Tested on Python 3.12.14 · SQLite 3.53.4 · CLI 3.54.0</div>
+<figure><div class="cap">WAL frames written<span>A / B test</span></div><div class="bars"><div><span>All jobs</span><i></i><b>400 frames</b></div><div><span>Ready only</span><i></i><b>200 frames</b></div></div><figcaption>200 commits per run · 4 KiB pages · only completed jobs changed</figcaption></figure>
+<section id="diagnosis"><h2><span aria-hidden="true">01</span>Isolate the extra writes</h2><p>Start with the query the index serves. The dispatcher needs the next two <em>ready</em> jobs in due order. A maintenance worker corrects timestamps on completed jobs. A full index on the due time stores both populations. Even a completed job has an old index key to remove and a new one to insert.</p>
+<p>SQLite appends page images to the write-ahead log (WAL). One row update can dirty a table leaf and a separate index leaf. Two changes to a single leaf within one small transaction can also share a frame. The row count alone cannot tell you the log budget.</p>
+<p>Compare equal windows of <strong>committed updates</strong>. Record page size, transaction boundaries, index definitions, the fraction of rows changing state and the active frame count. A fixed-size WAL on disk can be reused. Its file length is a poor measure of traffic.</p></section>
+<section id="experiment"><h2><span aria-hidden="true">02</span>Count frames per commit</h2><p>Run this on a local filesystem. Each temporary database starts with ten ready jobs and 200 completed jobs. The reset after seeding excludes table creation, index construction and initial inserts. Explicit autocommit keeps the 200 update boundaries identical.</p>
+<div class="lab"><div class="runhead"><b><span class="lang">Python</span>Compare two isolated databases</b><button type="button" class="copy" aria-controls="code-python" aria-label="Copy Python example"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0"><code class="language-python" id="code-python">import sqlite3
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+def measure(path, predicate):
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.execute(&quot;PRAGMA page_size=4096&quot;)
+        assert db.execute(&quot;PRAGMA journal_mode=WAL&quot;).fetchone() == (&quot;wal&quot;,)
+        db.execute(&quot;PRAGMA wal_autocheckpoint=0&quot;)
+        db.execute(&quot;CREATE TABLE jobs(id INTEGER PRIMARY KEY, state TEXT, due INTEGER)&quot;)
+        db.execute(&quot;CREATE INDEX due_ix ON jobs(due)&quot; + predicate)
+        db.execute(&quot;BEGIN&quot;)
+        db.executemany(&quot;INSERT INTO jobs VALUES (?, ?, ?)&quot;,
+                       [(i, &quot;ready&quot; if i &lt; 10 else &quot;done&quot;, i) for i in range(210)])
+        db.execute(&quot;COMMIT&quot;)
+        assert db.execute(&quot;PRAGMA wal_checkpoint(TRUNCATE)&quot;).fetchone() == (0, 0, 0)
+        for i in range(10, 210):
+            db.execute(&quot;UPDATE jobs SET due=due+1 WHERE id=?&quot;, (i,))
+        busy, frames, copied = db.execute(&quot;PRAGMA wal_checkpoint(PASSIVE)&quot;).fetchone()
+        assert busy == 0 and frames == copied
+        assert db.execute(&quot;SELECT sum(due) FROM jobs&quot;).fetchone() == (22145,)
+        return frames
+
+with TemporaryDirectory() as tmp:
+    full = measure(Path(tmp) / &quot;full.db&quot;, &quot;&quot;)
+    partial = measure(Path(tmp) / &quot;partial.db&quot;, &quot; WHERE state=&#x27;ready&#x27;&quot;)
+    print(&quot;WAL frames&quot;, full, partial)
+    assert 0 &lt; partial &lt; full</code></pre><div class="result"><b>Expected result</b>WAL frames 400 200</div></div>
+<p>On the tested build, the full index costs <strong>2 frames per commit</strong> and the filtered index costs <strong>1</strong>. Both finish with the same sum of due times. At 4,096 bytes per page plus a 24-byte frame header, the difference is 824,000 bytes of frame records. The 32-byte WAL header cancels out. This estimate excludes filesystem metadata, checkpoint writes and device-level amplification.</p>
+<aside><strong>Keep this measurement isolated.</strong> The passive checkpoint performs work. Its second field counts frames in the current log and the third reports backfilled frames. A reset between samples breaks subtraction. Only this disposable, single-connection lab disables automatic checkpoints and truncates the log.</aside></section>
+<section id="sql"><h2><span aria-hidden="true">03</span>Check the read plan</h2><p>A partial index can omit completed jobs because the dispatcher explicitly asks for ready ones. The second plan below deliberately omits that restriction. Use a fresh scratch database in the SQLite shell. The sample creates tables only for this test.</p>
+<div class="lab"><div class="runhead"><b><span class="lang">SQLite</span>Compare filtered and global plans</b><button type="button" class="copy" aria-controls="code-sql" aria-label="Copy SQLite example"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0"><code class="language-sql" id="code-sql">CREATE TABLE jobs(id INTEGER PRIMARY KEY, state TEXT, due INTEGER);
+INSERT INTO jobs VALUES (1,&#x27;ready&#x27;,12),(2,&#x27;done&#x27;,5),(3,&#x27;ready&#x27;,9);
+CREATE INDEX ready_due ON jobs(due) WHERE state=&#x27;ready&#x27;;
+EXPLAIN QUERY PLAN
+SELECT id FROM jobs WHERE state=&#x27;ready&#x27; ORDER BY due LIMIT 2;
+SELECT id, due FROM jobs WHERE state=&#x27;ready&#x27; ORDER BY due LIMIT 2;
+EXPLAIN QUERY PLAN
+SELECT id FROM jobs ORDER BY due LIMIT 2;</code></pre><div class="result"><b>Expected result</b>The ready-only scan returns 3|9 then 1|12. The global plan needs a temporary sort.</div></div>
+<p>Look for <strong>USING COVERING INDEX ready_due</strong> in the first plan. The two results are job 3 at time 9 and job 1 at time 12. The global query scans the table and builds a temporary B-tree for sorting on this build. A scan of a small, ordered index can be exactly what the dispatcher needs.</p>
+<p>The planner must establish that a query implies the index predicate. Test the statement your driver actually prepares, including bound state values, collations and joins. An equivalent-looking expression can miss the optimization. Plan wording and cost choices vary by version and statistics.</p></section>
+<section id="operations"><h2><span aria-hidden="true">04</span>Decide whether to switch</h2><p>Replay a representative trace on two separate clones. Use the same starting snapshot, writer count, durability settings, warm-up and commit grouping. Compare frames per committed job, writer hold time, dispatch p99 and the slowest administrative listing. Include the busiest retry burst.</p>
+<table><thead><tr><th>Observed workload</th><th>Decision</th></tr></thead><tbody>
+<tr><td>Archived due times change frequently</td><td>Test a ready-only index. Excluded rows can skip index maintenance.</td></tr>
+<tr><td>Most updates claim or requeue jobs</td><td>Count entries crossing the filter. Every transition can add or remove a key.</td></tr>
+<tr><td>All-state reports need due order</td><td>Measure the new sort cost. Keep the full index if the reporting budget fails.</td></tr></tbody></table>
+<p>During migration, budget disk and writer time for index creation. Build the new index first, refresh planner statistics in a controlled window and check real reads. Keeping both temporarily protects reads but keeps the original write cost. Remove the old index only after testing its saved definition as a rollback on a clone.</p>
+<p>If the canary misses a read latency target, pause expansion. Restore the original index before removing its replacement. Never drop a uniqueness constraint to reproduce this example. A filtered unique index changes which rows are protected.</p></section>
+<section id="faq"><h2><span aria-hidden="true">05</span>FAQ</h2><details><summary>Will every full index double WAL traffic?</summary><p>No. Page splits, key distribution, cache spills and transaction grouping change the count. The two-to-one ratio comes from this small, controlled workload.</p></details><details><summary>Why does the WAL file stay large after the change?</summary><p>SQLite can reuse allocated space after a checkpoint. Compare new frames over an isolated workload and track available disk space separately.</p></details><details><summary>Can I keep both indexes permanently?</summary><p>Yes, if reads justify the cost. The full index still tracks completed jobs, so keeping it forfeits the measured saving for those updates.</p></details></section>
+<section id="sources"><h2><span aria-hidden="true">06</span>Primary sources</h2><div class="refs"><a href="https://www.sqlite.org/partialindex.html">SQLite · Partial index eligibility</a><a href="https://www.sqlite.org/fileformat2.html#walformat">SQLite · WAL frame layout</a><a href="https://www.sqlite.org/pragma.html#pragma_wal_checkpoint">SQLite · Checkpoint result fields</a><a href="https://www.sqlite.org/eqp.html">SQLite · Reading query plans</a></div></section>
+<section id="tools"><h2><span aria-hidden="true">07</span>Tools and kits</h2><p class="note">The examples use temporary data. Explore StackCheck or browse separate developer and creator products on Gumroad.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-a_site">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-a_mskxvc">Payment ledger &amp; idempotency starter kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-a_wahvap">Agent memory &amp; handoff kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-a_xrsiz">FFmpeg export &amp; pacing kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-a_ayazln">ShortForge video QA tool<span aria-hidden="true">↗</span></a></div></section>
+</article></main>
+<footer class="wrap foot"><span>StackCheck &nbsp;/&nbsp; SQLite series 02A</span><a href="#top">Back to top ↑</a></footer>
+<script>const links = Array.from(document.querySelectorAll('.rail a'));
+function indicate(){
+  let current = 0;
+  links.forEach((a,i) => { if(document.querySelector(a.hash).getBoundingClientRect().top <= 100) current = i; });
+  if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) current = links.length - 1;
+  links.forEach((a,i) => a.classList.toggle('active',i === current));
+}
+addEventListener('scroll',indicate,{passive:true});
+indicate();
+document.querySelectorAll('.copy').forEach(btn => {
+  let timer;
+  btn.addEventListener('click',async () => {
+    const source = document.getElementById(btn.getAttribute('aria-controls'));
+    const label = btn.querySelector('span');
+    let ok = false;
+    try { await navigator.clipboard.writeText(source.textContent); ok = true; }
+    catch {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if(ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(timer);
+    timer = setTimeout(() => label.textContent = 'Copy',2400);
+  });
+});
+</script>
+</body></html>

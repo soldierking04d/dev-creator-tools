@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite COMMIT is busy after UPDATE RETURNING</title>
+<meta name="description" content="Reproduce a pending write cursor on two WAL connections, separate local COMMIT failure from writer contention, and release the lock without replaying a claim.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-c.html">
+<style>:root{color-scheme:dark;--base:#0c1420;--panel:#111e2d;--line:#2a3b50;--text:#c7d3e1;--dim:#a0b3c9;--bright:#f2f7fd;--mint:#66e4c4;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--base);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--mint);text-underline-offset:4px}a:hover{color:#fff}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #ffd98e;outline-offset:3px}
+h1,h2,h3,b,strong,summary{color:var(--bright)}h1,h2,h3,p,pre,figure{margin:0}h1,h2,h3{line-height:1.14;letter-spacing:-.035em;text-wrap:balance}h1{font-size:clamp(36px,4.1vw,56px);margin:16px 0 18px;font-weight:730}h2{font-size:clamp(25px,2.35vw,32px)}p,ol,table,aside{margin-top:18px}li+li{margin-top:14px}ol{padding-left:24px}li::marker{color:var(--mint);font-weight:bold}
+.wrap{width:min(1140px,92%);margin:auto}.top,.brand,.switch,.cap,.runhead,.copy,.byline,.foot{display:flex;align-items:center}.top,.cap,.runhead,.foot{justify-content:space-between}
+header{border-bottom:1px solid var(--line);background:#0e1825}.top{min-height:74px;gap:15px}.brand{gap:10px;font-size:20px;letter-spacing:-.7px}.brand svg{width:30px;color:var(--mint)}.brand span{font-size:14px;color:var(--dim);font-weight:450;letter-spacing:0;border-left:1px solid var(--line);padding-left:16px;margin-left:6px}
+.switch{gap:5px}.switch a{font-size:14px;font-weight:550;text-decoration:none;padding:7px 13px;color:var(--dim);border:1px solid transparent;border-radius:6px}.switch a:hover,.switch [aria-current]{background:#143332;color:var(--mint);border-color:#24534f}
+main{display:grid;grid-template-columns:230px minmax(0,795px);gap:6%;padding:56px 0 60px;align-items:start}article{min-width:0}.rail{position:sticky;top:40px;min-width:0}.eyebrow,.cap,.byline,.lang,.result b,.rail small,.foot{font:600 12px/1.55 var(--mono);letter-spacing:.08em;text-transform:uppercase}.eyebrow,.lang,.result b{color:var(--mint)}.rail small,.foot,.byline{color:var(--dim)}.rail small{display:block;margin:3px 0 16px}.rail a{display:flex;gap:12px;color:var(--dim);text-decoration:none;border-left:1px solid var(--line);padding:10px 0 10px 14px;font-size:14px;line-height:1.45}.rail a span{font:12px/1.75 var(--mono);color:#869db8}.rail a:hover,.rail a.active{border-color:var(--mint);color:var(--bright)}.rail a.active span{color:var(--mint)}
+.lead{font-size:20px;line-height:1.6;margin:0;color:#bccce0}.byline{gap:10px;flex-wrap:wrap;font-weight:450;margin-top:21px;letter-spacing:0;text-transform:none}.byline i{width:7px;height:7px;background:var(--mint);border-radius:50%}
+figure{border:1px solid #30465c;border-radius:12px;background:var(--panel);overflow:hidden;margin:30px 0 0}.cap{padding:15px 23px;color:var(--bright);background:#172637;border-bottom:1px solid var(--line);gap:12px}.cap span{color:var(--mint);text-align:right}figcaption{font-size:14px;line-height:1.55;color:var(--dim);padding:0 23px 19px}
+.bars,.matrix,.trace{padding:18px 23px;font:14px/1.5 var(--mono)}.bars div,.matrix div,.trace div{display:grid;align-items:center;gap:12px;padding:7px 0}.bars div{grid-template-columns:92px 1fr 92px}.bars i{display:block;height:16px;background:#80aaff;border-radius:3px}.bars div+div i{width:50%;background:var(--mint)}.bars b{text-align:right}.matrix div{grid-template-columns:1.5fr 1fr 1fr}.trace div{grid-template-columns:1fr 1fr}.trace div+div,.matrix div+div{border-top:1px solid var(--line)}.matrix strong,.trace strong{color:var(--mint)}.matrix .bad,.trace .bad{color:#ffbc91}.matrix div:first-child,.trace div:first-child{color:var(--dim);font-size:13px}
+section{margin-top:44px}section h2{display:flex;gap:14px;align-items:baseline}h2 span{font:500 15px var(--mono);color:var(--mint);letter-spacing:0}aside{padding:15px 20px;background:#152735;border-left:3px solid var(--mint);border-radius:0 8px 8px 0;font-size:16px}
+.lab{border:1px solid var(--line);border-radius:10px;overflow:hidden;background:#080f19;margin:24px 0}.runhead{padding:10px 15px 10px 20px;background:#142234;gap:10px;border-bottom:1px solid var(--line)}.runhead b{font-size:15px;line-height:1.35}.lang{display:block;font-size:11px}
+.copy{cursor:pointer;gap:7px;padding:8px 12px;min-height:38px;border:1px solid #41566c;background:#203247;color:var(--bright);font:600 13px system-ui;border-radius:6px;flex-shrink:0}.copy:hover{border-color:var(--mint)}.copy svg{width:15px;height:15px}pre{padding:20px;overflow:auto;white-space:pre;font:14px/1.65 var(--mono);color:#d3e4fb;tab-size:4}code{font:inherit}.result{border-top:1px solid var(--line);background:#0e2027;font:14px/1.6 var(--mono);white-space:pre-wrap;padding:14px 20px}.result b{display:block;margin-bottom:5px;font-size:11px}
+table{border-collapse:collapse;width:100%;text-align:left;font-size:16px;line-height:1.55}th,td{padding:13px 14px;border-bottom:1px solid var(--line);vertical-align:top}td:first-child,th{color:var(--bright);width:36%}th{background:#182638}details{border-bottom:1px solid var(--line);padding:16px 0}details p{margin:10px 0}summary{cursor:pointer;font-weight:600}summary::marker{color:var(--mint)}.refs,.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px 20px;margin-top:20px;font-size:15px}.tools a{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px;border:1px solid var(--line);border-radius:8px;background:var(--panel);color:var(--bright);text-decoration:none;line-height:1.45}.tools a:first-child{grid-column:1/-1;color:var(--mint)}.tools a:hover{border-color:var(--mint)}.tools span{color:var(--mint)}.note{font-size:15px;color:var(--dim)}.foot{border-top:1px solid var(--line);padding:24px 0 36px;gap:12px}
+@media(max-width:940px){main{display:block;padding-top:30px}.wrap{width:min(92%,765px)}.rail{position:static;display:flex;overflow:auto;gap:14px;margin-bottom:26px;padding-bottom:5px}.rail small{display:none}.rail a{padding:3px 0 6px;white-space:nowrap;border:0;border-bottom:1px solid var(--line);gap:6px}.brand span{display:none}}
+@media(max-width:620px){body{font-size:16px}.wrap{width:90%}.top{min-height:62px;gap:8px}.brand{font-size:17px;gap:6px}.brand svg{width:24px}.switch{gap:0}.switch a{font-size:12px;padding:5px 7px}.lead{font-size:18px}.eyebrow,.foot{font-size:11px}.byline{gap:6px;font-size:11px}.cap,.bars,.matrix,.trace,figcaption{padding-left:14px;padding-right:14px}.cap{font-size:10px}.bars,.matrix,.trace,.matrix div:first-child,.trace div:first-child{font-size:12px}.bars div{grid-template-columns:73px 1fr 76px;gap:6px}.matrix div{grid-template-columns:1.3fr 1fr 1fr;gap:5px}.matrix b{font-size:11px}.trace div{gap:6px}figcaption{font-size:13px}section{margin-top:36px}pre,.result{font-size:13px;padding:14px}.runhead{padding:10px 12px}.runhead b,table{font-size:14px}.copy{min-height:44px}td,th{padding:10px 7px}.refs,.tools{grid-template-columns:1fr;gap:12px}.foot{letter-spacing:0}}
+@media(max-width:375px){.switch a{padding:5px 4px}.brand{font-size:15px}.brand svg{width:20px}.switch a{font-size:11px}.matrix div,.trace div{font-size:11px}}
+.byline{flex-wrap:nowrap;align-items:flex-start}.byline i{flex-shrink:0;margin-top:.48em}
+.contents{display:none}
+@media(max-width:940px){main{padding-top:20px}.rail{display:none}.contents{display:block;margin:0 0 26px;padding:0 0 14px;font-size:14px}.contents summary{font-weight:500;color:var(--dim)}.contents a{display:block;padding:7px 0;text-decoration:none}.contents a span{margin-right:12px;color:var(--dim);font:12px var(--mono)}.byline{font-size:12px}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-c.html#article", "headline": "SQLite COMMIT is busy after UPDATE RETURNING", "description": "Reproduce a pending write cursor on two WAL connections, separate local COMMIT failure from writer contention, and release the lock without replaying a claim.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-c.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Writer contention", "proficiencyLevel": "Expert"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-c.html#faq", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Why does the one-row test sometimes pass?", "acceptedAnswer": {"@type": "Answer", "text": "A driver can step to completion when fetching the last row. A multi-row fixture with unread results exposes the pending statement reliably."}}, {"@type": "Question", "name": "Can I just close the cursor after one row?", "acceptedAnswer": {"@type": "Answer", "text": "Closing discards unread output. It does not undo changes to other matching rows. Retain all needed IDs or roll back if the claim set is incomplete."}}, {"@type": "Question", "name": "Will a longer busy timeout fix this?", "acceptedAnswer": {"@type": "Answer", "text": "It may help a competing writer outlast a short, independent transaction. It cannot advance a pending cursor owned by the same blocked code path."}}]}</script>
+</head>
+<body id="top">
+<header><div class="wrap top"><div class="brand"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#193d40"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg><b>StackCheck</b><span>Engineering guides</span></div>
+<nav class="switch" aria-label="SQLite guides"><a href="sqlite-wal-production-p02-a.html">WAL</a><a href="sqlite-wal-production-p02-b.html">Restore</a><a href="sqlite-wal-production-p02-c.html" aria-current="page">Locks</a></nav></div></header>
+<main class="wrap">
+<nav class="rail" aria-label="On this page"><small>On this page</small><a href="#diagnosis"><span>01</span>Locate the failing call</a><a href="#experiment"><span>02</span>Reproduce both busy errors</a><a href="#sql"><span>03</span>Bound the claim before fetching</a><a href="#operations"><span>04</span>Recover without double claiming</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>Primary sources</a><a href="#tools"><span>07</span>Tools and kits</a></nav>
+<details class="contents"><summary>On this page</summary><nav aria-label="Jump to section"><a href="#diagnosis"><span>01</span>Locate the failing call</a><a href="#experiment"><span>02</span>Reproduce both busy errors</a><a href="#sql"><span>03</span>Bound the claim before fetching</a><a href="#operations"><span>04</span>Recover without double claiming</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>Primary sources</a><a href="#tools"><span>07</span>Tools and kits</a></nav></details>
+<article id="article">
+<div class="eyebrow">SQLite &nbsp;/&nbsp; Writer contention &nbsp;·&nbsp; 02C</div>
+<h1>SQLite COMMIT is busy after UPDATE RETURNING</h1>
+<p class="lead">A worker reads one claimed job and tries to commit. Its own connection reports SQLITE_BUSY. A second worker times out too. Trace the unfinished write statement before increasing either timeout.</p>
+<div class="byline"><i aria-hidden="true"></i>Tested on Python 3.12.14 · SQLite 3.53.4 · CLI 3.54.0</div>
+<figure><div class="cap">Writer lock lifetime<span>Two connections</span></div><div class="trace"><div><span>Connection A</span><span>Connection B</span></div><div><b>One row read</b><strong class="bad">Begin blocked</strong></div><div><b>Cursor drained</b><strong class="bad">Still blocked</strong></div><div><b>Commit complete</b><strong>Writer admitted</strong></div></div><figcaption>Three returned rows · explicit transaction · 50 ms busy timeout per connection</figcaption></figure>
+<section id="diagnosis"><h2><span aria-hidden="true">01</span>Locate the failing call</h2><p>Capture the connection ID, transaction start, last executed statement, rows fetched, cursor close time and the exact call that failed. Preserve the SQLite result code. A generic “database is locked” line can hide two problems in the same request.</p>
+<p>In WAL mode a second connection can read a snapshot while the first writes. Only one writer can own the write transaction. An update with a returning clause also produces a result set. SQLite performs the changes during the first step and buffers the output. Getting a row back does not mean the statement has finished or that the transaction has committed.</p>
+<p>An explicit commit can fail with an outstanding <em>write</em> statement on that very connection. Waiting in the same thread cannot consume its remaining results. A second connection trying to start a write, meanwhile, really is waiting on another owner.</p></section>
+<section id="experiment"><h2><span aria-hidden="true">02</span>Reproduce both busy errors</h2><p>Run with Python 3.11 or newer for named SQLite error codes, using SQLite 3.35 or newer for returned rows. Two connections share a disposable local file. Three jobs ensure that after the first fetch the driver still has results pending.</p>
+<div class="lab"><div class="runhead"><b><span class="lang">Python</span>Trace cursor and transaction lifetime</b><button type="button" class="copy" aria-controls="code-python" aria-label="Copy Python example"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0"><code class="language-python" id="code-python">import sqlite3
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+def expect_busy(label, db, sql):
+    try:
+        db.execute(sql)
+    except sqlite3.OperationalError as err:
+        if err.sqlite_errorcode != sqlite3.SQLITE_BUSY:
+            raise
+        print(label, err.sqlite_errorname)
+    else:
+        raise AssertionError(&quot;expected a busy statement&quot;)
+
+with TemporaryDirectory() as tmp:
+    path = Path(tmp) / &quot;queue.db&quot;
+    def connect():
+        return closing(sqlite3.connect(path, timeout=0.05, isolation_level=None))
+
+    with connect() as a, connect() as b:
+        a.execute(&quot;PRAGMA journal_mode=WAL&quot;)
+        a.execute(&quot;CREATE TABLE jobs(id INTEGER PRIMARY KEY, claimed INT)&quot;)
+        a.executemany(&quot;INSERT INTO jobs VALUES (?, 0)&quot;, [(1,), (2,), (3,)])
+        a.execute(&quot;BEGIN IMMEDIATE&quot;)
+        cur = a.execute(&quot;UPDATE jobs SET claimed=1 RETURNING id&quot;)
+        first = cur.fetchone()
+        expect_busy(&quot;A commit&quot;, a, &quot;COMMIT&quot;)
+        assert a.in_transaction
+        expect_busy(&quot;B begin&quot;, b, &quot;BEGIN IMMEDIATE&quot;)
+        ids = sorted(row[0] for row in [first, *cur.fetchall()])
+        cur.close()
+        expect_busy(&quot;B before commit&quot;, b, &quot;BEGIN IMMEDIATE&quot;)
+        a.execute(&quot;COMMIT&quot;)
+        b.execute(&quot;BEGIN IMMEDIATE&quot;)
+        count = b.execute(&quot;SELECT sum(claimed) FROM jobs&quot;).fetchone()[0]
+        b.execute(&quot;ROLLBACK&quot;)
+        print(&quot;B sees&quot;, count, &quot;claims&quot;, ids)
+        assert count == 3 and ids == [1, 2, 3]</code></pre><div class="result"><b>Expected result</b>A commit SQLITE_BUSY
+B begin SQLITE_BUSY
+B before commit SQLITE_BUSY
+B sees 3 claims [1, 2, 3]</div></div>
+<p>Count the three failures. The first belongs to A. B then fails twice, once with the cursor pending and once after the cursor closes. Only the successful commit by A releases the writer slot. B finally observes all three claims, even though the caller originally requested just one row from the cursor.</p>
+<aside><strong>Why the extra attempt matters.</strong> Draining the result finishes the statement. It leaves this explicit transaction open. A driver using implicit transactions can show a different release point. The lab uses explicit SQL boundaries and checks the transaction state after failure.</aside></section>
+<section id="sql"><h2><span aria-hidden="true">03</span>Bound the claim before fetching</h2><p>Set the batch size in the update itself. Here a subquery picks the two lowest available IDs. The SQLite shell consumes all output before it runs the commit. Run in an empty scratch database. A production queue also needs a claim owner, an expiry policy and a stable job ID for downstream deduplication.</p>
+<div class="lab"><div class="runhead"><b><span class="lang">SQLite</span>Claim exactly two available jobs</b><button type="button" class="copy" aria-controls="code-sql" aria-label="Copy SQLite example"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3a1 1 0 0 1-1-1V3a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre tabindex="0"><code class="language-sql" id="code-sql">CREATE TABLE jobs(id INTEGER PRIMARY KEY, claimed INT NOT NULL DEFAULT 0);
+INSERT INTO jobs(id) VALUES (1),(2),(3),(4);
+BEGIN IMMEDIATE;
+UPDATE jobs SET claimed=1
+WHERE id IN (SELECT id FROM jobs WHERE claimed=0 ORDER BY id LIMIT 2)
+RETURNING id;
+COMMIT;
+SELECT claimed, count(*) FROM jobs GROUP BY claimed ORDER BY claimed;</code></pre><div class="result"><b>Expected result</b>IDs 1 and 2 in either order, followed by 0|2 and 1|2.</div></div>
+<p>The returned IDs form the set {1, 2}. Their order is unspecified. The final two rows count two available jobs and two claimed jobs. Limiting reads on the client would still let an unbounded update claim every matching row.</p>
+<p>Return narrow columns. SQLite buffers the returned data, so fetching slowly does not bound the engine’s peak result memory. Collect IDs, finish the statement, commit, and only then dispatch external work. If a worker can crash after commit, recover via a durable claim record or a transactional outbox.</p></section>
+<section id="operations"><h2><span aria-hidden="true">04</span>Recover without double claiming</h2><table><thead><tr><th>Failure point</th><th>Safe response</th></tr></thead><tbody>
+<tr><td>A fails to commit with pending rows</td><td>Keep ownership of the connection. Finish the cursor and retry only the commit if the transaction is still active and all intended claims are known.</td></tr>
+<tr><td>Some returned IDs were discarded</td><td>If the transaction is active and the full result is required, close the statement, roll back and start a fresh bounded claim. Never act on the partial list.</td></tr>
+<tr><td>B fails to begin</td><td>Check the remaining request budget. Retry admission with bounded jitter or defer the work. No claim has run on B.</td></tr>
+<tr><td>Connection lost around commit</td><td>Resolve the outcome by a durable request or claim ID before issuing another mutation.</td></tr></tbody></table>
+<p>Before returning a connection to the pool, finish or close its cursors and verify it has no active transaction. Discard a connection whose cleanup fails. Give each transaction a single owner so another task cannot interleave work on the same handle.</p>
+<p>Test cancellation after the first row and after the last row but before commit. Watch the p99 duration from writer admission to commit, pending write cursor age and busy counts grouped by operation. A higher timeout can hide the symptom while consuming more worker capacity.</p></section>
+<section id="faq"><h2><span aria-hidden="true">05</span>FAQ</h2><details><summary>Why does the one-row test sometimes pass?</summary><p>A driver can step to completion when fetching the last row. A multi-row fixture with unread results exposes the pending statement reliably.</p></details><details><summary>Can I just close the cursor after one row?</summary><p>Closing discards unread output. It does not undo changes to other matching rows. Retain all needed IDs or roll back if the claim set is incomplete.</p></details><details><summary>Will a longer busy timeout fix this?</summary><p>It may help a competing writer outlast a short, independent transaction. It cannot advance a pending cursor owned by the same blocked code path.</p></details></section>
+<section id="sources"><h2><span aria-hidden="true">06</span>Primary sources</h2><div class="refs"><a href="https://www.sqlite.org/lang_returning.html">SQLite · RETURNING processing order</a><a href="https://www.sqlite.org/lang_transaction.html">SQLite · Transactions and pending writes</a><a href="https://www.sqlite.org/c3ref/busy_handler.html">SQLite · Busy handler behavior</a><a href="https://docs.python.org/3/library/sqlite3.html">Python · SQLite cursors and exceptions</a></div></section>
+<section id="tools"><h2><span aria-hidden="true">07</span>Tools and kits</h2><p class="note">The examples use temporary data. Explore StackCheck or browse separate developer and creator products on Gumroad.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-c_site">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-c_mskxvc">Payment ledger &amp; idempotency starter kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-c_wahvap">Agent memory &amp; handoff kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-c_xrsiz">FFmpeg export &amp; pacing kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p02&amp;utm_content=sqlite-wal-production-p02-c_ayazln">ShortForge video QA tool<span aria-hidden="true">↗</span></a></div></section>
+</article></main>
+<footer class="wrap foot"><span>StackCheck &nbsp;/&nbsp; SQLite series 02C</span><a href="#top">Back to top ↑</a></footer>
+<script>const links = Array.from(document.querySelectorAll('.rail a'));
+function indicate(){
+  let current = 0;
+  links.forEach((a,i) => { if(document.querySelector(a.hash).getBoundingClientRect().top <= 100) current = i; });
+  if (window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2) current = links.length - 1;
+  links.forEach((a,i) => a.classList.toggle('active',i === current));
+}
+addEventListener('scroll',indicate,{passive:true});
+indicate();
+document.querySelectorAll('.copy').forEach(btn => {
+  let timer;
+  btn.addEventListener('click',async () => {
+    const source = document.getElementById(btn.getAttribute('aria-controls'));
+    const label = btn.querySelector('span');
+    let ok = false;
+    try { await navigator.clipboard.writeText(source.textContent); ok = true; }
+    catch {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if(ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(timer);
+    timer = setTimeout(() => label.textContent = 'Copy',2400);
+  });
+});
+</script>
+</body></html>
