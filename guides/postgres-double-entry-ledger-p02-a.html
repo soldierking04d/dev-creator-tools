@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When partial reversals exceed the original sale</title><meta name="description" content="Every journal balances, yet a $100 sale has returned $110. Trace the excess to its source line and enforce a shared limit across concurrent reversals."><link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-a.html">
+<style>:root{color-scheme:dark;--bg:#0d1521;--surface:#121f2f;--line:#2a394c;--ink:#f2f6fe;--text:#c2cede;--muted:#9cacc2;--accent:#63e2c2;--warning:#ffc281;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1140px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:.23em}
+a:hover{color:var(--ink)}
+:focus-visible{outline:3px solid var(--warning);outline-offset:4px}
+.skip{position:absolute;left:10px;top:-8rem;background:var(--bg);padding:12px;z-index:2}
+.skip:focus{top:10px}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.tabs,.tools,footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.bar{min-height:74px}
+.brand{color:var(--ink);font-weight:700;letter-spacing:-.03em;font-size:20px;gap:10px}
+.brand span{font-size:14px;color:var(--muted);border-left:1px solid var(--line);padding-left:14px;font-weight:500;letter-spacing:0}
+.tabs{gap:5px}
+.tabs a,.rail a{text-decoration:none;font-size:14px;color:var(--muted)}
+.tabs a{border-radius:6px;padding:6px 12px;font-weight:550}
+.tabs a[aria-current],.tabs a:hover{color:var(--accent);background:#183332}
+.hero{display:grid;grid-template-columns:1.58fr 1fr;align-items:center;gap:5%;padding:60px 0 52px;border-bottom:1px solid var(--line)}
+.label,.idx,.rail strong,.tools,.result small,.diagram figcaption{font:600 12px/1.5 var(--mono);letter-spacing:.1em;text-transform:uppercase;color:var(--accent)}
+.label{display:flex;align-items:center;gap:10px}
+.label:before{content:"";width:24px;height:2px;background:currentColor}
+h1,h2,h3{color:var(--ink);line-height:1.17;text-wrap:balance;letter-spacing:-.032em;margin:0}
+h1{font-size:clamp(38px,4.35vw,59px);margin:20px 0}
+.lead{font-size:19px;line-height:1.55;margin:0;max-width:61ch}
+.meta{display:flex;flex-wrap:wrap;gap:7px 14px;font:13px/1.5 var(--mono);color:var(--muted);margin-top:24px}
+.meta span+span:before{content:"/";margin-right:14px;color:#57718f}
+figure{margin:0}
+.diagram{border:1px solid #32455b;border-radius:14px;padding:18px 20px;background:radial-gradient(ellipse at 60% 50%,#1a354045,transparent 75%),var(--surface)}
+.diagram figcaption{color:var(--muted);display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding-bottom:12px}
+.diagram svg{width:100%;display:block;font:13px var(--mono);color:var(--text)}
+.diagram b{color:var(--warning);font-weight:500}
+.layout{display:grid;grid-template-columns:220px minmax(0,760px);gap:7%;padding:46px 0 68px}
+.rail{align-self:start;position:sticky;top:28px}
+.rail nav{margin-top:14px}
+.rail a{display:flex;gap:12px;border-left:1px solid var(--line);line-height:1.45;padding:9px 12px}
+.rail a:hover,.rail .active{color:var(--ink);border-color:var(--accent);background:#142333}
+.rail span{font:12px/1.7 var(--mono);color:var(--accent)}
+article{min-width:0}
+section+section{margin-top:45px;border-top:1px solid var(--line);padding-top:38px}
+h2{font-size:clamp(26px,3vw,34px);margin:7px 0 18px}
+h3{font-size:21px;margin:25px 0 8px}
+p{margin:14px 0}
+strong,th,summary{color:var(--ink)}
+ul,ol{padding-left:22px}
+li{margin:10px 0;padding-left:4px}
+li::marker{color:var(--accent)}
+.note{margin:23px 0 0;padding:16px 20px;border-left:3px solid var(--warning);background:#22252c;border-radius:0 8px 8px 0}
+.note strong{color:var(--warning)}
+table{width:100%;border-collapse:collapse;text-align:left;margin:22px 0;line-height:1.5;font-size:15px}
+th,td{border-bottom:1px solid var(--line);padding:12px 10px;vertical-align:top}
+th{background:var(--surface)}
+td:first-child{color:var(--ink);font-weight:550}
+.snippet{margin:22px 0;border:1px solid #32445b;background:#080f19;border-radius:11px;overflow:hidden}
+.tools{background:#172537;padding:10px 15px;border-bottom:1px solid var(--line);letter-spacing:.04em}
+button{font-size:13px;line-height:1.3;font-family:inherit;font-weight:600;cursor:pointer;color:var(--ink);border-radius:6px;background:#213349;border:1px solid #435774;display:flex;align-items:center;gap:7px;padding:8px 12px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+pre{margin:0;overflow:auto;padding:20px;tab-size:4;line-height:1.6;font-size:14px}
+code,.result{font-family:var(--mono);color:#dae9ff}
+.result{border-top:1px solid var(--line);background:#0e2027;white-space:pre-wrap;padding:15px 20px;font-size:13px;line-height:1.55}
+.result small{display:block;margin-bottom:6px}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{cursor:pointer;font-weight:600;line-height:1.5}
+summary::marker{color:var(--accent)}
+.sources{font-size:15px}
+.resources{background:var(--surface);padding:24px;border-radius:12px}
+.resources h2{font-size:24px}
+.resources a{display:flex;justify-content:space-between;padding:10px 0;border-top:1px solid var(--line);text-decoration:none;font-size:15px;gap:12px}
+.resources a:after{content:"↗"}
+.resources a:nth-of-type(n+3){color:var(--text)}
+.resources a:hover{text-decoration:underline}
+footer{border-top:1px solid var(--line);padding:20px 0;font-size:14px;color:var(--muted)}
+@media(max-width:900px){.hero{grid-template-columns:1.2fr 1fr;gap:3%}.layout{grid-template-columns:minmax(0,1fr);gap:30px;max-width:760px;margin:auto}.rail{position:static}.rail nav{display:flex;flex-wrap:wrap}.rail a{padding:5px 9px}.brand span{display:none}.diagram{padding:13px}.lead{font-size:17px}}
+@media(max-width:700px){.hero{grid-template-columns:1fr;gap:26px;padding:34px 0}.diagram{width:min(100%,440px)}.bar{flex-wrap:wrap;gap:9px;padding:14px 0}.brand span{display:inline}.tabs{width:100%;justify-content:start}.tabs a{font-size:13px;padding:5px 9px}.layout{padding:26px 0 38px}body{font-size:16px}pre{padding:14px;font-size:13px}.label,.diagram figcaption,.tools{font-size:11px}.meta{font-size:12px}h1{font-size:clamp(34px,8vw,42px);margin:15px 0}th,td{padding:9px 6px;font-size:14px}.resources{padding:18px}.rail a{font-size:13px}.tools{gap:6px;padding:8px 10px}section+section{margin-top:30px;padding-top:26px}}
+@media print{header,.rail,button,.resources,footer,.skip{display:none}.layout,.hero{display:block}pre{white-space:pre-wrap}*{background:white!important;color:black!important}.diagram{max-width:320px}details>*{display:block}}
+@media(max-width:430px){.label{font-size:10px;letter-spacing:.05em;gap:6px}.label:before{width:14px}.meta{gap:6px}.meta span+span:before{margin-right:6px}}
+@media(max-width:365px){.brand span{display:none}.brand{white-space:nowrap}.meta{font-size:11px}.tools{letter-spacing:0}.tools button{padding:8px}.label{letter-spacing:0}.label:before{display:none}}</style><script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "When partial reversals exceed the original sale", "description": "Every journal balances, yet a $100 sale has returned $110. Trace the excess to its source line and enforce a shared limit across concurrent reversals.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-a.html", "inLanguage": "en", "articleSection": "Double entry", "proficiencyLevel": "Expert", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why did the unique request key allow this?", "acceptedAnswer": {"@type": "Answer", "text": "A unique key stops a replay of the same request. Two different requests still compete for the same refundable principal. Both controls are necessary."}}, {"@type": "Question", "name": "Can a fee refund share the principal limit?", "acceptedAnswer": {"@type": "Answer", "text": "Only if the contract treats them as one pool. Otherwise allocate the fee against its own source line and enforce its own currency and limit."}}, {"@type": "Question", "name": "Should rejected requests keep their keys?", "acceptedAnswer": {"@type": "Answer", "text": "This lab rolls back rejected claims. If the API promises stable declines, persist a terminal decline in the request log without consuming capacity. Return that recorded result on replay."}}], "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-a.html#faq", "inLanguage": "en"}</script></head>
+<body id="top"><a class="skip" href="#main">Skip to guide</a>
+<header><div class="wrap bar"><div class="brand"><svg width="30" height="32" viewBox="0 0 30 32" aria-hidden="true"><path d="M2 9 15 2 28 9 15 16Z" fill="#63e2c2"/><path d="m2 15 13 7 13-7M2 22l13 7 13-7" stroke="#63e2c2" fill="none" stroke-width="3"/></svg>StackCheck <span>Engineering guides</span></div>
+<nav class="tabs" aria-label="Ledger guides"><a href="postgres-double-entry-ledger-p02-a.html" aria-current="page">Reversals</a><a href="postgres-double-entry-ledger-p02-b.html">Row locks</a><a href="postgres-double-entry-ledger-p02-c.html">Payouts</a></nav></div></header>
+<main id="main" class="wrap"><div class="hero"><div><div class="label">Ledger series / 02A / Double entry</div>
+<h1>When partial reversals exceed the original sale</h1><p class="lead">Every journal balances, yet a $100 sale has returned $110. Trace the excess to its source line and enforce a shared limit across concurrent reversals.</p><div class="meta"><span>PostgreSQL 16</span><span>SQLite + Python</span><span>2 labs</span></div></div><figure class="diagram"><figcaption>Reversal budget<b>USD</b></figcaption><svg viewBox="0 0 340 198" role="img" aria-label="Two reversals use 110 dollars against a 100 dollar sale. The last ten dollars exceed the cap."><text x="0" y="32" fill="#d1dcec" text-anchor="start" style="font-size:13px">Original sale</text><text x="340" y="32" fill="#63e2c2" text-anchor="end" style="font-size:13px">$100.00</text><rect x="0" y="45" width="300" height="14" rx="4" fill="#63e2c2"/><text x="0" y="92" fill="#d1dcec" text-anchor="start" style="font-size:13px">Reversals</text><text x="340" y="92" fill="#ffc281" text-anchor="end" style="font-size:13px">$110.00</text><rect x="0" y="105" width="178" height="14" rx="4" fill="#5897df"/><rect x="181" y="105" width="118" height="14" rx="4" fill="#91c4ff"/><rect x="302" y="105" width="28" height="14" rx="4" fill="#ffc281"/><text x="89" y="142" fill="#d1dcec" text-anchor="middle" style="font-size:13px">$60</text><text x="240" y="142" fill="#d1dcec" text-anchor="middle" style="font-size:13px">$40</text><text x="316" y="142" fill="#ffc281" text-anchor="middle" style="font-size:13px">$10</text><path d="M300 37V73M300 98V124" stroke="#9cacc2" stroke-width="2" fill="none"/><text x="0" y="182" fill="#9cacc2" text-anchor="start" style="font-size:13px">Journal net   $0</text><text x="340" y="182" fill="#ffc281" text-anchor="end" style="font-size:13px">Excess   $10</text></svg></figure></div>
+<div class="layout"><aside class="rail"><strong>On this page</strong><nav aria-label="Contents"><a href="#signal"><span>01</span>First checks</a><a href="#audit"><span>02</span>Audit the excess</a><a href="#guard"><span>03</span>Atomic limit</a><a href="#repair"><span>04</span>Repair and verify</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a></nav></aside>
+<article aria-label="When partial reversals exceed the original sale"><section id="signal"><div class="idx">§ 01</div><h2>How a balanced ledger loses $10</h2><p>A support agent refunds $60 of a $100 sale. An automated adjustment returns another $50. Each request has a distinct ID. Both debit the merchant payable and credit cash by equal amounts, so a trial balance reports zero. The merchant now has a $10 debit balance on this sale.</p>
+<p><strong>Check the amount consumed against the original obligation.</strong> In this example debits are positive, credits are negative, and the two accounts belong to one USD book. There are no fees, reserves or foreign exchange legs.</p><table><thead><tr><th>Journal</th><th>Cash</th><th>Payable</th><th>Still reversible</th></tr></thead><tbody><tr><td>Sale</td><td>+$100</td><td>−$100</td><td>$100</td></tr><tr><td>Refund 1</td><td>−$60</td><td>+$60</td><td>$40</td></tr><tr><td>Refund 2</td><td>−$50</td><td>+$50</td><td>−$10</td></tr></tbody></table><div class="note"><strong>Containment.</strong> Pause new reversals for the affected source line. Keep importing provider evidence. A pending request may already have moved money even if its local journal is missing.</div></section>
+<section id="audit"><div class="idx">§ 02</div><h2>Count one side of each reversal</h2><p>Run this query in an empty SQLite database or a PostgreSQL session. The cash leg measures consumption once per journal. Adding absolute values from both sides would double the refund total. Summing both signed sides would erase it.</p><figure class="snippet"><figcaption class="tools">SQL · source-line audit<button type="button" data-copy="source-sql" aria-controls="source-sql"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V2H2v9h2"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="source-sql" class="language-sql">WITH lines(journal, original, account, cents) AS (
+  VALUES (&#x27;sale&#x27;, NULL, &#x27;cash&#x27;, 10000),
+         (&#x27;sale&#x27;, NULL, &#x27;payable&#x27;, -10000),
+         (&#x27;r1&#x27;, &#x27;sale&#x27;, &#x27;cash&#x27;, -6000),
+         (&#x27;r1&#x27;, &#x27;sale&#x27;, &#x27;payable&#x27;, 6000),
+         (&#x27;r2&#x27;, &#x27;sale&#x27;, &#x27;cash&#x27;, -5000),
+         (&#x27;r2&#x27;, &#x27;sale&#x27;, &#x27;payable&#x27;, 5000)
+), totals AS (
+  SELECT journal, sum(cents) AS net
+  FROM lines GROUP BY journal
+), used AS (
+  SELECT original, -sum(cents) AS reversed
+  FROM lines
+  WHERE original IS NOT NULL AND account = &#x27;cash&#x27;
+  GROUP BY original
+)
+SELECT l.journal, (SELECT max(abs(net)) FROM totals) AS worst_net,
+       l.cents, u.reversed, u.reversed - l.cents AS excess
+FROM lines l JOIN used u ON u.original = l.journal
+WHERE l.account = &#x27;cash&#x27; AND u.reversed &gt; l.cents;</code></pre>
+<div class="result"><small>Expected output</small>sale|0|10000|11000|1000</div></figure><p>The second column is the largest absolute journal imbalance in cents. The last three columns give the original limit, posted usage and excess. A zero in column two and a positive final value identify two independent controls.</p>
+<h3>Before widening the query</h3><p>The fixture assumes exactly one cash line per sale and a valid original reference. In a split order, store the allocation to each original line explicitly. Group by tenant, book, currency and source line before joining to its limit. Count only committed consumption in this audit. Separately inventory live reservations when deciding what is still available.</p>
+<p>Check for missing parents with a left join before trusting the inner join. Reject wrong-sign allocations, empty journals and unknown currencies separately. An inner join can quietly discard the very row an operator needs to investigate.</p></section>
+<section id="guard"><div class="idx">§ 03</div><h2>Make the limit a write condition</h2><p>Two readers can both see $100 available. Locking previously posted refunds leaves a gap when the first refund has yet to arrive. Create one capacity row when the sale posts. In one transaction, claim the request key, decrement the row only if enough remains, then append both signed lines.</p>
+<p>This Python 3.12 lab uses an in-memory SQLite database with STRICT tables (SQLite 3.37+). The transaction context rolls back the new claim as well as any partial postings on error. The test exercises rollback and replay in sequence.</p><figure class="snippet"><figcaption class="tools">Python · guarded reversal<button type="button" data-copy="source-python" aria-controls="source-python"><svg width="15" height="15" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M11 4V2H2v9h2"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="source-python" class="language-python">import sqlite3
+
+db = sqlite3.connect(&quot;:memory:&quot;)
+db.executescript(&quot;&quot;&quot;
+CREATE TABLE cap(id TEXT PRIMARY KEY, left_cents INTEGER NOT NULL
+                 CHECK(left_cents &gt;= 0)) STRICT;
+INSERT INTO cap VALUES (&#x27;sale&#x27;, 10000);
+CREATE TABLE claim(k TEXT PRIMARY KEY, sale TEXT, cents INTEGER) STRICT;
+CREATE TABLE leg(k TEXT, account TEXT, cents INTEGER,
+                 PRIMARY KEY(k, account)) STRICT;
+&quot;&quot;&quot;)
+
+def reverse(k, sale, n):
+    if type(n) is not int or n &lt;= 0:
+        raise ValueError(&quot;positive integer required&quot;)
+    with db:
+        row = db.execute(&quot;&quot;&quot;
+            INSERT INTO claim VALUES (?, ?, ?)
+            ON CONFLICT(k) DO NOTHING RETURNING k
+        &quot;&quot;&quot;, (k, sale, n)).fetchone()
+        if not row:
+            prior = db.execute(&quot;SELECT sale, cents FROM claim WHERE k=?&quot;,
+                               (k,)).fetchone()
+            return &quot;replay&quot; if prior == (sale, n) else &quot;conflict&quot;
+        row = db.execute(&quot;&quot;&quot;
+            UPDATE cap SET left_cents = left_cents - ?
+            WHERE id = ? AND left_cents &gt;= ? RETURNING left_cents
+        &quot;&quot;&quot;, (n, sale, n)).fetchone()
+        if not row:
+            raise ValueError(&quot;missing or over cap&quot;)
+        db.executemany(&quot;INSERT INTO leg VALUES (?, ?, ?)&quot;,
+                       [(k, &quot;cash&quot;, -n), (k, &quot;payable&quot;, n)])
+        return row[0]
+
+for key, amount in [(&quot;r1&quot;, 6000), (&quot;r1&quot;, 6000), (&quot;r1&quot;, 1),
+                    (&quot;r2&quot;, 5000), (&quot;r3&quot;, 4000)]:
+    try:
+        print(key, reverse(key, &quot;sale&quot;, amount))
+    except ValueError as exc:
+        print(key, exc)
+print(db.execute(&quot;SELECT count(*), sum(cents) FROM leg&quot;).fetchone())
+print(db.execute(&quot;SELECT count(*) FROM claim&quot;).fetchone()[0], &quot;claims&quot;)</code></pre>
+<div class="result"><small>Expected output</small>r1 4000
+r1 replay
+r1 conflict
+r2 missing or over cap
+r3 0
+(4, 0)
+2 claims</div></figure><p>The rejected $50 request left no claim. A different $40 request could still consume the exact remainder. Four lines and two claims survive. A replay with a different amount is a conflict even though the key already exists.</p>
+<h3>Port the transaction to PostgreSQL</h3><p>Use a unique key scoped to the tenant and operation, immutable request fields, non-null integer minor units and a foreign key to the original line. Bind parameters using your driver's syntax. At Read Committed, a concurrent updater waits and PostgreSQL rechecks the update predicate against the newly committed row. With $40 left, the $50 decrement affects zero rows. Treat that result as a rejection and abort before writing any legs.</p>
+<p>Restrict direct writes to the posting path. A row-level check can keep the remaining amount nonnegative, but cannot guarantee that a separate allocation table agrees with it. Rebuild the expected remainder from immutable allocations during audit. At stricter isolation levels, handle serialization failures by retrying the entire transaction with the same operation key.</p></section>
+<section id="repair"><div class="idx">§ 04</div><h2>Separate a posting error from a cash loss</h2><ol><li><strong>Confirm external settlement.</strong> Match each request to its provider movement and check pending attempts. Unknown outcomes stay reserved. Do not issue a fresh refund to test a timeout.</li>
+<li><strong>If only the journal duplicated,</strong> append a linked correction for the unsupported amount with an approval reference. Preserve the original entry. If the real second refund was $40, the excess $10 needs the opposite pair of legs.</li>
+<li><strong>If both refunds settled,</strong> cash really fell by $110. A fictitious $10 cash debit would hide that loss. Route the shortfall through the approved receivable or loss process and keep the source closed to further refunds.</li>
+<li><strong>Reconcile before reopening.</strong> Compare cash to external movements, then compare posted allocations plus open reservations to the source limit. Flag any gap between that reconstruction and the stored capacity.</li></ol>
+<p>Run a two-session regression with distinct requests for $60 and $50 against a fresh $100 limit. Either can win. Exactly one may commit, the remainder must equal $40 or $50, and a replay of the winner must add no lines. Repeat after forcing a failure between the two inserts.</p></section>
+<section id="faq"><div class="idx">§ 05</div><h2>Frequently asked questions</h2><details><summary>Why did the unique request key allow this?</summary><p>A unique key stops a replay of the same request. Two different requests still compete for the same refundable principal. Both controls are necessary.</p></details><details><summary>Can a fee refund share the principal limit?</summary><p>Only if the contract treats them as one pool. Otherwise allocate the fee against its own source line and enforce its own currency and limit.</p></details><details><summary>Should rejected requests keep their keys?</summary><p>This lab rolls back rejected claims. If the API promises stable declines, persist a terminal decline in the request log without consuming capacity. Return that recorded result on replay.</p></details></section>
+<section id="references"><div class="idx">§ 06</div><h2>Primary references</h2><ul class="sources"><li><a href="https://www.postgresql.org/docs/16/transaction-iso.html">PostgreSQL · Transaction isolation</a> Read Committed behavior for competing updates.</li><li><a href="https://www.postgresql.org/docs/16/ddl-constraints.html">PostgreSQL · Constraints</a> Limits of cross-row checks and the scope of unique constraints.</li><li><a href="https://www.sqlite.org/lang_returning.html">SQLite · RETURNING</a> Rows returned by successful writes.</li></ul></section>
+
+<section class="resources"><h2>Tools and starter kits</h2><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres_ledger_p02&amp;utm_content=postgres-double-entry-ledger-p02-a_mskxvc">Explore the payment ledger starter kit</a><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres_ledger_p02&amp;utm_content=postgres-double-entry-ledger-p02-a_tools">Open StackCheck browser tools</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres_ledger_p02&amp;utm_content=postgres-double-entry-ledger-p02-a_wahvap">Browse the multi-agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres_ledger_p02&amp;utm_content=postgres-double-entry-ledger-p02-a_xrsiz">View the FFmpeg export guide</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=postgres_ledger_p02&amp;utm_content=postgres-double-entry-ledger-p02-a_ayazln">Explore the ShortForge video QA CLI</a></section></article></div></main>
+<footer><div class="wrap"><span>StackCheck &nbsp; / &nbsp; Ledger series 02A</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('button[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    const value = code.textContent;
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      done = true;
+    } catch {
+      const field = document.createElement('textarea');
+      field.style.cssText = 'position:fixed;left:-9999px;top:0';
+      field.value = value;
+      document.body.append(field);
+      field.select();
+      try { done = document.execCommand('copy'); } catch {}
+      field.remove();
+      button.focus({preventScroll:true});
+      if (!done) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+    label.textContent = done ? 'Copied' : 'Selected · copy manually';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => label.textContent = 'Copy', 2400);
+  });
+}
+const links = [...document.querySelectorAll('.rail a')];
+function mark() {
+  const active = links.filter(link =>
+    document.querySelector(link.hash).getBoundingClientRect().top <= 120
+  ).pop() || links[0];
+  links.forEach(link => link.classList.toggle('active', link === active));
+}
+addEventListener('scroll', mark, {passive:true});
+mark();</script></body></html>
