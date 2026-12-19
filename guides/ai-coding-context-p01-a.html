@@ -1,0 +1,327 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to diagnose context rot in Claude Code, Codex and Cursor</title>
+<meta name="description" content="Separate stale handoffs from missing instructions and runtime overrides. Reproduce a retry-policy mismatch, then verify a fresh session against live evidence.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-a.html">
+<link rel="icon" href="data:,">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-a.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-a.html",
+  "headline": "How to diagnose context rot in Claude Code, Codex and Cursor",
+  "description": "Separate stale handoffs from missing instructions and runtime overrides. Reproduce a retry-policy mismatch, then verify a fresh session against live evidence.",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "articleSection": "AI coding troubleshooting",
+  "dependencies": "Python 3.10+ and SQLite 3",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-a.html"
+}</script><script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-a.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "How often should I reset a coding session?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Reset when you change objectives or the session keeps relying on superseded evidence. A fixed turn count cannot tell you whether the active task is still grounded."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use the commit ID alone as a freshness check?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A commit ID identifies committed content. Local edits, generated configuration and environment overrides can change effective behavior without moving that ID. Record the specific inputs the decision depends on."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I paste the whole conversation into the new session?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Carry forward the requirement, current evidence, rejected assumption and pending test. Reintroducing the old transcript can give a superseded claim the same prominence as the correction."
+      }
+    }
+  ]
+}</script>
+<style>
+:root{--a:#61e3c4;--rgb:97,227,196}
+:root{color-scheme:dark;--bg:#0d141e;--panel:#131e2c;--line:#2a394a;--ink:#f1f6fb;--dim:#a1b1c4;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:1.8rem}
+body{margin:0;background:var(--bg);color:#c9d4e2;font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--a);text-decoration-thickness:1px;text-underline-offset:.2em}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--a);outline-offset:4px}
+.wrap{width:min(1130px,92%);margin:auto}
+header{background:#101a27;border-bottom:1px solid var(--line)}
+header .wrap,.brand,header nav,.eyebrow,.bar,button,.signal,footer .wrap{display:flex;align-items:center}
+header .wrap,footer .wrap,.bar{justify-content:space-between}
+.brand{gap:11px;font-size:19px;font-weight:730;color:var(--ink);letter-spacing:-.6px}
+.brand span{padding-left:15px;margin-left:5px;border-left:1px solid #384555;font-weight:460;font-size:14px;letter-spacing:.1px;color:var(--dim)}
+header nav{gap:28px}
+header nav a{font-weight:550;font-size:14px;padding:21px 0 19px;text-decoration:none;color:#b0c0cf;border-bottom:2px solid transparent}
+header a[aria-current]{color:var(--a);border-color:currentColor}
+.skip{position:absolute;top:-8rem;background:var(--panel);padding:.5em;z-index:5}
+.skip:focus{top:0}
+main.wrap{display:grid;grid-template-columns:minmax(0,790px) minmax(218px,1fr);gap:clamp(40px,6vw,86px);padding:60px 0 78px}
+article,.rail{min-width:0}
+.eyebrow,.label,.signal small,.idx,.result b,.lang{font:600 12px/1.45 var(--mono);letter-spacing:1.25px;text-transform:uppercase}
+.eyebrow{color:var(--a);gap:13px}
+.eyebrow i{height:1px;width:30px;background:currentColor}
+h1,h2,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(39px,3.6vw,51px);line-height:1.105;letter-spacing:-.044em;margin:20px 0 21px;text-wrap:balance;font-weight:735}
+.lead{font-size:20px;line-height:1.58;letter-spacing:-.012em;margin:0}
+.signal{margin:32px 0 7px;padding:22px 24px;gap:15px;border-radius:12px;border:1px solid #334557;background:linear-gradient(105deg,#152233,#111c29)}
+.signal div{flex:1;min-width:0}
+.signal div:last-child{color:var(--a)}
+.signal small{color:var(--dim);letter-spacing:1px;font-size:11px;display:block;margin-bottom:6px}
+.signal b{font:600 clamp(15px,1.4vw,19px)/1.4 var(--mono);letter-spacing:-.03em}
+.signal svg{color:#71869d;margin-right:5px}
+section{border-top:1px solid var(--line);margin-top:46px;padding-top:38px}
+section:first-of-type{border:0;margin-top:0;padding-top:40px}
+h2{display:flex;gap:14px;align-items:baseline;font-size:29px;letter-spacing:-.035em;line-height:1.22;margin:0 0 20px;text-wrap:balance}
+.idx{color:var(--a);font-size:14px;letter-spacing:0}
+p{margin:16px 0}
+ol,ul{padding-left:1.35em}
+li{padding-left:6px;margin:14px 0}
+li::marker{color:var(--a);font-weight:650}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:15px;line-height:1.55;margin:24px 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+th,td{text-align:left;padding:14px 16px;vertical-align:top}
+th{font-size:14px;background:#192637}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:550;color:#e0e8f2}
+.note,blockquote{margin:26px 0;border-left:3px solid var(--a);border-radius:0 8px 8px 0;background:rgba(var(--rgb),.063);padding:18px 22px;font-size:16px}
+.note strong{display:block;color:var(--a);margin-bottom:4px}
+.rail>div{position:sticky;top:32px}
+.label{color:var(--dim);margin:0 0 17px}
+.rail nav a{display:flex;gap:12px;padding:8px 0;line-height:1.45;font-size:14px;color:#b5c3d4;text-decoration:none}
+.rail nav a span{color:#8398af;font:12px/1.7 var(--mono)}
+.rail nav a:hover,.rail nav a[aria-current],.rail nav a[aria-current] span{color:var(--a)}
+.setup{margin-top:30px;padding-top:24px;border-top:1px solid var(--line);font-size:14px;line-height:1.6;color:var(--dim)}
+.setup strong{display:block;margin:8px 0;color:#d8e2ee;font-weight:590}
+.setup .label{margin-bottom:14px}
+figure{margin:24px 0;background:#080f19;border:1px solid #314258;border-radius:11px;overflow:hidden;min-width:0}
+.bar{padding:10px 14px 10px 18px;gap:8px;font-size:14px;font-weight:570;background:#172333;border-bottom:1px solid var(--line)}
+.lang{color:var(--a);font-size:11px;margin-right:12px;white-space:nowrap}
+button{background:#213145;color:#edf5ff;font-weight:550;line-height:1.3;font-family:inherit;font-size:13px;padding:8px 12px;gap:7px;border-radius:6px;border:1px solid #3b5068;cursor:pointer;min-height:36px}
+button:hover,button:focus-visible{color:var(--a);border-color:currentColor}
+pre,.result samp{font:14px/1.65 var(--mono);tab-size:4}
+pre{margin:0;padding:20px;overflow:auto;color:#dfeafb}
+code{font:inherit}
+.k,.kn,.kd,.ow,.kc,.k-total{color:#c5a7ff}
+.nb,.nf,.nn,.mi,.o{color:#8fcaff}
+.s,.s1,.s2,.sa,.sb,.se{color:#92e6c1}
+.c1,.cm{color:#95a6ba;font-style:italic}
+.result{padding:15px 20px;background:#101c28;border-top:1px solid var(--line)}
+.result b{display:block;font-size:11px;color:var(--dim);margin-bottom:5px}
+.result samp{display:block;color:#a4e7cd;white-space:pre-wrap;overflow-wrap:anywhere}
+details{border-bottom:1px solid var(--line);padding:16px 0}
+summary{cursor:pointer;font-weight:600}
+summary::marker{color:var(--a)}
+details p{margin-bottom:2px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tools a{display:flex;justify-content:space-between;align-items:center;gap:8px;text-decoration:none;padding:14px 16px;font-size:15px;line-height:1.5;border:1px solid var(--line);background:var(--panel);border-radius:8px;color:#dde7f3}
+.tools a:first-child{grid-column:1/-1}
+.tools a:hover{border-color:var(--a)}
+.tools span{font-size:19px;color:var(--a)}
+footer{border-top:1px solid var(--line);color:var(--dim);font-size:14px}
+footer .wrap{gap:14px;padding:24px 0}
+.mobile{display:none}
+@media(max-width:960px){
+main.wrap{display:block;max-width:760px;padding:38px 0 58px}
+.rail{display:none}.mobile{display:block;margin-top:24px;border-top:1px solid var(--line);font-size:15px}
+.mobile a{display:block;padding:5px 0}
+.mobile span{margin-right:9px}
+.mobile p{color:var(--dim)}
+}
+@media(max-width:660px){
+body{font-size:16px}
+.wrap{width:90%}
+header .wrap{flex-direction:column;align-items:stretch;padding-top:15px}
+header nav{justify-content:space-between;gap:6px}
+header nav a{padding:13px 0 10px;font-size:13px}
+.brand{font-size:18px}.brand span{font-size:13px}
+main.wrap{padding-top:30px}
+h1{font-size:clamp(31px,8.2vw,41px);line-height:1.13;margin:15px 0 17px}
+.eyebrow{font-size:11px;gap:8px;letter-spacing:.85px}
+.eyebrow i{width:20px}
+.lead{font-size:17px}
+.signal{margin-top:22px;gap:5px;padding:15px 12px}
+.signal small{font-size:10px;letter-spacing:.3px;line-height:1.25}
+.signal b{font-size:13px;display:block}
+.signal svg{width:14px;margin:0;flex-shrink:0}
+h2{font-size:24px;gap:10px}
+section,section:first-of-type{padding-top:28px}section{margin-top:32px}
+table{font-size:14px}
+th,td{padding:10px;overflow-wrap:anywhere}
+th{font-size:13px}
+.bar{padding:10px 12px;font-size:13px;line-height:1.4}
+button{min-height:42px}
+.lang{display:block;margin-bottom:3px}
+pre,.result samp{font-size:12.5px}
+pre{padding:15px}
+.tools{grid-template-columns:1fr}
+footer .wrap{flex-wrap:wrap}
+}
+@media(max-width:520px){
+table,tbody,td,tr{display:block}
+thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+td{border:0;padding:4px 14px 10px}
+td:first-child{border-top:1px solid var(--line);background:#162233;padding:10px 14px;margin-bottom:6px}
+td:not(:first-child)::before{content:attr(data-label);display:block;font-size:12px;font-weight:600;color:var(--a)}
+tr:first-child td:first-child{border-top:none}
+}
+@media(max-width:380px){
+.signal{flex-direction:column;align-items:stretch;padding:12px 16px;gap:7px}
+.signal div{display:flex;align-items:baseline;justify-content:space-between}
+.signal svg{display:none}.signal small{margin:0}
+}
+</style></head>
+<body id="top">
+<a href="#guide" class="skip">Skip to article</a>
+<header><div class="wrap"><div class="brand"><svg aria-hidden="true" width="30" height="31" viewBox="0 0 32 32" fill="none" stroke="#61e3c4" stroke-width="2.25" stroke-linejoin="round" stroke-linecap="round"><path d="M2 9 16 2 30 9 16 16Z" fill="#1e514e"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck<span>Field guides</span></div><nav aria-label="AI coding series"><a href="ai-coding-context-p01-a.html" aria-current="page">Context rot</a><a href="ai-coding-context-p01-b.html">Diff review</a><a href="ai-coding-context-p01-c.html">Worktrees</a></nav></div></header>
+<main class="wrap" id="guide">
+<article>
+<div class="eyebrow">AI coding &nbsp; / &nbsp; 01<i></i>Session recovery</div>
+<h1>How to diagnose context rot in Claude Code, Codex and Cursor</h1>
+<p class="lead">An agent adds a fifth retry to checkout. Its explanation is precise, its file reference is real, and the policy changed yesterday. Before you spend another turn correcting the patch, find out <strong>which version the agent is reasoning from</strong>.</p>
+<div class="signal"><div><small>Saved note</small><b>5 retries</b></div><svg aria-hidden="true" width="27" height="18" viewBox="0 0 27 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M0 9H25M18 2L25 9 18 16"/></svg><div><small>Live policy</small><b>3 retries</b></div><svg aria-hidden="true" width="27" height="18" viewBox="0 0 27 18" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M0 9H25M18 2L25 9 18 16"/></svg><div><small>Safe response</small><b>Pause edits</b></div></div>
+<details class="mobile"><summary>In this guide &amp; lab setup</summary><nav aria-label="Jump to section"><a href="#triage"><span>01</span>Pin down the disagreement</a><a href="#scope"><span>02</span>Check what each tool can see</a><a href="#audit"><span>03</span>Find the stale citations</a><a href="#replay"><span>04</span>Test the claim against live bytes</a><a href="#handoff"><span>05</span>Resume with a falsifiable handoff</a><a href="#faq"><span>06</span>Frequently asked questions</a><a href="#tools"><span>07</span>Tools and kits</a></nav><p><strong>Python 3.10+ and SQLite 3</strong> No repository or model account required.</p></details>
+<section id="triage"><h2><span class="idx" aria-hidden="true">01</span>Pin down the disagreement</h2><p>Use “context rot” as a description of a symptom. A fluent answer may come from a stale summary, a rule that never loaded, or an accurate reading of the wrong environment. More conversation history cannot distinguish those cases.</p>
+<p>Freeze writes. Ask the agent to identify the checkout, the exact policy key, the line or structured field that supports its answer, and what would disprove it. Inspect the same sources yourself. In this incident the approved requirement says <strong>at most four total attempts</strong>. The client counts retries after the initial send.</p>
+<table><thead><tr><th>Observation</th><th>First check</th><th>Next action</th></tr></thead><tbody>
+<tr><td data-label="Observation">It cites five. The file says three.</td><td data-label="First check">Compare the quoted revision and path with the active checkout.</td><td data-label="Next action">Discard the old claim and every conclusion derived from it.</td></tr>
+<tr><td data-label="Observation">It cannot locate the policy.</td><td data-label="First check">Confirm the launch directory and rule scope with a known file.</td><td data-label="Next action">Fix discovery before restarting the task.</td></tr>
+<tr><td data-label="Observation">It reads three. A trace shows six attempts.</td><td data-label="First check">Inspect environment overrides and outer retry loops.</td><td data-label="Next action">Count sends at the transport boundary.</td></tr>
+<tr><td data-label="Observation">It says three attempts.</td><td data-label="First check">Check whether the setting counts retries or total sends.</td><td data-label="Next action">Write the arithmetic into the acceptance test.</td></tr>
+</tbody></table>
+<p>A service mesh may retry each client request again. Give the test a single operation ID, disable unrelated retry layers in the fixture and count outbound calls. A transport trace with six rows is only evidence for the layer where you recorded it.</p></section>
+<section id="scope"><h2><span class="idx" aria-hidden="true">02</span>Check what each tool can see</h2><p>Keep the task, source files and working directory fixed. Change one input at a time. Save only the relevant, redacted findings before you reset anything.</p>
+<ul><li><strong>Claude Code.</strong> Inspect the applicable CLAUDE.md guidance. For a continuing task, direct compaction toward the approved limit, evidence and remaining test. Clear the conversation between unrelated tasks after preserving the handoff. Re-read the live policy after either operation. <a href="https://code.claude.com/docs/en/best-practices">Claude Code context guidance</a></li>
+<li><strong>Codex.</strong> Compare the working directory with the project root. Check each directory on that path for AGENTS.override.md before AGENTS.md. A nearer instruction may change the earlier one. Start a fresh run from the intended directory when testing changed instructions. <a href="https://developers.openai.com/codex/guides/agents-md/">Codex instruction discovery</a></li>
+<li><strong>Cursor.</strong> Inspect project rules under .cursor/rules and the patterns or manual selection used to attach them. Compare a file that should match with one outside the pattern. Check the active rule list in your installed client. <a href="https://cursor.com/docs/context/rules">Project rule scope</a></li></ul>
+<aside class="note"><strong>Control the comparison</strong>Give the old session and a fresh one the same read-only question with the same evidence. If both miss the key, inspect discovery and source ambiguity first. A single improved answer after a reset cannot establish causality.</aside></section>
+<section id="audit"><h2><span class="idx" aria-hidden="true">03</span>Find the stale citations</h2><p>When a handoff cites several files, join its inventory against a fresh scan. Paste this whole block into a new SQLite session with the default list output. The short revision labels stand in for file-content digests. The task filter keeps a second assignment from affecting the result.</p>
+<figure><figcaption class="bar"><div><span class="lang">SQLite</span>Find stale evidence</div><button type="button" data-copy="lab-0" aria-label="Copy find stale evidence"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10 4V2.7Q10 1.5 8.8 1.5H3Q1.5 1.5 1.5 3V9Q1.5 10 3 10H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Find stale evidence"><code id="lab-0" class="language-sql"><span class="k">CREATE</span><span class="w"> </span><span class="n">TEMP</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">live</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="n">path</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="p">,</span><span class="w"> </span><span class="n">rev</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span>
+<span class="p">);</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="n">TEMP</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">cited</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="n">task</span><span class="w"> </span><span class="nb">TEXT</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="w"> </span><span class="nb">TEXT</span><span class="p">,</span><span class="w"> </span><span class="n">rev</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span>
+<span class="w">  </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="w"> </span><span class="p">(</span><span class="n">task</span><span class="p">,</span><span class="w"> </span><span class="n">path</span><span class="p">)</span>
+<span class="p">);</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">live</span><span class="w"> </span><span class="k">VALUES</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'retry.json'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v2'</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'limits.md'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v1'</span><span class="p">);</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">cited</span><span class="w"> </span><span class="k">VALUES</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'checkout'</span><span class="p">,</span><span class="w"> </span><span class="s1">'retry.json'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v1'</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'checkout'</span><span class="p">,</span><span class="w"> </span><span class="s1">'limits.md'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v1'</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'checkout'</span><span class="p">,</span><span class="w"> </span><span class="s1">'old.conf'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v3'</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'search'</span><span class="p">,</span><span class="w"> </span><span class="s1">'retry.json'</span><span class="p">,</span><span class="w"> </span><span class="s1">'v2'</span><span class="p">);</span>
+
+<span class="k">SELECT</span><span class="w"> </span><span class="k">c</span><span class="p">.</span><span class="n">path</span><span class="p">,</span><span class="w"> </span><span class="k">CASE</span><span class="w"> </span><span class="k">WHEN</span><span class="w"> </span><span class="n">l</span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="s1">'missing'</span>
+<span class="w">                    </span><span class="k">ELSE</span><span class="w"> </span><span class="s1">'changed'</span><span class="w"> </span><span class="k">END</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">reason</span>
+<span class="k">FROM</span><span class="w"> </span><span class="n">cited</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="k">c</span><span class="w"> </span><span class="k">LEFT</span><span class="w"> </span><span class="k">JOIN</span><span class="w"> </span><span class="n">live</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">l</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">l</span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="k">c</span><span class="p">.</span><span class="n">path</span>
+<span class="k">WHERE</span><span class="w"> </span><span class="k">c</span><span class="p">.</span><span class="n">task</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="s1">'checkout'</span>
+<span class="w">  </span><span class="k">AND</span><span class="w"> </span><span class="p">(</span><span class="n">l</span><span class="p">.</span><span class="n">path</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="k">OR</span><span class="w"> </span><span class="k">c</span><span class="p">.</span><span class="n">rev</span><span class="w"> </span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="n">l</span><span class="p">.</span><span class="n">rev</span><span class="p">)</span>
+<span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="k">c</span><span class="p">.</span><span class="n">path</span><span class="p">;</span></code></pre><div class="result"><b>Example output</b><samp>old.conf|missing
+retry.json|changed</samp></div></figure>
+<p>The missing row would disappear in an inner join. The matching limits document is deliberately absent from the output. In a real inventory, reject a failed or incomplete scan before classifying paths as deleted. A newly introduced policy will also be invisible to this query. Rebuild the expected input list from the application’s configuration loader.</p></section>
+<section id="replay"><h2><span class="idx" aria-hidden="true">04</span>Test the claim against live bytes</h2><p>Run this block as a Python script. It simulates an edit with no branch change inside a temporary directory. The digest and the parsed key come from the same read, so the example cannot accidentally pair a value from one read with the digest from another.</p>
+<figure><figcaption class="bar"><div><span class="lang">Python</span>Replay the policy change</div><button type="button" data-copy="lab-1" aria-label="Copy replay the policy change"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5.5" y="5.5" width="9" height="9" rx="1.5"/><path d="M10 4V2.7Q10 1.5 8.8 1.5H3Q1.5 1.5 1.5 3V9Q1.5 10 3 10H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Replay the policy change"><code id="lab-1" class="language-python"><span class="kn">from</span><span class="w"> </span><span class="nn">hashlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">sha256</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">json</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">observe</span><span class="p">(</span><span class="n">path</span><span class="p">):</span>
+    <span class="n">raw</span> <span class="o">=</span> <span class="n">path</span><span class="o">.</span><span class="n">read_bytes</span><span class="p">()</span>
+    <span class="n">policy</span> <span class="o">=</span> <span class="n">json</span><span class="o">.</span><span class="n">loads</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">sha256</span><span class="p">(</span><span class="n">raw</span><span class="p">)</span><span class="o">.</span><span class="n">hexdigest</span><span class="p">(),</span> <span class="n">policy</span><span class="p">[</span><span class="s2">"max_retries"</span><span class="p">]</span>
+
+<span class="k">with</span> <span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">root</span><span class="p">:</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">root</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"retry.json"</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s1">'{"max_retries": 5}'</span><span class="p">)</span>
+    <span class="n">saved</span> <span class="o">=</span> <span class="n">observe</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="n">path</span><span class="o">.</span><span class="n">write_bytes</span><span class="p">(</span><span class="sa">b</span><span class="s1">'{"max_retries": 3}'</span><span class="p">)</span>
+    <span class="n">live</span> <span class="o">=</span> <span class="n">observe</span><span class="p">(</span><span class="n">path</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">saved</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">==</span> <span class="n">live</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"fixture did not change"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"STOP: saved"</span><span class="p">,</span> <span class="n">saved</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"live"</span><span class="p">,</span> <span class="n">live</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span>
+    <span class="c1"># In this fixture the approved limit is three retries.</span>
+    <span class="k">if</span> <span class="nb">type</span><span class="p">(</span><span class="n">live</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span> <span class="ow">is</span> <span class="ow">not</span> <span class="nb">int</span> <span class="ow">or</span> <span class="n">live</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="mi">3</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"policy disagrees with acceptance test"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"verified attempt ceiling:"</span><span class="p">,</span> <span class="mi">1</span> <span class="o">+</span> <span class="n">live</span><span class="p">[</span><span class="mi">1</span><span class="p">])</span></code></pre><div class="result"><b>Example output</b><samp>STOP: saved 5 live 3
+verified attempt ceiling: 4</samp></div></figure>
+<p>The digest detects byte changes, including reformatting. The separate value check asks whether the new meaning agrees with the approved requirement. A matching digest cannot tell you that you opened the right file, or that a deployment actually loaded it.</p></section>
+<section id="handoff"><h2><span class="idx" aria-hidden="true">05</span>Resume with a falsifiable handoff</h2><p>Keep durable repository instructions for stable conventions. Give short-lived observations a revision, an owner and an expiry condition. Here is the complete handoff for this incident.</p>
+<blockquote>Checkout may send at most four attempts per operation. The active retry.json sets max_retries to three. The old note counted five retries and is superseded. Before editing, verify the effective setting and count sends on a persistent timeout. Stop if the runtime overrides the file. The transport test is still pending.</blockquote>
+<p>Test a success on the first send, a transient failure followed by success, and a persistent timeout. Expect one, two and four sends respectively under this fixture’s policy. For a non-retryable error, expect one. Use a stub transport so the probe cannot duplicate a real checkout.</p>
+<p><strong>Release condition.</strong> The fresh session cites current evidence, distinguishes retries from attempts and predicts all four outcomes. Confirm those predictions in the application test. If the send count still differs, preserve the trace and investigate runtime configuration before authorizing a patch.</p></section>
+<section id="faq"><h2><span class="idx" aria-hidden="true">06</span>Frequently asked questions</h2><details><summary>How often should I reset a coding session?</summary><p>Reset when you change objectives or the session keeps relying on superseded evidence. A fixed turn count cannot tell you whether the active task is still grounded.</p></details><details><summary>Can I use the commit ID alone as a freshness check?</summary><p>A commit ID identifies committed content. Local edits, generated configuration and environment overrides can change effective behavior without moving that ID. Record the specific inputs the decision depends on.</p></details><details><summary>Should I paste the whole conversation into the new session?</summary><p>Carry forward the requirement, current evidence, rejected assumption and pending test. Reintroducing the old transcript can give a superseded claim the same prominence as the correction.</p></details></section>
+<section id="tools"><h2><span class="idx" aria-hidden="true">07</span>Tools and kits</h2><p>All exercises above work independently. Explore the tool directory or browse the optional kits on Gumroad.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p01&amp;utm_content=ai-coding-context-p01-a">Explore StackCheck browser tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p01&amp;utm_content=ai-coding-context-p01-a">Agent handoff &amp; memory kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p01&amp;utm_content=ai-coding-context-p01-a">Payment ledger &amp; billing kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p01&amp;utm_content=ai-coding-context-p01-a">ShortVideo export kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p01&amp;utm_content=ai-coding-context-p01-a">ShortForge video QA CLI<span aria-hidden="true">↗</span></a></div></section>
+</article>
+<aside class="rail"><div><nav aria-label="On this page"><p class="label">On this page</p><a href="#triage"><span>01</span>Pin down the disagreement</a><a href="#scope"><span>02</span>Check what each tool can see</a><a href="#audit"><span>03</span>Find the stale citations</a><a href="#replay"><span>04</span>Test the claim against live bytes</a><a href="#handoff"><span>05</span>Resume with a falsifiable handoff</a><a href="#faq"><span>06</span>Frequently asked questions</a><a href="#tools"><span>07</span>Tools and kits</a></nav><div class="setup"><p class="label">Lab setup</p><strong>Python 3.10+ and SQLite 3</strong> No repository or model account required.</div></div></aside>
+</main>
+<footer><div class="wrap"><span>StackCheck &nbsp; / &nbsp; AI coding field guides</span><a href="#top">Back to top ↑</a></div></footer>
+<script>(() => {
+  function legacyCopy(node) {
+    const field = document.createElement('textarea');
+    field.value = node.textContent;
+    field.style.cssText = 'position:fixed;top:0;left:-10000px;opacity:0';
+    const previous = document.activeElement;
+    document.body.append(field);
+    try {
+      field.select();
+      if (!document.execCommand('copy')) throw Error();
+    } finally {
+      field.remove();
+      previous.focus({preventScroll:true});
+    }
+  }
+  for (const button of document.querySelectorAll('button[data-copy]')) {
+    const label = button.querySelector('span');
+    const code = document.getElementById(button.dataset.copy);
+    let timer;
+    button.addEventListener('click', async () => {
+      clearTimeout(timer);
+      try {
+        try { await navigator.clipboard.writeText(code.textContent); }
+        catch { legacyCopy(code); }
+        label.textContent = 'Copied';
+      } catch {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = window.getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+        label.textContent = 'Selected';
+      }
+      timer = setTimeout(() => { label.textContent = 'Copy'; }, 1900);
+    });
+  }
+  const links = [...document.querySelectorAll('.rail nav a')];
+  const sections = links.map(a => document.querySelector(a.hash));
+  function sync() {
+    let index = 0;
+    sections.forEach((s,i) => { if (s.getBoundingClientRect().top < 150) index = i; });
+    if (innerHeight + scrollY >= document.documentElement.scrollHeight - 4) index = links.length - 1;
+    links.forEach((a,i) => {
+      if (index === i) a.setAttribute('aria-current','location');
+      else a.removeAttribute('aria-current');
+    });
+  }
+  addEventListener('scroll',sync,{passive:true});
+  sync();
+})();
+</script>
+</body></html>
