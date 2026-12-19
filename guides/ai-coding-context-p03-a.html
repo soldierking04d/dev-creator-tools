@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Context rot in coding agents: when a failed test looks green</title>
+<meta name="description" content="Diagnose false passes in Claude Code, Codex and Cursor by tracing the test process, preserving its exit status and comparing failure evidence across reruns.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-a.html">
+<style>:root{--accent:#63e6ca}
+:root{color-scheme:dark;--ink:#f3f7fc;--text:#c4cede;--mute:#9faec4;--line:#2c3c51;--bg:#0e1623;--plate:#152132;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;--tint:color-mix(in srgb,var(--accent) 9%,var(--bg))}
+*{box-sizing:border-box}
+html{scroll-padding-top:1.5rem}
+body{margin:0;background:var(--bg);color:var(--text);font:1.02rem/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{text-decoration:underline;color:white}
+button,a,summary{touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;left:1rem;top:-8rem;padding:.5rem;background:var(--plate);z-index:5}
+.skip:focus{top:.5rem}
+header{border-bottom:1px solid var(--line);background:#0c1420}
+.wrap{width:min(1136px,91%);margin:auto}
+.top,.sign,.row,.head,.brand,footer .wrap{display:flex;align-items:center;gap:.8rem}
+.top,footer .wrap,.head{justify-content:space-between}
+.top{min-height:4.6rem}
+.brand{font-size:1.12rem;letter-spacing:-.03em;font-weight:740;color:var(--ink);gap:.6rem}
+.brand svg{color:var(--accent)}
+.brand span{font-size:.9rem;font-weight:450;letter-spacing:0;color:var(--mute);border-left:1px solid var(--line);padding-left:1rem;margin-left:.35rem}
+.sign,.eyebrow,.kicker,.mini,.step,.result,.legend{font:600 .73rem/1.5 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+.sign b,.step,.eyebrow,.mini{color:var(--accent)}
+.sign b{border:1px solid var(--line);border-radius:5px;padding:.26rem .52rem}
+.layout{display:grid;grid-template-columns:208px minmax(0,795px);gap:clamp(2.4rem,6vw,6rem);justify-content:center;padding:3.7rem 0 5rem}
+aside{align-self:start;position:sticky;top:2rem}
+aside nav{display:grid;gap:.1rem;margin:1.05rem 0 2rem;border-left:1px solid var(--line)}
+aside a{display:block;text-decoration:none;color:var(--mute);padding:.42rem 0 .42rem 1rem;font-size:.9rem;margin-left:-1px;border-left:2px solid transparent}
+aside a[aria-current]{color:var(--accent);border-left-color:var(--accent);background:linear-gradient(90deg,var(--tint),transparent)}
+aside small{display:block;font-size:.82rem;margin-top:.6rem;line-height:1.6;color:var(--mute)}
+aside .env{padding-top:1.4rem;border-top:1px solid var(--line)}
+article,main,figure,pre,.resources>*{min-width:0}
+.eyebrow{display:flex;gap:.7rem;align-items:center}
+.eyebrow:before{content:"";width:1.7rem;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1{font-size:clamp(2.6rem,4.3vw,3.8rem);letter-spacing:-.052em;line-height:1.07;margin:1rem 0 1.3rem;text-wrap:balance}
+.lead{font-size:clamp(1.1rem,1.6vw,1.25rem);line-height:1.58;max-width:42rem;color:#bdcbe0}
+.row{color:var(--mute);margin:1.4rem 0 1.9rem;gap:.75rem;font-size:.85rem;flex-wrap:wrap}
+.row span{display:inline-flex;align-items:center;gap:.48rem}
+.row span:first-child:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--tint);margin-left:.25rem}
+.row span+span:before{content:"";height:1em;border-left:1px solid var(--line);margin-right:.25rem}
+.trace{background:linear-gradient(105deg,var(--plate),#111d2d);border:1px solid #34465c;border-radius:12px;display:grid;grid-template-columns:repeat(3,1fr);padding:1.45rem 1.7rem;gap:2.8rem}
+.trace div{position:relative}
+.trace div+div:before{content:"→";color:#7a91ab;position:absolute;left:-2.3rem;top:50%;transform:translateY(-50%);font:1.5rem var(--mono)}
+dt{font:500 .8rem/1.5 var(--mono);color:#abbad0}
+dd{color:var(--ink);font-size:1.22rem;font-weight:650;line-height:1.3;margin-top:.33rem}
+.trace div:last-child dd{color:var(--accent)}
+section{margin-top:3.5rem}
+h2{font-size:clamp(1.62rem,3vw,2.02rem);line-height:1.22;letter-spacing:-.035em;margin:.5rem 0 1.1rem}
+h3{font-size:1.28rem;line-height:1.35;letter-spacing:-.02em;margin:2.2rem 0 .95rem}
+p+p{margin-top:1rem}
+table{margin-top:1.65rem;width:100%;border-spacing:0;font-size:.94rem;line-height:1.55;border:1px solid var(--line);border-radius:10px;overflow:hidden;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:1rem 1.15rem}
+thead{background:var(--plate)}
+th:first-child{width:36%}
+tbody th{font-weight:570}
+tbody :is(th,td){border-top:1px solid var(--line)}
+.step{margin-right:.65rem;vertical-align:.14em}
+figure{border:1px solid #32445c;border-radius:10px;background:#090f19;overflow:hidden;margin-bottom:1rem}
+.head{font:500 .79rem/1.4 var(--mono);background:var(--plate);border-bottom:1px solid var(--line);padding:.54rem .9rem .54rem 1.2rem}
+button{cursor:pointer;font:inherit;color:var(--ink);border:1px solid #465a73;background:#1c2b40;padding:.44rem .75rem;border-radius:6px;display:inline-flex;align-items:center;gap:.5rem;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button svg{width:15px;height:15px}
+pre,samp{font: .855rem/1.68 var(--mono);tab-size:8}
+pre{padding:1.25rem 1.2rem;overflow:auto;margin:0;color:#dbe7fa}
+code{font:inherit}
+.result{padding:1rem 1.2rem .36rem;border-top:1px solid var(--line)}
+samp{display:block;white-space:pre-wrap;padding:0 1.2rem 1.1rem;color:var(--accent)}
+figcaption{display:flex}
+.explain{font-size:.965rem;color:#b5c4d9}
+ol{list-style:none;counter-reset:steps;padding:0}
+li{position:relative;padding-left:2.5rem;margin-bottom:1.2rem}
+li:before{counter-increment:steps;content:counter(steps,decimal-leading-zero);position:absolute;left:0;color:var(--accent);font:.85rem/2 var(--mono)}
+.note{border-left:3px solid var(--accent);padding:1.1rem 1.35rem;background:var(--tint);border-radius:0 8px 8px 0;margin-top:1.7rem;font-size:.95rem}
+.note strong{display:block;margin-bottom:.35rem}
+details,.sources a{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:1rem;padding:1.08rem 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--accent);font:1.35rem var(--mono)}
+details[open] summary:after{content:"−"}
+details p{padding:0 1.5rem 1.2rem 0}
+.sources a,.resources a{display:flex;align-items:center;justify-content:space-between;gap:1rem;text-decoration:none;padding:1rem 0}
+.sources a:after,.resources a:after{content:"↗";font-size:1.16rem}
+.sources small,.resources small{display:block;color:var(--mute);font-size:.87rem;line-height:1.5}
+.resources{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1.3rem}
+.resources a{padding:.95rem 1.15rem;line-height:1.45;font-weight:600;font-size:.95rem;border:1px solid var(--line);border-radius:9px;background:var(--plate)}
+.resources small{font-weight:400;margin-top:.25rem}
+.resources a:first-child{grid-column:1/-1;background:var(--tint)}
+.resources a:hover{border-color:var(--accent)}
+footer{border-top:1px solid var(--line);font-size:.85rem;color:var(--mute);padding:1.65rem 0}
+@media(max-width:940px){.layout{display:block;max-width:765px;padding-top:1.6rem}aside{position:static}aside .env,aside .kicker{display:none}aside nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;border:0;margin:0 0 2.1rem}aside a{padding:0;border:none;font-size:.85rem}aside a[aria-current]{background:none}}
+@media(max-width:600px){.wrap{width:90%}.brand span,.sign span{display:none}.top{min-height:3.9rem}h1{font-size:2.38rem}.row{gap:.55rem;font-size:.81rem}.trace{grid-template-columns:1fr;padding:.5rem 1.1rem;gap:0}.trace div{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.78rem 0}.trace div+div{border-top:1px solid var(--line)}.trace div+div:before{display:none}dd{margin:0;font-size:1.03rem}.resources{grid-template-columns:1fr}section{margin-top:2.65rem}pre,samp{font-size:.79rem}pre{padding:1rem}.head{padding-left:1rem}.head button{min-height:40px}thead{position:absolute;clip-path:inset(50%)}tbody,tr,tbody th:first-child,td{display:block;width:100%}tbody th:first-child{padding:.9rem 1rem .3rem}tbody tr:first-child th{border:0}td{border:0!important;padding:.1rem 1rem 1rem}h3{font-size:1.14rem}footer .wrap{flex-wrap:wrap}}
+@media print{aside,button,footer,#tools,.skip{display:none}body{--text:#222;--ink:#111;--accent:#125050!important;--mute:#444;background:white;color:#222}.layout{display:block}pre,samp{white-space:pre-wrap;color:#111}figure,.trace,.head,thead{background:white}.lead,.explain,dt{color:#333}}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-a.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-a.html",
+  "headline": "Context rot in coding agents: when a failed test looks green",
+  "description": "Diagnose false passes in Claude Code, Codex and Cursor by tracing the test process, preserving its exit status and comparing failure evidence across reruns.",
+  "inLanguage": "en",
+  "articleSection": "Context rot",
+  "proficiencyLevel": "Expert",
+  "dependencies": "Bash 3.2+ · Python 3.9+",
+  "citation": [
+    "https://www.gnu.org/software/bash/manual/bash.html#Pipelines",
+    "https://docs.python.org/3/library/subprocess.html#subprocess.run",
+    "https://code.claude.com/docs/en/best-practices"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-a.html#faq",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Would Bash pipefail solve this by itself?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It makes this two-command pipeline fail when the producer fails and tail succeeds. It cannot recover omitted text. If several stages fail, Bash uses the rightmost nonzero status, so read the individual statuses when attribution matters."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a passing exit code overrule a line containing FAIL?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Interpret both against the runner’s contract. Expected failures and negative tests can contain that word. Prefer the runner’s structured result and verify the number of tests collected. The prefix match here is specific to this fixture."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How much context should I preserve after compaction?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Preserve enough to replay one claim. Include a run identifier, exact test selection, outcome, decisive assertion and link to retained evidence. A fixed token budget cannot tell you whether the only useful line was dropped."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<a class="skip" href="#article">Skip to article</a>
+<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 15 2l13 7-13 7zM2 15l13 7 13-7M2 21l13 7 13-7"/></svg>StackCheck<span>Engineering guides</span></div>
+<div class="sign"><span>AI coding</span><b>03 / A</b></div></div></header>
+<div class="wrap layout">
+<aside><div class="kicker">On this page</div><nav aria-label="On this page"><a href="#diagnosis">Diagnosis</a><a href="#lab">Reproduction</a><a href="#decision">Field checklist</a><a href="#faq">FAQ</a><a href="#references">References</a><a href="#tools">Tools</a></nav>
+<div class="env"><div class="kicker">Tested with</div><small>Python 3.12.14</small><small>Local fixtures · No API keys</small></div></aside>
+<main><article id="article">
+<div class="eyebrow">Context rot</div>
+<h1>When a failed test looks green</h1><p class="lead">An agent reports a pass. CI still fails. Follow one test through a shell pipeline to find out exactly where the failure disappeared.</p>
+<div class="row"><span>3 tested steps</span><span>Bash 3.2+ · Python 3.9+</span></div>
+<dl class="trace" aria-label="Failure trace"><div><dt>Test process</dt><dd>Exit 7</dd></div><div><dt>Log preview</dt><dd>Exit 0</dd></div><div><dt>Agent report</dt><dd>False pass</dd></div></dl>
+<section id="diagnosis"><div class="mini">Diagnosis</div><h2>Where did the failure go?</h2>
+<p>A quota check fails on the first line. Five hundred cleanup messages follow. The review agent sees only the last two lines and a successful shell status. Starting a fresh chat with that same evidence will produce the same blind spot.</p><p>Two independent losses are at work. A tail filter discards the assertion, and Bash normally uses the final command’s exit status for the pipeline. The filter can succeed on output from a failing process. Conversation compaction can further shorten what survives, but this failure already exists before the model reads a token.</p>
+<table aria-label="Diagnostic decision table"><thead><tr><th scope="col">What you see</th><th scope="col">What to check next</th></tr></thead><tbody><tr><th scope="row">Raw exit is nonzero, preview says success</th><td>The shell lost the producer status. Capture it at the command boundary.</td></tr><tr><th scope="row">Raw exit survives, assertion is absent</th><td>The view discarded the diagnosis. Keep a bounded failure excerpt and a private log reference.</td></tr><tr><th scope="row">Both survive, summary still says pass</th><td>Compare the summary with the exact run ID. Investigate stale context or a reporting error.</td></tr><tr><th scope="row">No final status was recorded</th><td>Treat the run as incomplete. Check for cancellation, a timeout or a killed worker before retrying.</td></tr></tbody></table></section>
+<section id="lab"><div class="mini">Reproduction</div><h2>Run the experiment</h2><p>Run the three blocks in order in one Bash session. They create a disposable directory held in the trace variable. The first two checks deliberately exercise exit 7. No package install or model call is involved.</p>
+<h3 id="step-1"><span class="step">01</span>Reproduce a false green</h3>
+<figure><figcaption class="head"><span>Bash · Python</span><button type="button" data-copy="snippet-1" aria-label="Copy step 1"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code class="language-bash" id="snippet-1">trace=$(mktemp -d) &amp;&amp; (
+  cd "${trace:?}" || exit 1
+  cat &gt; check.py &lt;&lt;'PY'
+import sys
+limit = 9
+failed = limit != 10
+if failed:
+    print(f"FAIL quota: expected 10, got {limit}")
+for n in range(500):
+    print("cleanup", n)
+sys.exit(7 if failed else 0)
+PY
+  bash &lt;&lt;'SH'
+set +o pipefail
+python3 check.py 2&gt;&amp;1 | tail -n 2
+printf 'pipeline=%s producer=%s tail=%s\n' \
+  "$?" "${PIPESTATUS[0]}" "${PIPESTATUS[1]}"
+SH
+)</code></pre>
+<div class="result">Observed output</div><samp>cleanup 498
+cleanup 499
+pipeline=0 producer=7 tail=0</samp></figure>
+<p class="explain">The last process printed two harmless lines and succeeded. Bash expanded all three status values in a single command. Even a debugging echo between the pipeline and this read would replace the pipeline history.</p><h3 id="step-2"><span class="step">02</span>Capture the producer directly</h3>
+<figure><figcaption class="head"><span>Bash · Python</span><button type="button" data-copy="snippet-2" aria-label="Copy step 2"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code class="language-bash" id="snippet-2">(
+  cd "${trace:?Run step 1 first}" || exit 1
+  cat &gt; evidence.py &lt;&lt;'PY'
+from collections import deque
+from pathlib import Path
+import subprocess, sys, tempfile
+
+with tempfile.TemporaryDirectory(dir=".") as run:
+    log = Path(run) / "combined.log"
+    with log.open("wb") as out:
+        proc = subprocess.run(
+            [sys.executable, "-u", "check.py"],
+            stdout=out, stderr=subprocess.STDOUT, timeout=15)
+    first, tail = None, deque(maxlen=2)
+    with log.open(errors="replace") as stream:
+        for line in stream:
+            if first is None and line.startswith("FAIL "):
+                first = line.strip()[:160]
+            tail.append(line.strip()[:160])
+    print("exit", proc.returncode, "| first", first or "none")
+    print("tail", *tail, sep=" | ")
+    sys.exit(proc.returncode)
+PY
+  rc=0
+  python3 evidence.py || rc=$?
+  test "$rc" -eq 7
+)</code></pre>
+<div class="result">Observed output</div><samp>exit 7 | first FAIL quota: expected 10, got 9
+tail | cleanup 498 | cleanup 499</samp></figure>
+<p class="explain">The wrapper returns 7. The outer exercise checks for that exact failure, so a missing interpreter or an unexpected pass cannot satisfy the check. In CI, run the wrapper as the job step and let its failure propagate. The temporary log is deleted on exit.</p><h3 id="step-3"><span class="step">03</span>Prove the repair with the same probe</h3>
+<figure><figcaption class="head"><span>Bash · Python</span><button type="button" data-copy="snippet-3" aria-label="Copy step 3"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code class="language-bash" id="snippet-3">(
+  cd "${trace:?Run step 1 first}" || exit 1
+  python3 - &lt;&lt;'PY' || exit 1
+from pathlib import Path
+p = Path("check.py")
+source = p.read_text()
+if source.count("limit = 9") != 1:
+    raise SystemExit("Unexpected fixture revision")
+p.write_text(source.replace("limit = 9", "limit = 10"))
+PY
+  python3 evidence.py
+)</code></pre>
+<div class="result">Observed output</div><samp>exit 0 | first none
+tail | cleanup 498 | cleanup 499</samp></figure>
+<p class="explain">Both runs end in exactly the same two lines. The changed exit status and the disappearance of the quota failure distinguish them. A repeat of this edit stops deliberately. Start at the first step to make a fresh fixture.</p>
+<p class="explain"><strong>Cleanup.</strong> After inspecting the result, remove only the temporary directory identified by the trace variable, including its contents. Check its location first. The experiment ran with Python 3.12.14.</p></section>
+<section id="decision"><div class="mini">Field checklist</div><h2>What belongs in the handoff?</h2><ol><li><strong>Identify the run.</strong> Keep the revision, dirty-state indicator, test selector, working directory relative to the repository and a unique run ID. A checkout can change between a failure and the next prompt.</li><li><strong>Separate outcome from explanation.</strong> Use the producer’s status for the outcome. Quote one redacted assertion for diagnosis. Include a test count when the runner exposes one, since even a successful command may select zero tests.</li><li><strong>Keep large output out of chat.</strong> For durable CI evidence, retain the complete log in access-controlled storage with an expiry. The lab uses an ephemeral file. Scrub secrets from excerpts, limit per-line input for untrusted logs and enforce a disk quota.</li><li><strong>Recheck the next session.</strong> In Claude Code, a Codex task or Cursor chat, ask the worker to identify the failing assertion and the command outcome before it edits. If either is missing, reread the artifact or rerun the narrow check.</li></ol>
+<div class="note"><strong>Operational limits</strong>A timeout raises an exception in this wrapper. Record a separate interrupted result in production. A negative Python return code on POSIX indicates a signal. Preserve that original number before forwarding a shell status.</div></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Would Bash pipefail solve this by itself?</summary><p>It makes this two-command pipeline fail when the producer fails and tail succeeds. It cannot recover omitted text. If several stages fail, Bash uses the rightmost nonzero status, so read the individual statuses when attribution matters.</p></details><details><summary>Can a passing exit code overrule a line containing FAIL?</summary><p>Interpret both against the runner’s contract. Expected failures and negative tests can contain that word. Prefer the runner’s structured result and verify the number of tests collected. The prefix match here is specific to this fixture.</p></details><details><summary>How much context should I preserve after compaction?</summary><p>Preserve enough to replay one claim. Include a run identifier, exact test selection, outcome, decisive assertion and link to retained evidence. A fixed token budget cannot tell you whether the only useful line was dropped.</p></details></section>
+<section id="references"><h2>References</h2><div class="sources"><a href="https://www.gnu.org/software/bash/manual/bash.html#Pipelines"><span>Bash manual<small>Pipeline status and PIPESTATUS</small></span></a><a href="https://docs.python.org/3/library/subprocess.html#subprocess.run"><span>Python subprocess<small>Return codes, redirection and timeouts</small></span></a><a href="https://code.claude.com/docs/en/best-practices"><span>Claude Code<small>Context management and verification</small></span></a></div></section>
+</article>
+<section id="tools"><div class="mini">Tool directory</div><h2>Tools and starter kits</h2>
+<p>The experiment is self-contained. StackCheck runs in your browser. The four optional kits open on Gumroad.</p>
+<div class="resources"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-a_auditor"><span>Open StackCheck<small>Browser tools for checking agent rules, exports and ledgers.</small></span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-a_wahvap"><span>Agent memory kit<small>Rules and handoff templates for coding agents.</small></span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-a_xrsiz"><span>Video export kit<small>FFmpeg export checks and hook pacing.</small></span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-a_ayazln"><span>ShortForge CLI<small>Short-video preflight and hook analysis.</small></span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-a_mskxvc"><span>Payment ledger kit<small>Webhook idempotency and AI credit billing.</small></span></a></div></section>
+</main></div>
+<footer><div class="wrap"><span>StackCheck / Context rot</span><a href="#top">Back to top ↑</a></div></footer>
+<script>const buttons = document.querySelectorAll('button[data-copy]');
+for (const button of buttons) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    label.textContent = ok ? 'Copied' : 'Selected';
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  });
+}
+const links = [...document.querySelectorAll('aside a')];
+function markSection() {
+  const current = links.filter(link =>
+    document.getElementById(link.hash.slice(1)).getBoundingClientRect().top < 130
+  ).pop() || links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+markSection();
+addEventListener('scroll', markSection, { passive: true });
+</script>
+</body></html>

@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Git worktree subagents: stop configuration leaking across workers</title>
+<meta name="description" content="Reproduce Git configuration leaking across parallel agent worktrees, isolate each worker’s profile and detect command-level overrides before a job starts.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html">
+<style>:root{--accent:#ffc38d}
+:root{color-scheme:dark;--ink:#f3f7fc;--text:#c4cede;--mute:#9faec4;--line:#2c3c51;--bg:#0e1623;--plate:#152132;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace;--tint:color-mix(in srgb,var(--accent) 9%,var(--bg))}
+*{box-sizing:border-box}
+html{scroll-padding-top:1.5rem}
+body{margin:0;background:var(--bg);color:var(--text);font:1.02rem/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{text-decoration:underline;color:white}
+button,a,summary{touch-action:manipulation}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;left:1rem;top:-8rem;padding:.5rem;background:var(--plate);z-index:5}
+.skip:focus{top:.5rem}
+header{border-bottom:1px solid var(--line);background:#0c1420}
+.wrap{width:min(1136px,91%);margin:auto}
+.top,.sign,.row,.head,.brand,footer .wrap{display:flex;align-items:center;gap:.8rem}
+.top,footer .wrap,.head{justify-content:space-between}
+.top{min-height:4.6rem}
+.brand{font-size:1.12rem;letter-spacing:-.03em;font-weight:740;color:var(--ink);gap:.6rem}
+.brand svg{color:var(--accent)}
+.brand span{font-size:.9rem;font-weight:450;letter-spacing:0;color:var(--mute);border-left:1px solid var(--line);padding-left:1rem;margin-left:.35rem}
+.sign,.eyebrow,.kicker,.mini,.step,.result,.legend{font:600 .73rem/1.5 var(--mono);text-transform:uppercase;letter-spacing:.1em;color:var(--mute)}
+.sign b,.step,.eyebrow,.mini{color:var(--accent)}
+.sign b{border:1px solid var(--line);border-radius:5px;padding:.26rem .52rem}
+.layout{display:grid;grid-template-columns:208px minmax(0,795px);gap:clamp(2.4rem,6vw,6rem);justify-content:center;padding:3.7rem 0 5rem}
+aside{align-self:start;position:sticky;top:2rem}
+aside nav{display:grid;gap:.1rem;margin:1.05rem 0 2rem;border-left:1px solid var(--line)}
+aside a{display:block;text-decoration:none;color:var(--mute);padding:.42rem 0 .42rem 1rem;font-size:.9rem;margin-left:-1px;border-left:2px solid transparent}
+aside a[aria-current]{color:var(--accent);border-left-color:var(--accent);background:linear-gradient(90deg,var(--tint),transparent)}
+aside small{display:block;font-size:.82rem;margin-top:.6rem;line-height:1.6;color:var(--mute)}
+aside .env{padding-top:1.4rem;border-top:1px solid var(--line)}
+article,main,figure,pre,.resources>*{min-width:0}
+.eyebrow{display:flex;gap:.7rem;align-items:center}
+.eyebrow:before{content:"";width:1.7rem;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3,p,figure,dl,dd{margin:0}
+h1{font-size:clamp(2.6rem,4.3vw,3.8rem);letter-spacing:-.052em;line-height:1.07;margin:1rem 0 1.3rem;text-wrap:balance}
+.lead{font-size:clamp(1.1rem,1.6vw,1.25rem);line-height:1.58;max-width:42rem;color:#bdcbe0}
+.row{color:var(--mute);margin:1.4rem 0 1.9rem;gap:.75rem;font-size:.85rem;flex-wrap:wrap}
+.row span{display:inline-flex;align-items:center;gap:.48rem}
+.row span:first-child:before{content:"";width:7px;height:7px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 4px var(--tint);margin-left:.25rem}
+.row span+span:before{content:"";height:1em;border-left:1px solid var(--line);margin-right:.25rem}
+.trace{background:linear-gradient(105deg,var(--plate),#111d2d);border:1px solid #34465c;border-radius:12px;display:grid;grid-template-columns:repeat(3,1fr);padding:1.45rem 1.7rem;gap:2.8rem}
+.trace div{position:relative}
+.trace div+div:before{content:"→";color:#7a91ab;position:absolute;left:-2.3rem;top:50%;transform:translateY(-50%);font:1.5rem var(--mono)}
+dt{font:500 .8rem/1.5 var(--mono);color:#abbad0}
+dd{color:var(--ink);font-size:1.22rem;font-weight:650;line-height:1.3;margin-top:.33rem}
+.trace div:last-child dd{color:var(--accent)}
+section{margin-top:3.5rem}
+h2{font-size:clamp(1.62rem,3vw,2.02rem);line-height:1.22;letter-spacing:-.035em;margin:.5rem 0 1.1rem}
+h3{font-size:1.28rem;line-height:1.35;letter-spacing:-.02em;margin:2.2rem 0 .95rem}
+p+p{margin-top:1rem}
+table{margin-top:1.65rem;width:100%;border-spacing:0;font-size:.94rem;line-height:1.55;border:1px solid var(--line);border-radius:10px;overflow:hidden;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:1rem 1.15rem}
+thead{background:var(--plate)}
+th:first-child{width:36%}
+tbody th{font-weight:570}
+tbody :is(th,td){border-top:1px solid var(--line)}
+.step{margin-right:.65rem;vertical-align:.14em}
+figure{border:1px solid #32445c;border-radius:10px;background:#090f19;overflow:hidden;margin-bottom:1rem}
+.head{font:500 .79rem/1.4 var(--mono);background:var(--plate);border-bottom:1px solid var(--line);padding:.54rem .9rem .54rem 1.2rem}
+button{cursor:pointer;font:inherit;color:var(--ink);border:1px solid #465a73;background:#1c2b40;padding:.44rem .75rem;border-radius:6px;display:inline-flex;align-items:center;gap:.5rem;white-space:nowrap}
+button:hover{border-color:var(--accent)}
+button svg{width:15px;height:15px}
+pre,samp{font: .855rem/1.68 var(--mono);tab-size:8}
+pre{padding:1.25rem 1.2rem;overflow:auto;margin:0;color:#dbe7fa}
+code{font:inherit}
+.result{padding:1rem 1.2rem .36rem;border-top:1px solid var(--line)}
+samp{display:block;white-space:pre-wrap;padding:0 1.2rem 1.1rem;color:var(--accent)}
+figcaption{display:flex}
+.explain{font-size:.965rem;color:#b5c4d9}
+ol{list-style:none;counter-reset:steps;padding:0}
+li{position:relative;padding-left:2.5rem;margin-bottom:1.2rem}
+li:before{counter-increment:steps;content:counter(steps,decimal-leading-zero);position:absolute;left:0;color:var(--accent);font:.85rem/2 var(--mono)}
+.note{border-left:3px solid var(--accent);padding:1.1rem 1.35rem;background:var(--tint);border-radius:0 8px 8px 0;margin-top:1.7rem;font-size:.95rem}
+.note strong{display:block;margin-bottom:.35rem}
+details,.sources a{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;font-weight:600;list-style:none;display:flex;justify-content:space-between;gap:1rem;padding:1.08rem 0}
+summary::-webkit-details-marker{display:none}
+summary:after{content:"+";color:var(--accent);font:1.35rem var(--mono)}
+details[open] summary:after{content:"−"}
+details p{padding:0 1.5rem 1.2rem 0}
+.sources a,.resources a{display:flex;align-items:center;justify-content:space-between;gap:1rem;text-decoration:none;padding:1rem 0}
+.sources a:after,.resources a:after{content:"↗";font-size:1.16rem}
+.sources small,.resources small{display:block;color:var(--mute);font-size:.87rem;line-height:1.5}
+.resources{display:grid;grid-template-columns:1fr 1fr;gap:.75rem;margin-top:1.3rem}
+.resources a{padding:.95rem 1.15rem;line-height:1.45;font-weight:600;font-size:.95rem;border:1px solid var(--line);border-radius:9px;background:var(--plate)}
+.resources small{font-weight:400;margin-top:.25rem}
+.resources a:first-child{grid-column:1/-1;background:var(--tint)}
+.resources a:hover{border-color:var(--accent)}
+footer{border-top:1px solid var(--line);font-size:.85rem;color:var(--mute);padding:1.65rem 0}
+@media(max-width:940px){.layout{display:block;max-width:765px;padding-top:1.6rem}aside{position:static}aside .env,aside .kicker{display:none}aside nav{display:flex;flex-wrap:wrap;gap:.5rem 1rem;border:0;margin:0 0 2.1rem}aside a{padding:0;border:none;font-size:.85rem}aside a[aria-current]{background:none}}
+@media(max-width:600px){.wrap{width:90%}.brand span,.sign span{display:none}.top{min-height:3.9rem}h1{font-size:2.38rem}.row{gap:.55rem;font-size:.81rem}.trace{grid-template-columns:1fr;padding:.5rem 1.1rem;gap:0}.trace div{display:flex;justify-content:space-between;align-items:center;gap:.5rem;padding:.78rem 0}.trace div+div{border-top:1px solid var(--line)}.trace div+div:before{display:none}dd{margin:0;font-size:1.03rem}.resources{grid-template-columns:1fr}section{margin-top:2.65rem}pre,samp{font-size:.79rem}pre{padding:1rem}.head{padding-left:1rem}.head button{min-height:40px}thead{position:absolute;clip-path:inset(50%)}tbody,tr,tbody th:first-child,td{display:block;width:100%}tbody th:first-child{padding:.9rem 1rem .3rem}tbody tr:first-child th{border:0}td{border:0!important;padding:.1rem 1rem 1rem}h3{font-size:1.14rem}footer .wrap{flex-wrap:wrap}}
+@media print{aside,button,footer,#tools,.skip{display:none}body{--text:#222;--ink:#111;--accent:#125050!important;--mute:#444;background:white;color:#222}.layout{display:block}pre,samp{white-space:pre-wrap;color:#111}figure,.trace,.head,thead{background:white}.lead,.explain,dt{color:#333}}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html",
+  "headline": "Git worktree subagents: stop configuration leaking across workers",
+  "description": "Reproduce Git configuration leaking across parallel agent worktrees, isolate each worker’s profile and detect command-level overrides before a job starts.",
+  "inLanguage": "en",
+  "articleSection": "Worktree subagents",
+  "proficiencyLevel": "Expert",
+  "dependencies": "Bash · Git 2.54+ · Node.js 20+",
+  "citation": [
+    "https://git-scm.com/docs/git-worktree#_configuration_file",
+    "https://git-scm.com/docs/git-config",
+    "https://developers.openai.com/codex/app/worktrees/"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html#faq",
+  "inLanguage": "en",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does --worktree always give me a private setting?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Behavior depends on the extension and checkout state. Git’s configuration reference describes local fallback without the extension. In this multiple-worktree fixture both tested clients rejected the write. Inspect the effective scope on your own client."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a command still override a worktree setting?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Yes. The final experiment passes a different value on one invocation. The read reports command scope, then the next process sees the original worktree value. Verify the exact launch context."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will this also isolate ports, caches or credentials?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Scope applies to Git configuration. Allocate ports and cache namespaces separately, and use your approved secret manager for credentials. A linked worktree is not a security boundary."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<a class="skip" href="#article">Skip to article</a>
+<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" width="29" height="29" viewBox="0 0 30 30" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 15 2l13 7-13 7zM2 15l13 7 13-7M2 21l13 7 13-7"/></svg>StackCheck<span>Engineering guides</span></div>
+<div class="sign"><span>AI coding</span><b>03 / C</b></div></div></header>
+<div class="wrap layout">
+<aside><div class="kicker">On this page</div><nav aria-label="On this page"><a href="#diagnosis">Diagnosis</a><a href="#lab">Reproduction</a><a href="#decision">Field checklist</a><a href="#faq">FAQ</a><a href="#references">References</a><a href="#tools">Tools</a></nav>
+<div class="env"><div class="kicker">Tested with</div><small>Git 2.54.0 and 2.55.0 · Node.js 24.20.0</small><small>Local fixtures · No API keys</small></div></aside>
+<main><article id="article">
+<div class="eyebrow">Worktree subagents</div>
+<h1>Why one worktree changes another</h1><p class="lead">Alpha selects the fast test profile. Beta selects the full suite. Suddenly both run the full suite. Trace the setting from a shared Git config to the process that consumes it.</p>
+<div class="row"><span>3 tested steps</span><span>Bash · Git 2.54+ · Node.js 20+</span></div>
+<dl class="trace" aria-label="Failure trace"><div><dt>Worker alpha</dt><dd>fast</dd></div><div><dt>Shared config</dt><dd>full wins</dd></div><div><dt>Alpha reads</dt><dd>full</dd></div></dl>
+<section id="diagnosis"><div class="mini">Diagnosis</div><h2>What does Git actually isolate?</h2>
+<p>Two coding agents can have different branches, indexes and working directories while reading the same repository configuration. A setup script that writes a worker preference at local scope changes the default for every linked checkout. A clean working tree gives no warning.</p><p>First confirm that the workers share a Git common directory. Compare resolved paths from each process, accounting for relative paths and symlinks. Two independent clones require a different investigation. In the Codex app, a new worktree may start with a detached HEAD. Branch names alone cannot identify a worker. The same diagnostic applies to Claude Code or Cursor whenever the launcher uses linked Git worktrees.</p>
+<table aria-label="Diagnostic decision table"><thead><tr><th scope="col">What you see</th><th scope="col">What to check next</th></tr></thead><tbody><tr><th scope="row">Both read local and the same value</th><td>A common repository key is winning. Compare its origin before changing settings.</td></tr><tr><th scope="row">Worktree write fails</th><td>Check Git versions and extension state. Record the exact error instead of retrying with a broader scope.</td></tr><tr><th scope="row">Correct worktree value, wrong job behavior</th><td>Repeat the lookup inside the launcher. Inspect command overrides and whether the application reads Git config at all.</td></tr><tr><th scope="row">The value changes only after recreation</th><td>Provision each new checkout explicitly. A worktree-specific file is local state and does not travel in a branch commit.</td></tr></tbody></table></section>
+<section id="lab"><div class="mini">Reproduction</div><h2>Run the experiment</h2><p>Use one Bash session with a recent Git, Node.js and default Git initialization settings. Run outside hooks with no exported Git directory or configuration overrides. The trees variable holds a disposable repository and two linked checkouts. The lab.profile key is invented for this example. Git does not run tests from it automatically.</p>
+<h3 id="step-1"><span class="step">01</span>Reproduce the last writer winning</h3>
+<figure><figcaption class="head"><span>Bash · Git</span><button type="button" data-copy="snippet-1" aria-label="Copy step 1"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code class="language-bash" id="snippet-1">trees=$(mktemp -d) &amp;&amp; (
+  set -e
+  cd "${trees:?}"
+  git init -q root
+  git -C root config user.name Lab
+  git -C root config user.email lab.invalid
+  git -C root config commit.gpgSign false
+  git -C root commit -qm base --allow-empty
+  for w in alpha beta; do
+    git -C root worktree add -q -b "$w" "../$w" HEAD
+  done
+  git -C alpha config --local lab.profile fast
+  git -C beta config --local lab.profile full
+  for w in alpha beta; do
+    printf '%s ' "$w"
+    git -C "$w" config --show-scope --get lab.profile
+  done
+)</code></pre>
+<div class="result">Observed output</div><samp>alpha local	full
+beta local	full</samp></figure>
+<p class="explain">Both workers start from one empty commit. Beta’s write replaces alpha’s value even though the two branches have different names. The word local in the output refers to repository scope. No timing race is required.</p><h3 id="step-2"><span class="step">02</span>Check the flag before trusting it</h3>
+<figure><figcaption class="head"><span>Bash · Git</span><button type="button" data-copy="snippet-2" aria-label="Copy step 2"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code class="language-bash" id="snippet-2">(
+  set -e
+  cd "${trees:?Run step 1 first}"
+  export LC_ALL=C
+  if git -C alpha config --worktree lab.profile quick 2&gt;err; then
+    echo 'write accepted, inspect scope'
+    git -C beta config --show-scope --get lab.profile
+  else
+    grep -q 'worktreeConfig' err || { cat err &gt;&amp;2; exit 1; }
+    echo 'blocked until worktreeConfig is enabled'
+  fi
+  test "$(git -C root config --get core.bare)" = false
+  git -C root config --local extensions.worktreeConfig true
+  git -C root config --worktree core.bare false
+  git -C root config --local --unset core.bare
+  git -C root config --local --unset lab.profile
+  git -C alpha config --worktree lab.profile fast
+  git -C beta config --worktree lab.profile full
+  for w in alpha beta; do
+    printf '%s ' "$w"
+    git -C "$w" config --show-scope --get lab.profile
+  done
+)</code></pre>
+<div class="result">Observed output</div><samp>blocked until worktreeConfig is enabled
+alpha worktree	fast
+beta worktree	full</samp></figure>
+<p class="explain">With multiple worktrees, the tested Git versions rejected the first write. A client that accepts it takes the other diagnostic branch. Inspect beta’s scope before assuming separation. This fixture moves the ordinary non-bare setting into the main checkout and removes the accidental common profile.</p><h3 id="step-3"><span class="step">03</span>Verify the worker that will run the job</h3>
+<figure><figcaption class="head"><span>Bash · Node.js · Git</span><button type="button" data-copy="snippet-3" aria-label="Copy step 3"><svg aria-hidden="true" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="10" height="10" rx="2"/><path d="M12 4V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1v8a1 1 0 0 0 1 1h1"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code class="language-bash" id="snippet-3">(
+  set -e
+  cd "${trees:?Run step 1 first}"
+  node - &lt;&lt;'JS'
+const { execFileSync } = require('node:child_process')
+const assert = require('node:assert/strict')
+function read(cwd, ...options) {
+  return execFileSync('git', [
+    ...options, 'config', '--show-scope', '--get', 'lab.profile'
+  ], { cwd, encoding: 'utf8' }).trim().split(/\s+/)
+}
+assert.deepEqual(read('alpha'), ['worktree', 'fast'])
+assert.deepEqual(read('beta'), ['worktree', 'full'])
+const forced = read('alpha', '-c', 'lab.profile=other')
+assert.deepEqual(forced, ['command', 'other'])
+assert.deepEqual(read('alpha'), ['worktree', 'fast'])
+console.log('workers isolated | override detected | alpha restored')
+JS
+)</code></pre>
+<div class="result">Observed output</div><samp>workers isolated | override detected | alpha restored</samp></figure>
+<p class="explain">One invocation overrides alpha. The next read returns fast again because the command option did not persist. Run the same scope and value check inside the real launcher with its actual arguments and environment, before it starts the expensive job.</p>
+<p class="explain"><strong>Cleanup.</strong> After inspecting the result, remove only the temporary directory identified by the trees variable, including its contents. Check its location first. The experiment ran with Git 2.54.0 and 2.55.0 · Node.js 24.20.0.</p></section>
+<section id="decision"><div class="mini">Field checklist</div><h2>How to migrate a shared repository</h2><ol><li><strong>Prefer a per-process setting for short jobs.</strong> When you own the launcher, a validated job argument or environment variable can avoid persistent Git changes. Keep the expected worker identity outside the shared repository configuration.</li><li><strong>Inventory every client before enabling the extension.</strong> Include IDE integrations, background jobs and CI images. Older clients can refuse the repository. Pause concurrent writers, back up common and per-worktree settings and rehearse the migration in a disposable clone.</li><li><strong>Move special settings deliberately.</strong> Review core.worktree and core.bare in the common file. Move an explicit worktree path and any true bare setting to the appropriate main-worktree configuration as Git documents. Check sparse-checkout settings too. The exercise assumes a new, ordinary non-bare repository.</li><li><strong>Require a readback before dispatch.</strong> Read the effective scope, origin and value from the actual worker directory. Compare them with the assignment. Fail closed on a missing or unexpected value. Log only the relevant non-sensitive key and redact absolute paths.</li></ol>
+<div class="note"><strong>Operational limits</strong>For rollback, stop workers and preserve their individual settings first. Restore the previous shared configuration and any special main-worktree values together, then verify every checkout. Disabling the extension alone can make worker settings disappear from reads.</div></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Does --worktree always give me a private setting?</summary><p>No. Behavior depends on the extension and checkout state. Git’s configuration reference describes local fallback without the extension. In this multiple-worktree fixture both tested clients rejected the write. Inspect the effective scope on your own client.</p></details><details><summary>Can a command still override a worktree setting?</summary><p>Yes. The final experiment passes a different value on one invocation. The read reports command scope, then the next process sees the original worktree value. Verify the exact launch context.</p></details><details><summary>Will this also isolate ports, caches or credentials?</summary><p>No. Scope applies to Git configuration. Allocate ports and cache namespaces separately, and use your approved secret manager for credentials. A linked worktree is not a security boundary.</p></details></section>
+<section id="references"><h2>References</h2><div class="sources"><a href="https://git-scm.com/docs/git-worktree#_configuration_file"><span>Git worktree<small>Shared state and configuration migration</small></span></a><a href="https://git-scm.com/docs/git-config"><span>Git config<small>Worktree options, scopes and extensions</small></span></a><a href="https://developers.openai.com/codex/app/worktrees/"><span>Codex worktrees<small>Starting points and detached checkouts</small></span></a></div></section>
+</article>
+<section id="tools"><div class="mini">Tool directory</div><h2>Tools and starter kits</h2>
+<p>The experiment is self-contained. StackCheck runs in your browser. The four optional kits open on Gumroad.</p>
+<div class="resources"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_auditor"><span>Open StackCheck<small>Browser tools for checking agent rules, exports and ledgers.</small></span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_wahvap"><span>Agent memory kit<small>Rules and handoff templates for coding agents.</small></span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_xrsiz"><span>Video export kit<small>FFmpeg export checks and hook pacing.</small></span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_ayazln"><span>ShortForge CLI<small>Short-video preflight and hook analysis.</small></span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_mskxvc"><span>Payment ledger kit<small>Webhook idempotency and AI credit billing.</small></span></a></div></section>
+</main></div>
+<footer><div class="wrap"><span>StackCheck / Worktree subagents</span><a href="#top">Back to top ↑</a></div></footer>
+<script>const buttons = document.querySelectorAll('button[data-copy]');
+for (const button of buttons) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    label.textContent = ok ? 'Copied' : 'Selected';
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  });
+}
+const links = [...document.querySelectorAll('aside a')];
+function markSection() {
+  const current = links.filter(link =>
+    document.getElementById(link.hash.slice(1)).getBoundingClientRect().top < 130
+  ).pop() || links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+markSection();
+addEventListener('scroll', markSection, { passive: true });
+</script>
+</body></html>
