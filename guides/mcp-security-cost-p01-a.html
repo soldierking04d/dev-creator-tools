@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why did my MCP server change after an upgrade?</title>
+<meta name="description" content="Trace an unexpected tool change back to the package, launch configuration or live catalog. Compare two independent records before restoring access.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-a.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why did my MCP server change after an upgrade?", "description": "Trace an unexpected tool change back to the package, launch configuration or live catalog. Compare two independent records before restoring access.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-a.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "MCP engineering", "proficiencyLevel": "Expert"}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I approve a server by its package version alone?", "acceptedAnswer": {"@type": "Answer", "text": "No. A version does not identify the registry, transitive dependency tree, launch command or remote configuration. Keep those records with the reviewed artifact."}}, {"@type": "Question", "name": "Should a description-only change block tool use?", "acceptedAnswer": {"@type": "Answer", "text": "Hold that tool for review if its description reaches the model. Wording can change selection behavior even when every argument remains valid."}}, {"@type": "Question", "name": "What if I have no trustworthy baseline?", "acceptedAnswer": {"@type": "Answer", "text": "Keep automatic approval disabled. Obtain a known release from an independently verified source, review it in isolation and record a new baseline before comparison."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#121e2c;--line:#29394b;--muted:#a0b1c5;--fg:#eaf1fa;--accent:#62e1cb;--warm:#f8c67d;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:#c5d2e2;font:16px/1.74 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1152px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--warm);outline-offset:4px}
+.skip{position:absolute;left:1rem;top:-120px;background:var(--panel);padding:10px;z-index:3}
+.skip:focus{top:10px}
+header{border-bottom:1px solid var(--line);background:#0e1724}
+.top,.brand,.meta,.codebar,.top nav,button,.badge,.more a{display:flex;align-items:center}
+.top,.codebar,.more a{justify-content:space-between}
+.top{min-height:70px;gap:16px}
+.brand{gap:11px;color:var(--fg);font-size:18px;font-weight:700;letter-spacing:-.5px}
+.brand small{font-weight:450;font-size:14px;letter-spacing:0;color:var(--muted);border-left:1px solid #38485b;margin-left:7px;padding-left:18px}
+.top nav{gap:6px;font-size:13px}
+.top a,.side a,.more a{text-decoration:none}
+.top a{color:#b8c7da;padding:6px 13px;border:1px solid transparent;border-radius:7px}
+.top a:hover,.top [aria-current]{color:var(--accent);background:#142931;border-color:#24504f}
+.hero{border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 83% 60%,#142b38,transparent 54%),linear-gradient(120deg,#101c2a,#0c1421)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(300px,1fr);gap:5%;align-items:center;padding:53px 0 48px}
+.kicker,.side h2,.label,.badge,.caption,.codebar,dt,th,.num,.meta,.figlabel,footer{font:600 12px/1.6 var(--mono);letter-spacing:.085em}
+.kicker,.side h2,.label,dt,th,.figlabel{text-transform:uppercase}
+.kicker,.num,.figlabel{color:var(--accent)}
+.kicker{display:flex;gap:10px;align-items:center}
+.kicker:before{content:"";width:20px;height:2px;background:currentColor}
+h1,h2,h3,summary,strong{color:var(--fg)}
+h1,h2,h3{line-height:1.17;text-wrap:balance}
+h1{font-size:clamp(36px,4.05vw,57px);letter-spacing:-.043em;margin:17px 0}
+.deck{font-size:18px;line-height:1.55;margin:0 0 22px;max-width:62ch;color:#bacbdf}
+.meta{gap:12px 18px;letter-spacing:0;color:#a8bad0;flex-wrap:wrap;font-weight:400}
+.badge{gap:7px;color:#83e4c5}
+.badge:before{content:"";height:7px;width:7px;background:#61e2ba;border-radius:50%;box-shadow:0 0 0 4px #1b3b3e;margin:0 3px}
+figure{margin:0;min-width:0}
+.diagram{background:#0d1826;border:1px solid #34475b;border-radius:14px;box-shadow:0 15px 44px #0002;overflow:hidden}
+.diagram figcaption{display:flex;justify-content:space-between;padding:12px 19px;border-bottom:1px solid var(--line);background:#162535}
+.figlabel,.caption{font-size:11px}
+.caption{color:var(--muted)}
+.diagram svg{display:block;width:100%;height:auto;font-family:var(--mono);background-image:radial-gradient(#253548 1px,transparent 1px);background-size:15px 15px}
+.layout{display:grid;grid-template-columns:226px minmax(0,792px);gap:7%;padding:44px 0 70px}
+.side{align-self:start;position:sticky;top:26px}
+.side h2{font-size:11px;color:#9fb2c7;margin:5px 0 16px}
+.side a{display:flex;gap:12px;padding:8px 10px 8px 14px;font-size:14px;line-height:1.5;border-left:1px solid #314258;color:#aebfd3}
+.side a span{font:12px/1.8 var(--mono);color:#8299b4}
+.side a:hover,.side a[aria-current]{border-color:var(--accent);color:var(--accent);background:#11242e}
+.side .related{margin-top:32px}
+article{min-width:0}
+.lead{border:1px solid #29524f;border-left:3px solid var(--accent);border-radius:8px;padding:17px 22px;background:#10252b;color:#d2e8e5}
+.label{display:block;color:var(--accent);margin-bottom:4px}
+section{margin-top:41px}
+section+section{padding-top:36px;border-top:1px solid var(--line)}
+h2{font-size:28px;letter-spacing:-.028em;margin:0 0 18px}
+.num{display:block;margin:0 0 7px}
+h3{font-size:20px;letter-spacing:-.02em;margin:27px 0 9px}
+p{margin:0 0 16px}
+ol,ul{padding-left:1.4rem}
+li{margin:.55em 0;padding-left:4px}
+li::marker{color:var(--accent);font-weight:600}
+.matrix,.sample,details,.more a{border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.matrix,.sample{margin:22px 0;overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:14px 16px}
+th{color:#adbed5;background:#19283a;font-size:11px}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:600;color:var(--fg)}
+th:first-child{width:27%}
+code,kbd,samp{font: .9em/1.55 var(--mono)}
+p code,li code,td code,details code,.lead code{color:#a6dfed;background:#1b2a3c;padding:2px 4px;border-radius:4px}
+.codebar{letter-spacing:0;font-size:13px;color:#cbd7e8;background:#172437;padding:10px 15px 10px 20px;gap:12px}
+button{font:600 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;gap:7px;color:var(--fg);background:#213248;border:1px solid #405570;border-radius:6px;padding:6px 12px;cursor:pointer;min-height:36px}
+button:hover,button.done{color:var(--accent);border-color:var(--accent)}
+pre{margin:0;padding:21px;overflow:auto;tab-size:4;background:#080f19;color:#d6e3f3;line-height:1.65;font-size:14px}
+pre code{font:inherit;font-family:var(--mono);white-space:pre}
+.out{border-top:1px solid var(--line);padding:14px 20px;background:#101d29}
+.out samp{display:block;white-space:pre-wrap;color:#b7e9d9;font-size:13px}
+.out .label{font-size:10px;color:#9ab1c8}
+.note{border-left:2px solid var(--warm);padding:2px 0 2px 18px;margin:23px 0}
+.note strong{color:var(--warm)}
+details{margin:9px 0}
+summary{padding:15px 19px;font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+details p{padding:0 20px 3px;margin-bottom:16px}
+.refs a{font-size:15px}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more a{gap:12px;padding:15px 17px;color:#dde8f7;font-size:14px;font-weight:550;line-height:1.4}
+.more a:first-child{grid-column:1/-1;background:#103036;border-color:#265653;color:var(--accent)}
+.more a:hover{border-color:var(--accent)}
+.more a span{color:var(--accent);font-size:18px}
+footer{padding:23px 0;border-top:1px solid var(--line);color:var(--muted);letter-spacing:0}
+footer .wrap{display:flex;justify-content:space-between;gap:20px}
+@media(max-width:920px){
+.layout{display:block;max-width:790px;padding-top:28px}
+.side{position:static;margin-bottom:26px}
+.side nav{display:flex;gap:6px;flex-wrap:wrap}
+.side a{background:#121f30;padding:6px 11px;border-radius:6px;border:none;gap:6px;font-size:13px}
+.side .related,.side h2{display:none}
+.hero .wrap{gap:28px;grid-template-columns:1.32fr 1fr;padding:37px 0}
+.brand small{display:none}
+}
+@media(max-width:720px){
+.hero .wrap{display:block}
+.diagram{margin-top:24px;max-width:410px}
+.top{min-height:62px;gap:8px}
+.top nav{gap:0}
+.top a{font-size:12px;padding:6px 8px}
+.brand{font-size:16px;gap:7px}
+.brand svg{width:25px}
+h1{font-size:clamp(33px,7.8vw,44px)}
+.deck{font-size:16px}
+h2{font-size:24px}
+.more{grid-template-columns:1fr}
+pre{padding:15px;font-size:13px}
+.codebar{padding:9px 11px;font-size:12px}
+button{min-height:42px}
+.lead{padding:15px 16px}
+table,tbody,tr,td{display:block}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+td{border:0;padding:6px 15px}
+td:first-child{background:#19283a;padding:11px 15px}
+td:last-child{padding-bottom:14px}
+td:not(:first-child):before{content:attr(data-heading);display:block;font:600 11px/1.8 var(--mono);letter-spacing:.05em;color:var(--accent);text-transform:uppercase}
+tr+tr{border-top:1px solid var(--line)}
+}
+@media(max-width:410px){.top a{padding:7px 5px}.brand{font-size:15px}.brand svg{width:21px}.top nav{flex-wrap:wrap;justify-content:end}.kicker{font-size:11px}.side a span{display:none}}
+.brand,.top a{white-space:nowrap}
+@media(max-width:370px){.top{flex-direction:column;align-items:flex-start;padding:12px 0 9px;gap:5px}.top nav{width:100%;justify-content:space-between}.top a{padding:6px 10px}.brand{font-size:16px}}
+@media(max-width:720px){.sample:has(pre) .out:after{content:"Swipe code sideways to see long lines";font:12px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:block;color:var(--muted);margin-top:10px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap top"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#62e1cb"/><path d="m3 15 13 7 13-7M3 22l13 7 13-7" stroke="#62e1cb" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>StackCheck<small>Engineering guides</small></div><nav aria-label="MCP guide series"><a href="mcp-security-cost-p01-a.html" aria-current="page">Supply chain</a><a href="mcp-security-cost-p01-b.html">Credentials</a><a href="mcp-security-cost-p01-c.html">Tokens</a></nav></div></header>
+<main><div class="hero"><div class="wrap"><div><div class="kicker">MCP field guide · 01 / 03</div>
+<h1>Why did my MCP server change after an upgrade?</h1><p class="deck">Trace an unexpected tool change back to the package, launch configuration or live catalog. Compare two independent records before restoring access.</p>
+<div class="meta"><span class="badge">2 tested examples</span><span>MCP 2025-11-25</span></div></div><figure class="diagram"><figcaption><span class="figlabel">Release comparison</span><span class="caption">FIG. 01</span></figcaption><svg viewBox="0 0 380 182" role="img" aria-label="The artifact matches, but the catalog has one changed tool. Hold the release." xmlns="http://www.w3.org/2000/svg"><text x="22" y="29" fill="#a4b8d0" font-size="11">CHECK</text><text x="170" y="29" fill="#a4b8d0" font-size="11">RESULT</text><text x="274" y="29" fill="#a4b8d0" font-size="11">ACTION</text><rect x="18" y="41" width="344" height="40" rx="5" fill="#162638" stroke="#334b65"/><circle cx="35" cy="61" r="4" fill="#63e1cb"/><text x="49" y="66" fill="#e4eefc" font-size="13">Artifact</text><text x="170" y="66" fill="#63e1cb" font-size="13">Match</text><text x="274" y="66" fill="#e4eefc" font-size="13">Continue</text><rect x="18" y="90" width="344" height="40" rx="5" fill="#162638" stroke="#334b65"/><circle cx="35" cy="110" r="4" fill="#f8c67d"/><text x="49" y="115" fill="#e4eefc" font-size="13">Catalog</text><text x="170" y="115" fill="#f8c67d" font-size="13">1 edit</text><text x="274" y="115" fill="#e4eefc" font-size="13">Review</text><text x="22" y="161" fill="#f8c67d" font-size="18">→</text><text x="47" y="161" fill="#f8c67d" font-size="13">Hold until both checks pass</text></svg></figure></div></div>
+<div class="wrap layout"><aside class="side"><h2>On this page</h2><nav aria-label="On this page"><a href="#triage"><span>01</span>Triage the change</a><a href="#artifact"><span>02</span>Artifact check</a><a href="#catalog"><span>03</span>Catalog diff</a><a href="#release"><span>04</span>Recovery criteria</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><a href="#resources"><span>07</span>Tools &amp; kits</a></nav><div class="related"><h2>In this series</h2><nav aria-label="Related guides"><a href="mcp-security-cost-p01-a.html" aria-current="page">Supply chain</a><a href="mcp-security-cost-p01-b.html">Credentials</a><a href="mcp-security-cost-p01-c.html">Tokens</a></nav></div></aside>
+<article id="guide" aria-label="Why did my MCP server change after an upgrade?"><div class="lead"><span class="label">First action</span>Pause automatic launches and tool approvals for the affected server. Preserve the last approved package record and the first unexpected catalog before reinstalling anything.</div>
+<section id="triage"><h2><span class="num" aria-hidden="true">01 /</span>Find the first boundary that moved</h2><p>Your team approves a read-only catalog server on Friday. On Monday, the client offers an export tool under the same friendly name. That name identifies a configuration entry. It tells you very little about which executable ran or what it advertised.</p>
+<p>Start with two comparisons. One covers the code and configuration that can run. The other covers the tools shown to the model. Use an independent baseline from a reviewed release. If the only copy lives beside the suspect installation, record the state as <strong>unknown</strong>.</p><div class="matrix"><table><thead><tr><th scope="col">Observation</th><th scope="col">Check next</th><th scope="col">Containment</th></tr></thead><tbody><tr><td data-heading="Observation">Same version, new bytes</td><td data-heading="Check next">Compare origin, archive integrity and the full lockfile diff.</td><td data-heading="Containment">Quarantine the candidate. Preserve the old cache separately.</td></tr><tr><td data-heading="Observation">Same archive, new behavior</td><td data-heading="Check next">Compare runtime, entry point, arguments, dependencies, feature flags and remote configuration.</td><td data-heading="Containment">Disable the launcher while you identify the effective change.</td></tr><tr><td data-heading="Observation">Extra tools for one user</td><td data-heading="Check next">Compare the same tenant, permissions, protocol version and all result pages.</td><td data-heading="Containment">Hold the new tools. Check for a role change before calling it a release issue.</td></tr><tr><td data-heading="Observation">Only the display name changed</td><td data-heading="Check next">Compare the raw descriptor, publisher record and executable path.</td><td data-heading="Containment">Review presentation changes for misleading instructions.</td></tr></tbody></table></div><p class="note"><strong>Do not launch a suspect package to inspect it.</strong> Use existing records or a disposable, isolated review environment with no production credentials or writable host mounts. For a hosted server, ask the operator for deployment evidence. Your local dependency lock cannot identify their running build.</p></section>
+<section id="artifact"><h2><span class="num" aria-hidden="true">02 /</span>Compare the delivered bytes with a trusted pin</h2><p>For an npm-distributed server, capture the exact package identity, registry, resolved archive URL, integrity entry, lockfile revision, runtime and launcher command at approval. Keep the approval in a protected repository. Pin the executable path and working directory too. A shell alias or a different search path can bypass an otherwise identical installation.</p>
+<h3>Reproduce a same-version mismatch</h3>
+<p>Run this file with Node.js 20 or later. It uses two tiny memory buffers in place of archives. The baseline is generated inside the example so it runs offline. In a real check, load the pin from approved release metadata and compare the original compressed archive bytes before extraction.</p><figure class="sample"><figcaption class="codebar"><span>Node.js · archive-check.js</span><button type="button" data-copy="a1" aria-controls="a1"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" role="region" aria-label="archive-check.js"><code id="a1" data-runtime="Node.js">const { createHash } = require("node:crypto");
+const { strict: assert } = require("node:assert");
+
+const digest = bytes =&gt; createHash("sha512").update(bytes).digest("base64");
+const reviewed = Buffer.from("fixture build 17\n");
+const pin = {
+  id: "catalog@1.4.2",
+  origin: "https://registry.example.org",
+  integrity: "sha512-" + digest(reviewed)
+};
+
+function inspect(id, origin, bytes) {
+  if (id !== pin.id || origin !== pin.origin) return "source changed";
+  if ("sha512-" + digest(bytes) !== pin.integrity) return "bytes changed";
+  return "match";
+}
+
+const cases = [
+  [pin.id, pin.origin, reviewed, "match"],
+  [pin.id, pin.origin, Buffer.from("fixture build 18\n"), "bytes changed"],
+  [pin.id, "https://mirror.example.org", reviewed, "source changed"]
+];
+for (const [id, origin, bytes, expected] of cases) {
+  const result = inspect(id, origin, bytes);
+  assert.equal(result, expected);
+  console.log(result);
+}</code></pre><div class="out"><span class="label">Expected output</span><samp>match
+bytes changed
+source changed</samp></div></figure><p>The second case keeps the coordinate and origin fixed. A single build-number change blocks promotion. The third delivers identical bytes from an unapproved origin. This policy intentionally treats a mirror migration as a separate review.</p>
+<p>The sample handles one SHA-512 integrity value and a pre-resolved origin. Use your package manager for actual integrity parsing, registry authentication and redirect handling. A digest only establishes equality with a chosen reference. An unauthorized release can have a perfectly valid digest.</p>
+<h3>Check the rest of the installation</h3><ol>
+<li><strong>Resolve once in review.</strong> Inspect additions and removals across the dependency tree, including registry overrides, local links and Git dependencies. Reject unexplained changes to the lockfile or launcher.</li>
+<li><strong>Rebuild from a clean workspace.</strong> Use npm’s frozen clean-install workflow with the same dependency-resolution options used to create the lock. Suppress lifecycle scripts during initial inspection. Explicit script invocations can still execute code.</li>
+<li><strong>Verify publisher evidence.</strong> Check registry signatures and available provenance attestations with a supported npm CLI. Match the source repository, build workflow and revision against the release you intended to trust. Escalate missing evidence according to your policy.</li>
+<li><strong>Promote the reviewed output.</strong> If native modules require installation scripts, review and run them in a constrained builder. Record the resulting image digest. Launch that immutable output without resolving a moving tag at startup.</li></ol></section>
+<section id="catalog"><h2><span class="num" aria-hidden="true">03 /</span>Compare the full tool catalog</h2><p>A pinned binary can still fetch tool definitions from a service. Capture the raw <code>tools/list</code> results under the same authorization context. Follow every <code>nextCursor</code> until absent. Abort on a repeated cursor, a page error or a changed catalog during collection. An incomplete list cannot prove removal.</p>
+<p>Run the following Python 3.10+ file on synthetic result pages. It ignores page order and JSON object key order. It deliberately retains list order and compares <em>every</em> descriptor field, including descriptions, input schemas, annotations and extension metadata.</p><figure class="sample"><figcaption class="codebar"><span>Python · catalog-diff.py</span><button type="button" data-copy="a2" aria-controls="a2"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" role="region" aria-label="catalog-diff.py"><code id="a2" data-runtime="Python">from copy import deepcopy
+from json import dumps
+
+def index(pages):
+    tools = {}
+    for page in pages:
+        for tool in page["tools"]:
+            name = tool["name"]
+            if name in tools:
+                raise ValueError("duplicate tool")
+            tools[name] = dumps(tool, sort_keys=True, allow_nan=False)
+    return tools
+
+def diff(old, new):
+    left, right = index(old), index(new)
+    changed = {k for k in left.keys() &amp; right.keys() if left[k] != right[k]}
+    return sorted(right.keys() - left.keys()), sorted(left.keys() - right.keys()), sorted(changed)
+
+def tool(name):
+    return {"name": name, "description": "Read one record.",
+            "inputSchema": {"type": "object", "additionalProperties": False}}
+
+base = [{"tools": [tool("read")]}, {"tools": [tool("status")]}]
+assert diff(base, base[::-1]) == ([], [], [])
+next_set = deepcopy(base)
+next_set[0]["tools"][0]["description"] = "Read all records."
+next_set[1]["tools"] = [tool("export")]
+report = diff(base, next_set)
+assert report == (["export"], ["status"], ["read"])
+print("added, removed, changed:", *report)
+try:
+    index(base + base)
+except ValueError:
+    print("duplicate rejected")
+else:
+    raise AssertionError("ambiguous catalog")</code></pre><div class="out"><span class="label">Expected output</span><samp>added, removed, changed: [&#x27;export&#x27;] [&#x27;status&#x27;] [&#x27;read&#x27;]
+duplicate rejected</samp></div></figure><p>Reversing the pages produces an empty diff. Editing only the description still flags <code>read</code>. The duplicate test stops an ambiguous merge instead of keeping whichever entry happened to arrive last. This is a conservative review trigger. Array reordering and cosmetic text edits may need human classification.</p>
+<p>In a client, validate the response structure before indexing it. Partition snapshots by stable server identity and effective permissions. Store raw snapshots under restricted access. Send only the change category and an internal review reference to general logs.</p>
+<p>If the server advertises list-change support, invalidate the approved view on <code>notifications/tools/list_changed</code> and fetch a fresh snapshot. Also compare on reconnect and before reusing a stale approval. A missed notification must not leave an indefinite grant.</p></section>
+<section id="release"><h2><span class="num" aria-hidden="true">04 /</span>Restore only the reviewed combination</h2><p>Bind the approval to the deployment identity, launch policy and catalog revision together. At dispatch, require the same connection generation and approved tool definition. Discard pending calls when either changes. A pre-call comparison cannot guarantee what a remote service will execute, so enforce authorization and limits at the server too.</p>
+<ol><li><strong>Contain.</strong> Disable the affected integration, retain audit evidence and determine whether the candidate ever executed. If it did, inventory the files, credentials and network destinations it could reach. Revoke exposed grants according to the incident scope.</li>
+<li><strong>Roll back.</strong> Restore the last independently approved image and configuration in a clean environment. Clear cached tool definitions and remembered approvals. Never restore a version already revoked for another issue.</li>
+<li><strong>Canary.</strong> With a restricted test account, verify the complete catalog and run a read against a synthetic record. Confirm that an unapproved descriptor stays blocked and the expected response shape returns.</li></ol>
+<p><strong>Exit criterion</strong> — the installed artifact and the effective catalog both match reviewed records, the restricted canary passes, and the release owner can account for each difference. An unexplained mismatch keeps the integration disabled.</p></section>
+<section id="faq"><h2><span class="num" aria-hidden="true">05 /</span>Frequently asked questions</h2><details><summary>Can I approve a server by its package version alone?</summary><p>No. A version does not identify the registry, transitive dependency tree, launch command or remote configuration. Keep those records with the reviewed artifact.</p></details><details><summary>Should a description-only change block tool use?</summary><p>Hold that tool for review if its description reaches the model. Wording can change selection behavior even when every argument remains valid.</p></details><details><summary>What if I have no trustworthy baseline?</summary><p>Keep automatic approval disabled. Obtain a known release from an independently verified source, review it in isolation and record a new baseline before comparison.</p></details></section>
+<section id="references"><h2><span class="num" aria-hidden="true">06 /</span>Primary references</h2><ul class="refs"><li><a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">MCP tools — pagination, change notifications and annotation trust</a></li><li><a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/security_best_practices">MCP security practices — local server compromise</a></li><li><a href="https://docs.npmjs.com/cli/v11/commands/npm-ci/">npm CLI v11 — clean installs and lifecycle scripts</a></li><li><a href="https://docs.npmjs.com/cli/v11/commands/npm-audit/">npm CLI v11 — registry signatures and provenance</a></li></ul></section>
+<section id="resources"><h2><span class="num" aria-hidden="true">07 /</span>Tools and kits</h2><p>All checks above run independently. The four optional kits below open on Gumroad.</p><div class="more"><a data-cta="0" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-a">Explore StackCheck browser tools<span aria-hidden="true">↗</span></a><a data-cta="1" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-a">CLAUDE.md &amp; agent memory kit<span aria-hidden="true">↗</span></a><a data-cta="2" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-a">Payment ledger &amp; AI billing starter<span aria-hidden="true">↗</span></a><a data-cta="3" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-a">FFmpeg video export kit<span aria-hidden="true">↗</span></a><a data-cta="4" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-a">ShortForge video QA CLI<span aria-hidden="true">↗</span></a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>StackCheck / MCP series</span><a href="#top">Back to top ↑</a></div></footer>
+<script>document.querySelectorAll('button[data-copy]').forEach(btn => {
+  let timer;
+  btn.addEventListener('click', async () => {
+    const code = document.getElementById(btn.dataset.copy);
+    const label = btn.querySelector('span');
+    clearTimeout(timer);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Selected · Ctrl/⌘ C';
+    btn.classList.toggle('done', ok);
+    timer = setTimeout(() => {label.textContent = 'Copy'; btn.classList.remove('done');}, 2400);
+  });
+});</script></body></html>

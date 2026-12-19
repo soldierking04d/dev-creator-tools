@@ -1,0 +1,248 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shrink MCP tool schemas without breaking calls</title>
+<meta name="description" content="Measure how much space tool definitions consume, shorten one description at a time and catch routing errors that aggregate accuracy hides.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-c.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Shrink MCP tool schemas without breaking calls", "description": "Measure how much space tool definitions consume, shorten one description at a time and catch routing errors that aggregate accuracy hides.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-c.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "MCP engineering", "proficiencyLevel": "Expert"}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does minifying JSON guarantee lower billed usage?", "acceptedAnswer": {"@type": "Answer", "text": "No. The adapter may reserialize the tools, and the provider may add framing or apply caching. Compare usage for complete requests and total cost per correct task."}}, {"@type": "Question", "name": "Can I remove all optional parameters?", "acceptedAnswer": {"@type": "Answer", "text": "Only if the narrower tool is intentional and every required workflow still works. An optional parameter can be essential to a particular request. Preserve the canonical contract and test the projection."}}, {"@type": "Question", "name": "Why run both validation and routing tests?", "acceptedAnswer": {"@type": "Answer", "text": "Validation catches changes in allowed inputs. A routing replay catches changes in tool selection, abstention and call behavior, even when all arguments are valid."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#121e2c;--line:#29394b;--muted:#a0b1c5;--fg:#eaf1fa;--accent:#62e1cb;--warm:#f8c67d;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:#c5d2e2;font:16px/1.74 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1152px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--warm);outline-offset:4px}
+.skip{position:absolute;left:1rem;top:-120px;background:var(--panel);padding:10px;z-index:3}
+.skip:focus{top:10px}
+header{border-bottom:1px solid var(--line);background:#0e1724}
+.top,.brand,.meta,.codebar,.top nav,button,.badge,.more a{display:flex;align-items:center}
+.top,.codebar,.more a{justify-content:space-between}
+.top{min-height:70px;gap:16px}
+.brand{gap:11px;color:var(--fg);font-size:18px;font-weight:700;letter-spacing:-.5px}
+.brand small{font-weight:450;font-size:14px;letter-spacing:0;color:var(--muted);border-left:1px solid #38485b;margin-left:7px;padding-left:18px}
+.top nav{gap:6px;font-size:13px}
+.top a,.side a,.more a{text-decoration:none}
+.top a{color:#b8c7da;padding:6px 13px;border:1px solid transparent;border-radius:7px}
+.top a:hover,.top [aria-current]{color:var(--accent);background:#142931;border-color:#24504f}
+.hero{border-bottom:1px solid var(--line);background:radial-gradient(ellipse at 83% 60%,#142b38,transparent 54%),linear-gradient(120deg,#101c2a,#0c1421)}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1.72fr) minmax(300px,1fr);gap:5%;align-items:center;padding:53px 0 48px}
+.kicker,.side h2,.label,.badge,.caption,.codebar,dt,th,.num,.meta,.figlabel,footer{font:600 12px/1.6 var(--mono);letter-spacing:.085em}
+.kicker,.side h2,.label,dt,th,.figlabel{text-transform:uppercase}
+.kicker,.num,.figlabel{color:var(--accent)}
+.kicker{display:flex;gap:10px;align-items:center}
+.kicker:before{content:"";width:20px;height:2px;background:currentColor}
+h1,h2,h3,summary,strong{color:var(--fg)}
+h1,h2,h3{line-height:1.17;text-wrap:balance}
+h1{font-size:clamp(36px,4.05vw,57px);letter-spacing:-.043em;margin:17px 0}
+.deck{font-size:18px;line-height:1.55;margin:0 0 22px;max-width:62ch;color:#bacbdf}
+.meta{gap:12px 18px;letter-spacing:0;color:#a8bad0;flex-wrap:wrap;font-weight:400}
+.badge{gap:7px;color:#83e4c5}
+.badge:before{content:"";height:7px;width:7px;background:#61e2ba;border-radius:50%;box-shadow:0 0 0 4px #1b3b3e;margin:0 3px}
+figure{margin:0;min-width:0}
+.diagram{background:#0d1826;border:1px solid #34475b;border-radius:14px;box-shadow:0 15px 44px #0002;overflow:hidden}
+.diagram figcaption{display:flex;justify-content:space-between;padding:12px 19px;border-bottom:1px solid var(--line);background:#162535}
+.figlabel,.caption{font-size:11px}
+.caption{color:var(--muted)}
+.diagram svg{display:block;width:100%;height:auto;font-family:var(--mono);background-image:radial-gradient(#253548 1px,transparent 1px);background-size:15px 15px}
+.layout{display:grid;grid-template-columns:226px minmax(0,792px);gap:7%;padding:44px 0 70px}
+.side{align-self:start;position:sticky;top:26px}
+.side h2{font-size:11px;color:#9fb2c7;margin:5px 0 16px}
+.side a{display:flex;gap:12px;padding:8px 10px 8px 14px;font-size:14px;line-height:1.5;border-left:1px solid #314258;color:#aebfd3}
+.side a span{font:12px/1.8 var(--mono);color:#8299b4}
+.side a:hover,.side a[aria-current]{border-color:var(--accent);color:var(--accent);background:#11242e}
+.side .related{margin-top:32px}
+article{min-width:0}
+.lead{border:1px solid #29524f;border-left:3px solid var(--accent);border-radius:8px;padding:17px 22px;background:#10252b;color:#d2e8e5}
+.label{display:block;color:var(--accent);margin-bottom:4px}
+section{margin-top:41px}
+section+section{padding-top:36px;border-top:1px solid var(--line)}
+h2{font-size:28px;letter-spacing:-.028em;margin:0 0 18px}
+.num{display:block;margin:0 0 7px}
+h3{font-size:20px;letter-spacing:-.02em;margin:27px 0 9px}
+p{margin:0 0 16px}
+ol,ul{padding-left:1.4rem}
+li{margin:.55em 0;padding-left:4px}
+li::marker{color:var(--accent);font-weight:600}
+.matrix,.sample,details,.more a{border-radius:10px;border:1px solid var(--line);background:var(--panel)}
+.matrix,.sample{margin:22px 0;overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55;table-layout:fixed}
+th,td{text-align:left;vertical-align:top;padding:14px 16px}
+th{color:#adbed5;background:#19283a;font-size:11px}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:600;color:var(--fg)}
+th:first-child{width:27%}
+code,kbd,samp{font: .9em/1.55 var(--mono)}
+p code,li code,td code,details code,.lead code{color:#a6dfed;background:#1b2a3c;padding:2px 4px;border-radius:4px}
+.codebar{letter-spacing:0;font-size:13px;color:#cbd7e8;background:#172437;padding:10px 15px 10px 20px;gap:12px}
+button{font:600 13px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;gap:7px;color:var(--fg);background:#213248;border:1px solid #405570;border-radius:6px;padding:6px 12px;cursor:pointer;min-height:36px}
+button:hover,button.done{color:var(--accent);border-color:var(--accent)}
+pre{margin:0;padding:21px;overflow:auto;tab-size:4;background:#080f19;color:#d6e3f3;line-height:1.65;font-size:14px}
+pre code{font:inherit;font-family:var(--mono);white-space:pre}
+.out{border-top:1px solid var(--line);padding:14px 20px;background:#101d29}
+.out samp{display:block;white-space:pre-wrap;color:#b7e9d9;font-size:13px}
+.out .label{font-size:10px;color:#9ab1c8}
+.note{border-left:2px solid var(--warm);padding:2px 0 2px 18px;margin:23px 0}
+.note strong{color:var(--warm)}
+details{margin:9px 0}
+summary{padding:15px 19px;font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+details p{padding:0 20px 3px;margin-bottom:16px}
+.refs a{font-size:15px}
+.more{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more a{gap:12px;padding:15px 17px;color:#dde8f7;font-size:14px;font-weight:550;line-height:1.4}
+.more a:first-child{grid-column:1/-1;background:#103036;border-color:#265653;color:var(--accent)}
+.more a:hover{border-color:var(--accent)}
+.more a span{color:var(--accent);font-size:18px}
+footer{padding:23px 0;border-top:1px solid var(--line);color:var(--muted);letter-spacing:0}
+footer .wrap{display:flex;justify-content:space-between;gap:20px}
+@media(max-width:920px){
+.layout{display:block;max-width:790px;padding-top:28px}
+.side{position:static;margin-bottom:26px}
+.side nav{display:flex;gap:6px;flex-wrap:wrap}
+.side a{background:#121f30;padding:6px 11px;border-radius:6px;border:none;gap:6px;font-size:13px}
+.side .related,.side h2{display:none}
+.hero .wrap{gap:28px;grid-template-columns:1.32fr 1fr;padding:37px 0}
+.brand small{display:none}
+}
+@media(max-width:720px){
+.hero .wrap{display:block}
+.diagram{margin-top:24px;max-width:410px}
+.top{min-height:62px;gap:8px}
+.top nav{gap:0}
+.top a{font-size:12px;padding:6px 8px}
+.brand{font-size:16px;gap:7px}
+.brand svg{width:25px}
+h1{font-size:clamp(33px,7.8vw,44px)}
+.deck{font-size:16px}
+h2{font-size:24px}
+.more{grid-template-columns:1fr}
+pre{padding:15px;font-size:13px}
+.codebar{padding:9px 11px;font-size:12px}
+button{min-height:42px}
+.lead{padding:15px 16px}
+table,tbody,tr,td{display:block}
+thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+td{border:0;padding:6px 15px}
+td:first-child{background:#19283a;padding:11px 15px}
+td:last-child{padding-bottom:14px}
+td:not(:first-child):before{content:attr(data-heading);display:block;font:600 11px/1.8 var(--mono);letter-spacing:.05em;color:var(--accent);text-transform:uppercase}
+tr+tr{border-top:1px solid var(--line)}
+}
+@media(max-width:410px){.top a{padding:7px 5px}.brand{font-size:15px}.brand svg{width:21px}.top nav{flex-wrap:wrap;justify-content:end}.kicker{font-size:11px}.side a span{display:none}}
+.brand,.top a{white-space:nowrap}
+@media(max-width:370px){.top{flex-direction:column;align-items:flex-start;padding:12px 0 9px;gap:5px}.top nav{width:100%;justify-content:space-between}.top a{padding:6px 10px}.brand{font-size:16px}}
+@media(max-width:720px){.sample:has(pre) .out:after{content:"Swipe code sideways to see long lines";font:12px/1.6 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;display:block;color:var(--muted);margin-top:10px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap top"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="#62e1cb"/><path d="m3 15 13 7 13-7M3 22l13 7 13-7" stroke="#62e1cb" stroke-width="3" stroke-linejoin="round" fill="none"/></svg>StackCheck<small>Engineering guides</small></div><nav aria-label="MCP guide series"><a href="mcp-security-cost-p01-a.html">Supply chain</a><a href="mcp-security-cost-p01-b.html">Credentials</a><a href="mcp-security-cost-p01-c.html" aria-current="page">Tokens</a></nav></div></header>
+<main><div class="hero"><div class="wrap"><div><div class="kicker">MCP field guide · 03 / 03</div>
+<h1>Shrink MCP tool schemas without breaking calls</h1><p class="deck">Measure how much space tool definitions consume, shorten one description at a time and catch routing errors that aggregate accuracy hides.</p>
+<div class="meta"><span class="badge">2 tested examples</span><span>MCP 2025-11-25</span></div></div><figure class="diagram"><figcaption><span class="figlabel">Token count</span><span class="caption">FIG. 03</span></figcaption><svg viewBox="0 0 380 182" role="img" aria-label="The original array costs 134 tokens and the shorter array costs 88 in o200k_base." xmlns="http://www.w3.org/2000/svg"><text x="20" y="30" fill="#e4eefc" font-size="13">Original</text><text x="327" y="30" fill="#e4eefc" font-size="15">134</text><rect x="20" y="43" width="340" height="15" rx="5" fill="#6687ae" stroke="#6687ae"/><text x="20" y="90" fill="#e4eefc" font-size="13">Compact</text><text x="335" y="90" fill="#63e1cb" font-size="15">88</text><rect x="20" y="103" width="340" height="15" rx="5" fill="#162638" stroke="#334b65"/><rect x="20" y="103" width="223" height="15" rx="5" fill="#63e1cb" stroke="#63e1cb"/><text x="20" y="154" fill="#63e1cb" font-size="18">−34.3%</text><text x="232" y="154" fill="#a4b8d0" font-size="13">o200k_base</text></svg></figure></div></div>
+<div class="wrap layout"><aside class="side"><h2>On this page</h2><nav aria-label="On this page"><a href="#measure"><span>01</span>Locate the overhead</a><a href="#compress"><span>02</span>Compress safely</a><a href="#routing"><span>03</span>Routing regression</a><a href="#budget"><span>04</span>Rollout budget</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><a href="#resources"><span>07</span>Tools &amp; kits</a></nav><div class="related"><h2>In this series</h2><nav aria-label="Related guides"><a href="mcp-security-cost-p01-a.html">Supply chain</a><a href="mcp-security-cost-p01-b.html">Credentials</a><a href="mcp-security-cost-p01-c.html" aria-current="page">Tokens</a></nav></div></aside>
+<article id="guide" aria-label="Shrink MCP tool schemas without breaking calls"><div class="lead"><span class="label">First action</span>Capture the exact tool array sent by the model adapter for a synthetic request. Keep the model, tool order and messages fixed. Measure the array separately from tool results and conversation history.</div>
+<section id="measure"><h2><span class="num" aria-hidden="true">01 /</span>Find what grows before the first tool call</h2><p>A host discovers 60 MCP tools. A user asks for one order, yet input usage jumps before any tool runs. The host may be attaching every definition to every request. First separate the discovery response from the provider request. A client can rename tools, inline schemas or add wrappers between those two points.</p><div class="matrix"><table><thead><tr><th scope="col">Observed pattern</th><th scope="col">Controlled comparison</th><th scope="col">Likely next move</th></tr></thead><tbody><tr><td data-heading="Observed pattern">High first-turn input</td><td data-heading="Controlled comparison">Run a fixed synthetic prompt with the ordinary tool list, then with tools disabled.</td><td data-heading="Likely next move">Inspect the final serialized definitions and provider framing.</td></tr><tr><td data-heading="Observed pattern">Growth per turn</td><td data-heading="Controlled comparison">Keep the tool list fixed and remove previous tool outputs in a replay.</td><td data-heading="Likely next move">Bound result size or history retention if that explains the slope.</td></tr><tr><td data-heading="Observed pattern">Small array, high bill</td><td data-heading="Controlled comparison">Compare actual usage categories, retries and cache hits per successful task.</td><td data-heading="Likely next move">Check model selection, retries and the provider’s billing rules.</td></tr><tr><td data-heading="Observed pattern">Shorter text, more calls</td><td data-heading="Controlled comparison">Review disambiguation, invalid arguments and extra turns for the same intents.</td><td data-heading="Likely next move">Restore lost selection cues before cutting further.</td></tr></tbody></table></div><p>Use a fixed tokenizer to rank local candidates. For an invoice estimate, measure complete requests with the intended provider and compare the reported usage. JSON bytes, locally encoded tokens and billed units answer different questions.</p></section>
+<section id="compress"><h2><span class="num" aria-hidden="true">02 /</span>Shorten prose while preserving the contract</h2><p>Keep the canonical MCP definition intact. In the model-facing copy, cut repeated instructions and field descriptions that merely repeat a self-explanatory name. Preserve what distinguishes neighboring tools, particularly read versus write, units, side effects, defaults and when to ask for clarification.</p>
+<p>The following Python 3.10+ file uses <code>jsonschema</code> 4.26.0. It serializes a one-tool array with stable key order and compact separators. Each schema has to accept all three valid inputs and reject six invalid inputs. The validator checks the Draft 2020-12 dialect used by default in the referenced MCP version.</p><figure class="sample"><figcaption class="codebar"><span>Python · schema-check.py</span><button type="button" data-copy="c1" aria-controls="c1"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" role="region" aria-label="schema-check.py"><code id="c1" data-runtime="Python">import json
+from copy import deepcopy
+from jsonschema import Draft202012Validator as Validator
+
+original = {
+    "name": "find_orders",
+    "description": (
+        "Use this tool whenever you need to find orders. This tool searches "
+        "orders by state for the current shop. This is a read-only operation "
+        "and it never issues refunds. Results are newest first. You can use "
+        "the limit argument to limit how many orders are returned."
+    ),
+    "inputSchema": {
+        "type": "object", "additionalProperties": False,
+        "required": ["state"],
+        "properties": {
+            "state": {"type": "string", "enum": ["open", "closed"],
+                      "description": "The state of the orders to find."},
+            "limit": {"type": "integer", "minimum": 1, "maximum": 50,
+                      "description": "Maximum orders to return. Omit for 10."}
+        }
+    }
+}
+short = deepcopy(original)
+short["description"] = "List current shop orders by state, newest first. Read only. No refunds."
+del short["inputSchema"]["properties"]["state"]["description"]
+
+def wire(tool):
+    return json.dumps([tool], ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+
+cases = [
+    ({"state": "open"}, True), ({"state": "closed", "limit": 1}, True),
+    ({"state": "open", "limit": 50}, True), ({}, False),
+    ({"state": "pending"}, False), ({"state": "open", "limit": 0}, False),
+    ({"state": "open", "limit": 51}, False), ({"state": "open", "limit": "2"}, False),
+    ({"state": "open", "refund": True}, False)
+]
+for tool in (original, short):
+    schema = tool["inputSchema"]
+    Validator.check_schema(schema)
+    validator = Validator(schema)
+    assert all(validator.is_valid(args) == ok for args, ok in cases)
+    print(len(wire(tool).encode("utf-8")), "bytes | 9 cases passed")</code></pre><div class="out"><span class="label">Expected output</span><samp>604 bytes | 9 cases passed
+367 bytes | 9 cases passed</samp></div></figure><h3>Measured on the exact fixture</h3><div class="matrix"><table><thead><tr><th scope="col">Variant</th><th scope="col">UTF-8 bytes</th><th scope="col">o200k_base tokens</th></tr></thead><tbody><tr><td data-heading="Variant">Original</td><td data-heading="UTF-8 bytes">604</td><td data-heading="o200k_base tokens">134</td></tr><tr><td data-heading="Variant">Compact</td><td data-heading="UTF-8 bytes">367</td><td data-heading="o200k_base tokens">88</td></tr><tr><td data-heading="Variant">Reduction</td><td data-heading="UTF-8 bytes">237 bytes (39.2%)</td><td data-heading="o200k_base tokens">46 tokens (34.3%)</td></tr></tbody></table></div><p>To reproduce the token column, use tiktoken 0.14.0 with the <code>o200k_base</code> encoding. Encode each string returned by <code>wire</code> and count the resulting token IDs. Include the brackets and exclude any trailing newline. The byte counts come from the script. The token counts are a separate local measurement, with no provider wrapper or live model call.</p>
+<p>Only two descriptions changed. The server still enforces the state enum, integer range and extra-key policy. A schema’s <code>description</code> is an annotation, yet the model may rely on it for selection. The retained limit text matters because ordinary validation does not insert omitted defaults.</p>
+<p class="note"><strong>Avoid generic key deletion.</strong> A key named <code>description</code> inside <code>properties</code> can be an actual input field. Edit reviewed paths only. Preserve references, conditionals, required fields, formats and constraints. Verify the provider adapter accepts the result.</p></section>
+<section id="routing"><h2><span class="num" aria-hidden="true">03 /</span>Find the regression hidden by equal accuracy</h2><p>Schema validity tells you whether an argument is allowed. It cannot tell you why the model chose a list operation when the user supplied a single order ID. Build a paired replay set with broad searches, exact IDs, ambiguous requests and no-tool cases. Fix the model revision, decoding settings and enabled tool set. Stub the effects.</p>
+<p>Run this standalone query with SQLite. It uses six <strong>synthetic</strong> paired observations. Each row contains an expected choice and two observed choices. The string <code>none</code> is an explicit decision to abstain. Treat missing telemetry separately.</p><figure class="sample"><figcaption class="codebar"><span>SQLite · paired-replay.sql</span><button type="button" data-copy="c2" aria-controls="c2"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" role="region" aria-label="paired-replay.sql"><code id="c2" data-runtime="SQLite">WITH trials(id, expected, baseline, candidate) AS (
+  VALUES
+    (1, 'find_orders', 'find_orders', 'find_orders'),
+    (2, 'find_orders', 'find_orders', 'find_orders'),
+    (3, 'get_order',   'get_order',   'find_orders'),
+    (4, 'none',        'none',        'none'),
+    (5, 'none',        'find_orders', 'none'),
+    (6, 'get_order',   'get_order',   'get_order')
+), scored AS (
+  SELECT id, expected,
+         baseline IS expected AS old_ok,
+         candidate IS expected AS new_ok
+  FROM trials
+)
+SELECT count(*) AS pairs, sum(old_ok) AS before_hits, sum(new_ok) AS after_hits,
+       sum(old_ok AND NOT new_ok) AS regressions,
+       sum(new_ok AND NOT old_ok) AS recoveries,
+       group_concat(CASE WHEN old_ok AND NOT new_ok THEN id END) AS review_id
+FROM scored;</code></pre><div class="out"><span class="label">Expected output</span><samp>6|5|5|1|1|3</samp></div></figure><p>Read the six columns in order. Six cases ran. Both variants scored five hits. One previously correct choice regressed, one recovered, and the regression is <strong>case 3</strong>. In that row the candidate chose <code>find_orders</code> where the task required <code>get_order</code>. The improvement on case 5 conceals this loss in the average.</p>
+<p>Restore a discriminating phrase such as “Search by state. For one exact ID use get_order” when both operations are available. Rerun both variants. This example illustrates how to detect a regression. It provides no evidence that a specific model made these choices.</p>
+<p>For real trials, pair by intent, repetition and configuration. Check for missing or duplicate pairs before scoring. Inspect wrong-tool calls, schema failures, argument meaning, extra retries and final task success separately. A valid request for the wrong shop is still a failed task.</p></section>
+<section id="budget"><h2><span class="num" aria-hidden="true">04 /</span>Decide whether the smaller catalog is cheaper</h2><p>On this isolated fixture, 1,000 identical serializations save 46,000 local token IDs. That arithmetic assumes the same array is attached every time. Encoding a full request can change boundaries, and discounts or repeated discovery calls can change the economics.</p>
+<h3>Use a task-level denominator</h3><p>For each variant, sum the provider-reported cost of all attempts, including failures and retries. Divide by completed, correct tasks over the same workload. Keep cached and uncached input, generated output, and any separate fees in their proper rate categories. If no task succeeds, report a failed run.</p>
+<ol><li><strong>Reduce exposure first.</strong> If most tools are irrelevant, select a small authorized subset per task. Keep an explicit path to discover additional permitted tools. Recheck permissions at execution even if a tool was visible.</li>
+<li><strong>Canary one change.</strong> Version the projection and retain the previous mapping. Keep serialization and tool order stable across requests. Compare warm and cold cohorts separately, including tail latency.</li>
+<li><strong>Set rollback rules in advance.</strong> Block any newly incorrect consequential action. For lower-risk reads, set a task-success tolerance and repeat enough trials to assess noise. Revert if cost per correct task rises or the quality threshold fails.</li></ol>
+<p>When the upstream definition changes, invalidate the projection and rerun both checks. A shorter stale schema can silently omit a newly required field.</p></section>
+<section id="faq"><h2><span class="num" aria-hidden="true">05 /</span>Frequently asked questions</h2><details><summary>Does minifying JSON guarantee lower billed usage?</summary><p>No. The adapter may reserialize the tools, and the provider may add framing or apply caching. Compare usage for complete requests and total cost per correct task.</p></details><details><summary>Can I remove all optional parameters?</summary><p>Only if the narrower tool is intentional and every required workflow still works. An optional parameter can be essential to a particular request. Preserve the canonical contract and test the projection.</p></details><details><summary>Why run both validation and routing tests?</summary><p>Validation catches changes in allowed inputs. A routing replay catches changes in tool selection, abstention and call behavior, even when all arguments are valid.</p></details></section>
+<section id="references"><h2><span class="num" aria-hidden="true">06 /</span>Primary references</h2><ul class="refs"><li><a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">MCP tools — discovery, definitions and JSON Schema dialect</a></li><li><a href="https://json-schema.org/understanding-json-schema/reference/annotations">JSON Schema — annotations and default values</a></li><li><a href="https://json-schema.org/understanding-json-schema/reference/object">JSON Schema — required and additional properties</a></li><li><a href="https://github.com/openai/tiktoken">OpenAI tiktoken — named encodings and tokenization</a></li></ul></section>
+<section id="resources"><h2><span class="num" aria-hidden="true">07 /</span>Tools and kits</h2><p>All checks above run independently. The four optional kits below open on Gumroad.</p><div class="more"><a data-cta="0" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-c">Explore StackCheck browser tools<span aria-hidden="true">↗</span></a><a data-cta="1" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-c">CLAUDE.md &amp; agent memory kit<span aria-hidden="true">↗</span></a><a data-cta="2" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-c">Payment ledger &amp; AI billing starter<span aria-hidden="true">↗</span></a><a data-cta="3" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-c">FFmpeg video export kit<span aria-hidden="true">↗</span></a><a data-cta="4" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=mcp_security_cost_p01&amp;utm_content=mcp-security-cost-p01-c">ShortForge video QA CLI<span aria-hidden="true">↗</span></a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>StackCheck / MCP series</span><a href="#top">Back to top ↑</a></div></footer>
+<script>document.querySelectorAll('button[data-copy]').forEach(btn => {
+  let timer;
+  btn.addEventListener('click', async () => {
+    const code = document.getElementById(btn.dataset.copy);
+    const label = btn.querySelector('span');
+    clearTimeout(timer);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Selected · Ctrl/⌘ C';
+    btn.classList.toggle('done', ok);
+    timer = setTimeout(() => {label.textContent = 'Copy'; btn.classList.remove('done');}, 2400);
+  });
+});</script></body></html>
