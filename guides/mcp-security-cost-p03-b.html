@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why an MCP server still has access after you clear its environment</title>
+<meta name="description" content="Test environment variables and open file descriptors independently in a stdio launcher. Preserve MCP framing while removing unintended access from child processes.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-b.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-b.html#guide", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-b.html", "headline": "Why an MCP server still has access after you clear its environment", "description": "Test environment variables and open file descriptors independently in a stdio launcher. Preserve MCP framing while removing unintended access from child processes.", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Credential isolation", "proficiencyLevel": "Expert", "citation": ["https://modelcontextprotocol.io/specification/2025-11-25/basic/transports", "https://docs.python.org/3/library/subprocess.html", "https://nodejs.org/api/child_process.html"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Does an empty environment prevent access to a credential agent?", "acceptedAnswer": {"@type": "Answer", "text": "No. A process may already have an open handle, discover a well-known socket or authenticate through its operating-system identity. Inspect the agent’s access policy and its audit events."}}, {"@type": "Question", "name": "Why can a successful launch still fail the isolation test?", "acceptedAnswer": {"@type": "Answer", "text": "A successful initialization proves the protocol pipes work. Isolation requires a separate denial test against a protected operation with a synthetic identity."}}, {"@type": "Question", "name": "Can I forward stderr into stdout to simplify logging?", "acceptedAnswer": {"@type": "Answer", "text": "No. A diagnostic line can invalidate the JSON-RPC stream. Keep the streams separate, drain stderr and redact sensitive values before persisting diagnostics."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#111e2d;--edge:#29394d;--ink:#f2f6fc;--body:#c6d2e0;--dim:#9bafc5;--mint:#6ce4c3;--blue:#96bfff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.74 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(1140px,90%);margin:auto}a{color:var(--blue);text-underline-offset:4px}a:hover{color:var(--mint)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.skip{position:absolute;left:10px;top:-120px;padding:10px;background:var(--panel);z-index:5}.skip:focus{top:10px}
+header{border-bottom:1px solid var(--edge)}header .wrap,.brand,.series,.facts,.bar,.foot{display:flex;align-items:center}
+header .wrap,.bar,.foot{justify-content:space-between}
+header .wrap{min-height:72px}.brand{font-size:20px;font-weight:730;color:var(--ink);gap:10px;letter-spacing:-.65px}.brand span{margin-left:9px;padding-left:18px;border-left:1px solid #344359;color:var(--dim);font-size:14px;letter-spacing:0;font-weight:500}
+.series{gap:6px}.series span,.eyebrow,.toc strong,.num,.bar,.lab small,.diagram figcaption,.kicker{font:600 12px/1.5 var(--mono);letter-spacing:1.35px;text-transform:uppercase}
+.series span{margin-right:9px;color:var(--dim)}.series a{display:grid;place-items:center;text-decoration:none;width:36px;height:36px;border:1px solid var(--edge);border-radius:8px;font:600 14px var(--mono);color:var(--body)}
+.series a:hover,.series a[aria-current]{background:#14332f;color:var(--mint);border-color:#38665f}
+.hero{background:linear-gradient(108deg,#111f30,#101a28 65%,#111f30);border-bottom:1px solid var(--edge)}
+.hero .wrap{display:grid;grid-template-columns:1.7fr 1fr;gap:6%;align-items:center;padding:59px 0 55px}
+.eyebrow,.num,.kicker{color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:11px}.eyebrow:before{content:"";width:26px;height:2px;background:var(--mint)}
+h1,h2,h3,b,strong,summary{color:var(--ink)}
+h1{font-size:clamp(38px,3.65vw,55px);line-height:1.1;letter-spacing:-.044em;margin:19px 0;text-wrap:balance}
+.hero p{font-size:clamp(17px,1.4vw,19px);line-height:1.58;margin:0;max-width:620px}
+.facts{flex-wrap:wrap;gap:8px 17px;font-size:13px;color:var(--dim);margin-top:24px}.facts span{display:flex;align-items:center;gap:7px}.facts span+span:before{content:"";width:4px;height:4px;border-radius:50%;background:#63809b;margin-right:10px}
+.diagram{margin:0;background:radial-gradient(#243346 0.85px,transparent 1px) 0 0/15px 15px,#0b1623;border:1px solid #304158;border-radius:14px;overflow:hidden}
+.diagram figcaption{color:var(--dim);padding:14px 19px;border-bottom:1px solid var(--edge);background:#132135;font-size:11px;display:flex;justify-content:space-between}
+.diagram svg{display:block;width:100%;height:auto;font:500 14px var(--mono)}
+.layout{display:grid;grid-template-columns:23% minmax(0,758px);gap:6%;align-items:start;padding:54px 0 70px}
+.toc{position:sticky;top:34px}.toc strong{display:block;margin-bottom:17px;color:var(--dim)}.toc a{display:flex;gap:12px;font-size:14px;line-height:1.45;padding:10px 0 10px 14px;border-left:2px solid var(--edge);text-decoration:none;color:var(--dim)}
+.toc a span{font:12px/1.7 var(--mono);color:#849cb9}.toc a:hover,.toc a.current,.toc a.current span{color:var(--mint);border-color:var(--mint)}
+article,section{min-width:0}section{scroll-margin-top:24px}section+section{border-top:1px solid var(--edge);padding-top:39px;margin-top:44px}
+h2{font-size:clamp(26px,2.25vw,33px);letter-spacing:-.032em;line-height:1.24;margin:8px 0 19px}h3{font-size:21px;line-height:1.4;letter-spacing:-.015em;margin:28px 0 12px}
+p{margin:0 0 19px}p:last-child{margin-bottom:0}
+code,samp{font-family:var(--mono)}:not(pre)>code{font-size:.89em;overflow-wrap:anywhere;color:#b2d2ff;background:#18283d;border-radius:4px;padding:.1em .28em}
+aside{border-left:3px solid var(--mint);padding:17px 22px;background:#10272b;border-radius:0 9px 9px 0;font-size:16px;margin:25px 0}aside b{color:var(--mint);display:block;margin-bottom:3px}
+table{border-spacing:0;width:100%;font-size:15px;line-height:1.6;border:1px solid var(--edge);border-radius:10px;overflow:hidden;margin:25px 0 18px;table-layout:fixed}
+caption{text-align:left;font-size:16px;color:var(--ink);font-weight:650;margin-bottom:12px}th,td{text-align:left;padding:14px 17px;vertical-align:top;overflow-wrap:anywhere}th{color:#d2e2f8;background:#17263a}td{border-top:1px solid var(--edge)}th:first-child,td:first-child{width:32%;color:var(--ink);font-weight:560}td+td,th+th{border-left:1px solid var(--edge)}
+ol{padding-left:24px}li{padding-left:7px;margin-bottom:15px}li::marker{color:var(--mint);font-weight:650}
+.lab{margin:25px 0;border-radius:12px;border:1px solid #304058;overflow:hidden;background:#080f19}
+.bar{background:#152336;border-bottom:1px solid var(--edge);padding:9px 14px 9px 18px;color:#b9cde2;font-size:11px}.bar button{display:flex;gap:7px;align-items:center;border:1px solid #425876;background:#1d3046;border-radius:7px;padding:8px 12px;color:var(--ink);font:600 13px system-ui;cursor:pointer}.bar button:hover{border-color:var(--mint);color:var(--mint)}
+pre{font:14px/1.67 var(--mono);margin:0;overflow:auto;padding:20px;color:#d5e4fb;tab-size:4}pre:focus-visible{outline-offset:-3px}
+.result{border-top:1px solid var(--edge);background:#0d1c25;padding:16px 20px}.result small{color:var(--mint);font-size:11px}.result samp{display:block;white-space:pre-wrap;font-size:14px;line-height:1.65;margin-top:6px;overflow-wrap:anywhere}
+details{border-bottom:1px solid var(--edge)}summary{padding:17px 24px 17px 0;font-weight:600;cursor:pointer;line-height:1.5}summary::marker{color:var(--mint)}details p:last-child{margin:0 0 19px}
+.refs a,.resources a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;gap:16px;font-size:16px;border-bottom:1px solid var(--edge);padding:14px 0;line-height:1.5}.refs span,.resources span{color:var(--dim);font-size:14px;text-align:right}.resources p,.foot{font-size:14px;color:var(--dim)}.resources .primary{display:inline-flex;border:0;border-radius:8px;padding:12px 17px;background:var(--mint);color:#0b2425;font-weight:700;margin:0 0 10px}.primary:hover{background:#9af3da}.foot{border-top:1px solid var(--edge);padding:25px 0 40px}
+@media(max-width:940px){.hero .wrap{grid-template-columns:1.4fr 1fr;gap:4%}.layout{grid-template-columns:100%;gap:0;max-width:760px;padding-top:32px}.toc{position:static;margin-bottom:36px;display:flex;flex-wrap:wrap;gap:6px 12px}.toc strong{width:100%;margin:0 0 5px}.toc a{padding:6px 6px 6px 0;border:none;gap:6px;font-size:13px}}
+@media(max-width:730px){.hero .wrap{display:block;padding:38px 0 30px}.brand span,.series span{display:none}header .wrap{min-height:64px}.diagram{margin:27px 0 0;max-width:420px}.diagram svg{max-height:215px}.eyebrow{font-size:11px;letter-spacing:1px}.facts{gap:6px 10px}.facts span+span:before{margin-right:3px}h1{font-size:clamp(32px,8.7vw,43px)}body{font-size:16px}th,td{padding:11px;font-size:14px}th:first-child,td:first-child{width:34%}pre{padding:15px;font-size:13px}.refs a,.resources a{display:block}.refs span,.resources span{display:block;text-align:left;margin-top:4px}.bar{letter-spacing:.5px}.toc{gap:3px 12px}.toc a{padding:5px 0}aside{padding:15px}section+section{padding-top:30px;margin-top:34px}.layout{padding-bottom:40px}.series a{width:34px;height:34px}.foot{font-size:12px}}
+</style>
+</head><body id="top">
+<a href="#guide" class="skip">Skip to guide</a>
+<header><div class="wrap"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M2 10L16 3L30 10L16 17Z" stroke="#6ce4c3"/><path d="M2 16L16 23L30 16M2 22L16 29L30 22" stroke="#96bfff"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav class="series" aria-label="Batch 3 guides"><span>MCP series</span><a href="mcp-security-cost-p03-a.html" aria-label="Image identity">A</a><a href="mcp-security-cost-p03-b.html" aria-label="Stdio isolation" aria-current="page">B</a><a href="mcp-security-cost-p03-c.html" aria-label="Prompt caching">C</a></nav></div></header>
+<main><div class="hero"><div class="wrap"><div><div class="eyebrow">03B &nbsp; / &nbsp; Credential isolation</div>
+<h1>Why an MCP server still has access after you clear its environment</h1><p>The launch environment is empty, yet a local tool can still reach a protected service. Check the handles crossing the process boundary.</p>
+<div class="facts"><span><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#6ce4c3" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M5 9L8 12L13 6"/></svg>2 tested examples</span><span>Python + Node.js</span></div></div>
+<figure class="diagram"><figcaption>Spawn boundary<span>Fig. 03B</span></figcaption><svg role="img" aria-label="Two independent paths into a child process" viewBox="0 0 380 218"><rect x="120" y="15" width="140" height="40" rx="8" fill="#142639" stroke="#98c1ff"/><text x="190.0" y="40" fill="#98c1ff" text-anchor="middle" font-size="14">MCP host</text><path d="M190 55V69H94V88M190 69H286V88" stroke="#98c1ff" fill="none" stroke-width="1.6" stroke-linejoin="round"/><rect x="13" y="88" width="162" height="40" rx="8" fill="#142639" stroke="#98c1ff"/><text x="94.0" y="113" fill="#98c1ff" text-anchor="middle" font-size="14">Environment</text><rect x="205" y="88" width="162" height="40" rx="8" fill="#142639" stroke="#6ce4c3"/><text x="286.0" y="113" fill="#6ce4c3" text-anchor="middle" font-size="14">Open handles</text><path d="M94 128V151H190M286 128V151H190V162M186 157L190 162L194 157" stroke="#6ce4c3" fill="none" stroke-width="1.6" stroke-linejoin="round"/><rect x="120" y="162" width="140" height="40" rx="8" fill="#142639" stroke="#6ce4c3"/><text x="190.0" y="187" fill="#6ce4c3" text-anchor="middle" font-size="14">Child process</text></svg></figure></div></div>
+<div class="wrap layout"><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#triage"><span>01</span>Map the process boundary</a><a href="#probe"><span>02</span>Separate variables from handles</a><a href="#transport"><span>03</span>Keep the protocol pipes intact</a><a href="#recover"><span>04</span>Contain and retest access</a><a href="#faq"><span>05</span>Frequently asked questions</a><a href="#references"><span>06</span>Primary references</a><a href="#resources"><span>07</span>Optional tools and kits</a></nav>
+<article id="guide" aria-label="Why an MCP server still has access after you clear its environment"><section class="chapter" id="triage"><div class="num">01 / 07</div><h2>Map the process boundary</h2>
+<p>A local MCP host starts a helper that talks to a broker. You remove the credential variable, restart the helper and see another successful request. A child can inherit an already open connection. It may also reconnect through a known socket path, use the same operating-system identity or simply return a cached result. Each explanation calls for a different fix.</p>
+<aside><b>First decision</b>Confirm a fresh process and a fresh upstream request with a synthetic test principal. Correlate a request ID with a broker-side audit event. A cached response says nothing about the child’s present authority.</aside>
+<p>Draw every hop, including an IDE, shell wrapper, package runner, server and any worker pool. At each spawn, record the executable identity, whether the environment is explicit, the expected descriptor roles and the effective account. Keep values, request headers, raw argument lists and socket contents out of incident reports.</p>
+<table><caption>Choose the next test from the evidence</caption><thead><tr><th>Signal</th><th>Likely boundary to inspect</th></tr></thead><tbody>
+<tr><td>Marker survives only under the IDE</td><td>Compare the IDE’s launch environment with the wrapper’s merge behavior.</td></tr>
+<tr><td>No marker, open test pipe</td><td>Look for an inherited descriptor, explicit forwarding or an extra stdio slot.</td></tr>
+<tr><td>Both absent, new broker request</td><td>Check filesystem access, peer identity, default credential providers and broker policy.</td></tr>
+<tr><td>No new broker event</td><td>Bypass application caches in a test environment and confirm the process was replaced.</td></tr>
+</tbody></table></section>
+<section class="chapter" id="probe"><div class="num">02 / 07</div><h2>Separate variables from handles</h2>
+<p>On POSIX systems, run this Python 3 experiment in a terminal. It creates one empty pipe and a synthetic marker, then varies the two independently. The probe checks the presence of one known descriptor number. It never enumerates the parent’s environment or reads a real credential.</p>
+<figure class="lab"><figcaption class="bar">Python 3.12 · Lab 01<button class="copy" type="button" data-target="b1" aria-controls="b1"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 14H3V2H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="b1" class="language-python">import os
+import subprocess
+import sys
+
+probe = """
+import os, sys
+try:
+    os.fstat(int(sys.argv[1]))
+    opened = True
+except OSError:
+    opened = False
+print("env", "LAB_MARK" in os.environ, "pipe", opened)
+"""
+read_end, write_end = os.pipe()
+try:
+    for expose_env, expose_fd in [(True, True), (False, True),
+                                  (True, False), (False, False)]:
+        result = subprocess.run(
+            [sys.executable, "-I", "-S", "-c", probe, str(read_end)],
+            env={"LAB_MARK": "synthetic"} if expose_env else {},
+            close_fds=True, pass_fds=(read_end,) if expose_fd else (),
+            stdin=subprocess.DEVNULL, capture_output=True,
+            check=True, timeout=5, text=True)
+        print(result.stdout.strip())
+finally:
+    os.close(read_end)
+    os.close(write_end)</code></pre>
+<div class="result"><small>Observed output</small><samp>env True pipe True
+env False pipe True
+env True pipe False
+env False pipe False</samp></div></figure>
+<p>Row two reproduces the surprise. The marker disappears while the pipe stays open. Python’s <code>pass_fds</code> explicitly preserves the listed descriptors even with <code>close_fds=True</code>. Row three demonstrates the opposite failure. Row four is the desired result for this particular marker and pipe.</p>
+<h3>What this proves</h3>
+<p>Passing the descriptor number as an argument only tells the probe where to look. The kernel decides whether that slot is open. A descriptor number can be reused, so a successful <code>fstat</code> alone cannot identify a real broker socket. For a larger launcher test, compare file identity where supported or exchange a one-time synthetic challenge with a dedicated test broker. Never probe unrelated descriptors.</p>
+<p>The lab uses POSIX descriptor semantics. Windows requires a separate handle-inheritance audit. In either case, an allowlist of environment names cannot close an existing connection.</p></section>
+<section class="chapter" id="transport"><div class="num">03 / 07</div><h2>Keep the protocol pipes intact</h2>
+<p>For MCP stdio, the client writes newline-delimited JSON-RPC messages to the child’s stdin. The server reserves stdout for protocol messages. Diagnostic text belongs on stderr and must still be scrubbed before collection. Closing every descriptor indiscriminately can turn a credential fix into a startup outage.</p>
+<p>This Node.js 20+ CommonJS smoke test passes only three pipes and uses an explicit child environment. The first run is a positive control. The second removes the marker. The mock reads one ping and exits at end of input. It does not implement MCP initialization or a persistent transport.</p>
+<figure class="lab"><figcaption class="bar">Node.js 24 · Lab 02<button class="copy" type="button" data-target="b2" aria-controls="b2"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 14H3V2H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="b2" class="language-node">const { spawnSync } = require("node:child_process");
+const assert = require("node:assert/strict");
+
+const child = `
+  const fs = require("node:fs");
+  const line = fs.readFileSync(0, "utf8").trim();
+  const { id, method } = JSON.parse(line);
+  if (method !== "ping") process.exit(2);
+  const seen = Object.hasOwn(process.env, "LAB_MARK");
+  console.error(seen ? "present" : "absent");
+  console.log(JSON.stringify({jsonrpc: "2.0", id, result: {}}));
+`;
+const ping = {jsonrpc: "2.0", id: 7, method: "ping"};
+for (const marked of [true, false]) {
+  const run = spawnSync(process.execPath, ["-e", child], {
+    shell: false, stdio: ["pipe", "pipe", "pipe"],
+    env: marked ? {LAB_MARK: "synthetic"} : {},
+    input: JSON.stringify(ping) + "\n", encoding: "utf8",
+    timeout: 5000, maxBuffer: 4096
+  });
+  if (run.error) throw run.error;
+  assert.equal(run.status, 0);
+  const lines = run.stdout.trimEnd().split("\n");
+  assert.equal(lines.length, 1);
+  assert.deepEqual(JSON.parse(lines[0]),
+    {jsonrpc: "2.0", id: 7, result: {}});
+  assert.equal(run.stderr.trim(), marked ? "present" : "absent");
+  console.log(run.stderr.trim(), "one valid reply");
+}</code></pre>
+<div class="result"><small>Observed output</small><samp>present one valid reply
+absent one valid reply</samp></div></figure>
+<p>The assertions catch stray banners on stdout, a missing reply, an unexpected response ID and the wrong marker state. A timeout also fails the test. For a long-lived MCP server use asynchronous process management, continuously drain both output streams and enforce frame and time limits. Waiting for end-of-file on a persistent pipe can deadlock the session.</p></section>
+<section class="chapter" id="recover"><div class="num">04 / 07</div><h2>Contain and retest access</h2>
+<ol><li><strong>Remove implicit forwarding.</strong> Resolve the executable from a reviewed absolute path. Pass just the documented runtime variables, a dedicated working directory and the intended pipes. Check every wrapper and worker spawn for environment merging or extra handles.</li>
+<li><strong>Constrain ambient access.</strong> Give the process a separate account or sandbox when the same user can reopen the socket or read shared configuration. Enforce principal and operation checks at the broker. A clean environment alone cannot enforce authorization.</li>
+<li><strong>Retire old authority.</strong> Drain and replace descendants that kept old connections. Revoke affected broker sessions and rotate exposed credentials if the incident evidence warrants it. Review audit events from the first possible exposure.</li>
+<li><strong>Test both directions.</strong> In staging, complete initialization and call a permitted test tool. Confirm a forbidden synthetic operation is denied at the broker and produces no side effect. Repeat through the actual IDE launcher after a cold start.</li></ol>
+<aside><b>Exit condition</b>The permitted control succeeds, the denied control fails for the expected policy reason, and the transport stays parseable. If a required tool fails, restore only its documented capability under the restricted identity.</aside></section>
+<section class="chapter" id="faq"><div class="num">05 / 07</div><h2>Frequently asked questions</h2><details><summary>Does an empty environment prevent access to a credential agent?</summary><p>No. A process may already have an open handle, discover a well-known socket or authenticate through its operating-system identity. Inspect the agent’s access policy and its audit events.</p></details><details><summary>Why can a successful launch still fail the isolation test?</summary><p>A successful initialization proves the protocol pipes work. Isolation requires a separate denial test against a protected operation with a synthetic identity.</p></details><details><summary>Can I forward stderr into stdout to simplify logging?</summary><p>No. A diagnostic line can invalidate the JSON-RPC stream. Keep the streams separate, drain stderr and redact sensitive values before persisting diagnostics.</p></details></section>
+<section class="refs" id="references"><div class="num">06 / 07</div><h2>Primary references</h2><a href="https://modelcontextprotocol.io/specification/2025-11-25/basic/transports">MCP transports ↗<span>Stdio framing and logging</span></a><a href="https://docs.python.org/3/library/subprocess.html">Python subprocess ↗<span>Environment and descriptor inheritance</span></a><a href="https://nodejs.org/api/child_process.html">Node.js child processes ↗<span>Spawn options and stdio arrays</span></a></section>
+<section class="resources" id="resources"><div class="num">07 / 07</div><h2>Optional tools and kits</h2><p>All diagnostics above are self-contained examples. The free tool directory and separate Gumroad products below are optional.</p>
+<a class="primary" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-b-tools">Explore StackCheck tools ↗</a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-b-wahvap">CLAUDE.md &amp; agent memory kit ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-b-xrsiz">FFmpeg clean-export &amp; hook pacing kit ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-b-ayazln">ShortForge video preflight CLI ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-b-mskxvc">Payment ledger &amp; AI-credit billing kit ↗<span>Gumroad</span></a></section>
+</article></div></main>
+<footer class="wrap foot"><span>StackCheck &nbsp; / &nbsp; MCP 03B</span><a href="#top">Back to top ↑</a></footer>
+<script>const nav = [...document.querySelectorAll(".toc a")];
+function trackSection(){
+  let active = nav[0];
+  for (const link of nav) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top < 120) active = link;
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 3) active = nav.at(-1);
+  for (const link of nav) link.classList.toggle("current",link === active);
+}
+trackSection();
+addEventListener("scroll",trackSection,{passive:true});
+addEventListener("resize",trackSection);
+for (const button of document.querySelectorAll(".copy")) {
+  let timer;
+  button.addEventListener("click", async () => {
+    const code = document.getElementById(button.dataset.target);
+    const state = button.querySelector("span");
+    clearTimeout(timer);
+    let copied = false;
+    try { await navigator.clipboard.writeText(code.textContent); copied = true; }
+    catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand("copy"); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    state.textContent = copied ? "Copied" : "Selected · copy manually";
+    timer = setTimeout(() => state.textContent = "Copy",2400);
+  });
+}
+</script>
+</body></html>

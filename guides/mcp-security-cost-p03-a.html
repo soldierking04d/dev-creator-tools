@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a pinned MCP image runs different code on ARM</title>
+<meta name="description" content="Trace an MCP server from its OCI index to the selected platform manifest. Separate a normal architecture switch from a deployment that needs to be held.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-a.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-a.html#guide", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-a.html", "headline": "Why a pinned MCP image runs different code on ARM", "description": "Trace an MCP server from its OCI index to the selected platform manifest. Separate a normal architecture switch from a deployment that needs to be held.", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Supply-chain security", "proficiencyLevel": "Expert", "citation": ["https://github.com/opencontainers/image-spec/blob/main/image-index.md", "https://github.com/opencontainers/image-spec/blob/main/descriptor.md", "https://docs.docker.com/build/building/multi-platform/"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Should I pin the child manifest instead of the index?", "acceptedAnswer": {"@type": "Answer", "text": "A child pin is useful for a single-platform deployment. A multi-platform rollout can pin the index and maintain an approved mapping for each target. A child built for one architecture may fail on another."}}, {"@type": "Question", "name": "Can I compare a local image ID directly with the index digest?", "acceptedAnswer": {"@type": "Answer", "text": "Only if the runtime documents that ID as the same index object. A config digest and a child manifest digest identify different objects. Follow the descriptor chain before comparing values."}}, {"@type": "Question", "name": "Does a correct manifest prove the server is safe?", "acceptedAnswer": {"@type": "Answer", "text": "It establishes identity relative to the trusted descriptor. It cannot rule out a compromised build, a replaced mounted executable or a runtime policy change. Review origin and runtime configuration separately."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#111e2d;--edge:#29394d;--ink:#f2f6fc;--body:#c6d2e0;--dim:#9bafc5;--mint:#6ce4c3;--blue:#96bfff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.74 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(1140px,90%);margin:auto}a{color:var(--blue);text-underline-offset:4px}a:hover{color:var(--mint)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.skip{position:absolute;left:10px;top:-120px;padding:10px;background:var(--panel);z-index:5}.skip:focus{top:10px}
+header{border-bottom:1px solid var(--edge)}header .wrap,.brand,.series,.facts,.bar,.foot{display:flex;align-items:center}
+header .wrap,.bar,.foot{justify-content:space-between}
+header .wrap{min-height:72px}.brand{font-size:20px;font-weight:730;color:var(--ink);gap:10px;letter-spacing:-.65px}.brand span{margin-left:9px;padding-left:18px;border-left:1px solid #344359;color:var(--dim);font-size:14px;letter-spacing:0;font-weight:500}
+.series{gap:6px}.series span,.eyebrow,.toc strong,.num,.bar,.lab small,.diagram figcaption,.kicker{font:600 12px/1.5 var(--mono);letter-spacing:1.35px;text-transform:uppercase}
+.series span{margin-right:9px;color:var(--dim)}.series a{display:grid;place-items:center;text-decoration:none;width:36px;height:36px;border:1px solid var(--edge);border-radius:8px;font:600 14px var(--mono);color:var(--body)}
+.series a:hover,.series a[aria-current]{background:#14332f;color:var(--mint);border-color:#38665f}
+.hero{background:linear-gradient(108deg,#111f30,#101a28 65%,#111f30);border-bottom:1px solid var(--edge)}
+.hero .wrap{display:grid;grid-template-columns:1.7fr 1fr;gap:6%;align-items:center;padding:59px 0 55px}
+.eyebrow,.num,.kicker{color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:11px}.eyebrow:before{content:"";width:26px;height:2px;background:var(--mint)}
+h1,h2,h3,b,strong,summary{color:var(--ink)}
+h1{font-size:clamp(38px,3.65vw,55px);line-height:1.1;letter-spacing:-.044em;margin:19px 0;text-wrap:balance}
+.hero p{font-size:clamp(17px,1.4vw,19px);line-height:1.58;margin:0;max-width:620px}
+.facts{flex-wrap:wrap;gap:8px 17px;font-size:13px;color:var(--dim);margin-top:24px}.facts span{display:flex;align-items:center;gap:7px}.facts span+span:before{content:"";width:4px;height:4px;border-radius:50%;background:#63809b;margin-right:10px}
+.diagram{margin:0;background:radial-gradient(#243346 0.85px,transparent 1px) 0 0/15px 15px,#0b1623;border:1px solid #304158;border-radius:14px;overflow:hidden}
+.diagram figcaption{color:var(--dim);padding:14px 19px;border-bottom:1px solid var(--edge);background:#132135;font-size:11px;display:flex;justify-content:space-between}
+.diagram svg{display:block;width:100%;height:auto;font:500 14px var(--mono)}
+.layout{display:grid;grid-template-columns:23% minmax(0,758px);gap:6%;align-items:start;padding:54px 0 70px}
+.toc{position:sticky;top:34px}.toc strong{display:block;margin-bottom:17px;color:var(--dim)}.toc a{display:flex;gap:12px;font-size:14px;line-height:1.45;padding:10px 0 10px 14px;border-left:2px solid var(--edge);text-decoration:none;color:var(--dim)}
+.toc a span{font:12px/1.7 var(--mono);color:#849cb9}.toc a:hover,.toc a.current,.toc a.current span{color:var(--mint);border-color:var(--mint)}
+article,section{min-width:0}section{scroll-margin-top:24px}section+section{border-top:1px solid var(--edge);padding-top:39px;margin-top:44px}
+h2{font-size:clamp(26px,2.25vw,33px);letter-spacing:-.032em;line-height:1.24;margin:8px 0 19px}h3{font-size:21px;line-height:1.4;letter-spacing:-.015em;margin:28px 0 12px}
+p{margin:0 0 19px}p:last-child{margin-bottom:0}
+code,samp{font-family:var(--mono)}:not(pre)>code{font-size:.89em;overflow-wrap:anywhere;color:#b2d2ff;background:#18283d;border-radius:4px;padding:.1em .28em}
+aside{border-left:3px solid var(--mint);padding:17px 22px;background:#10272b;border-radius:0 9px 9px 0;font-size:16px;margin:25px 0}aside b{color:var(--mint);display:block;margin-bottom:3px}
+table{border-spacing:0;width:100%;font-size:15px;line-height:1.6;border:1px solid var(--edge);border-radius:10px;overflow:hidden;margin:25px 0 18px;table-layout:fixed}
+caption{text-align:left;font-size:16px;color:var(--ink);font-weight:650;margin-bottom:12px}th,td{text-align:left;padding:14px 17px;vertical-align:top;overflow-wrap:anywhere}th{color:#d2e2f8;background:#17263a}td{border-top:1px solid var(--edge)}th:first-child,td:first-child{width:32%;color:var(--ink);font-weight:560}td+td,th+th{border-left:1px solid var(--edge)}
+ol{padding-left:24px}li{padding-left:7px;margin-bottom:15px}li::marker{color:var(--mint);font-weight:650}
+.lab{margin:25px 0;border-radius:12px;border:1px solid #304058;overflow:hidden;background:#080f19}
+.bar{background:#152336;border-bottom:1px solid var(--edge);padding:9px 14px 9px 18px;color:#b9cde2;font-size:11px}.bar button{display:flex;gap:7px;align-items:center;border:1px solid #425876;background:#1d3046;border-radius:7px;padding:8px 12px;color:var(--ink);font:600 13px system-ui;cursor:pointer}.bar button:hover{border-color:var(--mint);color:var(--mint)}
+pre{font:14px/1.67 var(--mono);margin:0;overflow:auto;padding:20px;color:#d5e4fb;tab-size:4}pre:focus-visible{outline-offset:-3px}
+.result{border-top:1px solid var(--edge);background:#0d1c25;padding:16px 20px}.result small{color:var(--mint);font-size:11px}.result samp{display:block;white-space:pre-wrap;font-size:14px;line-height:1.65;margin-top:6px;overflow-wrap:anywhere}
+details{border-bottom:1px solid var(--edge)}summary{padding:17px 24px 17px 0;font-weight:600;cursor:pointer;line-height:1.5}summary::marker{color:var(--mint)}details p:last-child{margin:0 0 19px}
+.refs a,.resources a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;gap:16px;font-size:16px;border-bottom:1px solid var(--edge);padding:14px 0;line-height:1.5}.refs span,.resources span{color:var(--dim);font-size:14px;text-align:right}.resources p,.foot{font-size:14px;color:var(--dim)}.resources .primary{display:inline-flex;border:0;border-radius:8px;padding:12px 17px;background:var(--mint);color:#0b2425;font-weight:700;margin:0 0 10px}.primary:hover{background:#9af3da}.foot{border-top:1px solid var(--edge);padding:25px 0 40px}
+@media(max-width:940px){.hero .wrap{grid-template-columns:1.4fr 1fr;gap:4%}.layout{grid-template-columns:100%;gap:0;max-width:760px;padding-top:32px}.toc{position:static;margin-bottom:36px;display:flex;flex-wrap:wrap;gap:6px 12px}.toc strong{width:100%;margin:0 0 5px}.toc a{padding:6px 6px 6px 0;border:none;gap:6px;font-size:13px}}
+@media(max-width:730px){.hero .wrap{display:block;padding:38px 0 30px}.brand span,.series span{display:none}header .wrap{min-height:64px}.diagram{margin:27px 0 0;max-width:420px}.diagram svg{max-height:215px}.eyebrow{font-size:11px;letter-spacing:1px}.facts{gap:6px 10px}.facts span+span:before{margin-right:3px}h1{font-size:clamp(32px,8.7vw,43px)}body{font-size:16px}th,td{padding:11px;font-size:14px}th:first-child,td:first-child{width:34%}pre{padding:15px;font-size:13px}.refs a,.resources a{display:block}.refs span,.resources span{display:block;text-align:left;margin-top:4px}.bar{letter-spacing:.5px}.toc{gap:3px 12px}.toc a{padding:5px 0}aside{padding:15px}section+section{padding-top:30px;margin-top:34px}.layout{padding-bottom:40px}.series a{width:34px;height:34px}.foot{font-size:12px}}
+</style>
+</head><body id="top">
+<a href="#guide" class="skip">Skip to guide</a>
+<header><div class="wrap"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M2 10L16 3L30 10L16 17Z" stroke="#6ce4c3"/><path d="M2 16L16 23L30 16M2 22L16 29L30 22" stroke="#96bfff"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav class="series" aria-label="Batch 3 guides"><span>MCP series</span><a href="mcp-security-cost-p03-a.html" aria-label="Image identity" aria-current="page">A</a><a href="mcp-security-cost-p03-b.html" aria-label="Stdio isolation">B</a><a href="mcp-security-cost-p03-c.html" aria-label="Prompt caching">C</a></nav></div></header>
+<main><div class="hero"><div class="wrap"><div><div class="eyebrow">03A &nbsp; / &nbsp; Supply-chain security</div>
+<h1>Why a pinned MCP image runs different code on ARM</h1><p>The same release passes on an x86 runner and fails on ARM. Before you replace the pin, check which image each worker actually started.</p>
+<div class="facts"><span><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#6ce4c3" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M5 9L8 12L13 6"/></svg>2 tested examples</span><span>Python + SQLite</span></div></div>
+<figure class="diagram"><figcaption>Image resolution<span>Fig. 03A</span></figcaption><svg role="img" aria-label="One pinned index, two platform manifests" viewBox="0 0 380 218"><rect x="115" y="24" width="150" height="40" rx="8" fill="#142639" stroke="#98c1ff"/><text x="190.0" y="49" fill="#98c1ff" text-anchor="middle" font-size="14">OCI index</text><path d="M190 64V90H98V117M190 90H282V117" stroke="#98c1ff" fill="none" stroke-width="1.6" stroke-linejoin="round"/><path d="M94 112L98 117L102 112M278 112L282 117L286 112" stroke="#98c1ff" fill="none" stroke-width="1.6" stroke-linejoin="round"/><rect x="22" y="117" width="152" height="40" rx="8" fill="#142639" stroke="#98c1ff"/><text x="98.0" y="142" fill="#98c1ff" text-anchor="middle" font-size="14">linux/amd64</text><rect x="206" y="117" width="152" height="40" rx="8" fill="#142639" stroke="#6ce4c3"/><text x="282.0" y="142" fill="#6ce4c3" text-anchor="middle" font-size="14">linux/arm64</text><text x="98" y="184" fill="#98c1ff" text-anchor="middle" font-size="13">Manifest A</text><text x="282" y="184" fill="#6ce4c3" text-anchor="middle" font-size="13">Manifest B</text></svg></figure></div></div>
+<div class="wrap layout"><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#triage"><span>01</span>Identify the pinned object</a><a href="#resolve"><span>02</span>Reproduce a selection failure</a><a href="#fleet"><span>03</span>Find the affected workers</a><a href="#recover"><span>04</span>Restore a reviewed release</a><a href="#faq"><span>05</span>Frequently asked questions</a><a href="#references"><span>06</span>Primary references</a><a href="#resources"><span>07</span>Optional tools and kits</a></nav>
+<article id="guide" aria-label="Why a pinned MCP image runs different code on ARM"><section class="chapter" id="triage"><div class="num">01 / 07</div><h2>Identify the pinned object</h2>
+<p>A document-search tool disappears from <code>tools/list</code> after a worker moves to ARM. The deployment still shows the approved digest. Start with the media type of that digest. An OCI image index can point to several manifests, each describing a different build. Two workers can agree on the index and legitimately run different binaries.</p>
+<aside><b>First decision</b>Hold the affected worker if you cannot trace its running manifest to an approved platform entry. A different digest on another architecture alone does not establish tampering.</aside>
+<p>Take the failed instance out of the request path before an automatic restart erases its evidence. Record its immutable workload ID, start time, runtime version, repository, requested reference, effective platform and observed digest with media type. Use runtime inspection from the same instance. A fresh registry lookup of a moving tag can describe a later release.</p>
+<table><caption>Which two values can you compare?</caption><thead><tr><th>Observed object</th><th>Correct comparison</th></tr></thead><tbody>
+<tr><td>Image index</td><td>Compare its original bytes with the reviewed index digest. Inspect its platform descriptors next.</td></tr>
+<tr><td>Image manifest</td><td>Compare with the selected child descriptor. A direct manifest pin needs no index lookup.</td></tr>
+<tr><td>Image configuration</td><td>Follow the manifest’s config descriptor. Some runtime image IDs refer to this separate object.</td></tr>
+<tr><td>Tag or tool version</td><td>Use as a search clue only. Neither identifies the bytes that ran.</td></tr>
+</tbody></table></section>
+<section class="chapter" id="resolve"><div class="num">02 / 07</div><h2>Reproduce a selection failure</h2>
+<p>Start from an independently reviewed index. Verify its bytes against the pin before parsing its entries. Match the target OS, architecture and applicable variant, including any explicit platform override. Check that the chosen descriptor has the expected manifest media type. Then compare the fetched child’s byte count and digest with that descriptor.</p>
+<p>This Python 3 lab models just the selection and byte checks. It uses two equal-length byte strings as stand-ins for manifest bodies. The list represents an already trusted, flat Linux index with no variants. It neither downloads nor starts an image.</p>
+<figure class="lab"><figcaption class="bar">Python 3.12 · Lab 01<button class="copy" type="button" data-target="a1" aria-controls="a1"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 14H3V2H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="a1" class="language-python">from hashlib import sha256
+
+def digest(blob):
+    return "sha256:" + sha256(blob).hexdigest()
+
+def entry(arch, blob):
+    return {"platform": {"os": "linux", "architecture": arch},
+            "digest": digest(blob), "size": len(blob)}
+
+arm = b"arm64 manifest fixture"
+x86 = b"amd64 manifest fixture"
+index = [entry("amd64", x86), entry("arm64", arm)]
+
+def check(rows, received):
+    target = {"os": "linux", "architecture": "arm64"}
+    hits = [row for row in rows if row["platform"] == target]
+    if len(hits) != 1:
+        return "hold: platform match count " + str(len(hits))
+    ref = hits[0]
+    if len(received) != ref["size"]:
+        return "hold: size"
+    if digest(received) != ref["digest"]:
+        return "hold: digest"
+    return "match"
+
+print(check(index, arm))
+print(check(index, x86))
+print(check(index, arm + b"\n"))
+print(check(index[:1], arm))
+print(check(index + [index[1]], arm))</code></pre>
+<div class="result"><small>Observed output</small><samp>match
+hold: digest
+hold: size
+hold: platform match count 0
+hold: platform match count 2</samp></div></figure>
+<p>The second call substitutes x86 bytes of the right length. Only the digest check catches the swap. The third adds a newline to the right bytes, so the size check fails first. For registry evidence, retain the exact manifest body. Parsing and reserializing JSON can change whitespace or key order and produce a misleading mismatch.</p>
+<h3>When the match count is surprising</h3>
+<p>A zero can mean an absent build or a platform normalization problem. For example, a runtime may treat an omitted ARM variant as a default. Resolve that convention using the runtime’s documented behavior. If several descriptors match, OCI recommends the first match. This lab deliberately holds ambiguous selections for review. A production resolver also needs to handle nested indexes and exclude non-runnable attestations from executable candidates.</p></section>
+<section class="chapter" id="fleet"><div class="num">03 / 07</div><h2>Find the affected workers</h2>
+<p>Join the inventory to release policy on <em>both</em> the index and the effective platform. A lookup by child alone would clear cedar, whose child happens to be familiar even though its parent was never reviewed. An inner join would hide cedar entirely.</p>
+<p>Run this statement in SQLite. The aliases i7, m1 and m2 keep the fixture readable. Store full algorithm-qualified digests in production, partition policy by repository and release, and enforce one non-null approved child per policy key before joining.</p>
+<figure class="lab"><figcaption class="bar">SQLite 3 · Lab 02<button class="copy" type="button" data-target="a2" aria-controls="a2"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 14H3V2H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="a2" class="language-sql">WITH approved(idx, platform, child) AS (
+  VALUES ('i7','linux/amd64','m1'),
+         ('i7','linux/arm64','m2')
+), observed(worker, idx, platform, child) AS (
+  VALUES ('alpha','i7','linux/amd64','m1'),
+         ('bravo','i7','linux/arm64','m1'),
+         ('cedar','i8','linux/arm64','m2'),
+         ('delta','i7','linux/arm64',NULL)
+)
+SELECT o.worker,
+       CASE WHEN a.idx IS NULL THEN 'unapproved pair'
+            WHEN o.child IS NULL THEN 'no evidence'
+            WHEN a.child &lt;&gt; o.child THEN 'wrong child'
+            ELSE 'match' END AS verdict
+FROM observed AS o
+LEFT JOIN approved AS a
+  ON a.idx = o.idx AND a.platform = o.platform
+ORDER BY o.worker;</code></pre>
+<div class="result"><small>Observed output</small><samp>alpha|match
+bravo|wrong child
+cedar|unapproved pair
+delta|no evidence</samp></div></figure>
+<p>Bravo has positive evidence of a mismatch. Delta lacks an observation. Keep those incident queues separate. Retry evidence collection for delta and check the runtime’s object type before treating bravo as a confirmed supply-chain incident. To find workers absent from telemetry altogether, start with the scheduler’s expected roster and left join observations by instance ID.</p></section>
+<section class="chapter" id="recover"><div class="num">04 / 07</div><h2>Restore a reviewed release</h2>
+<ol><li><strong>Quarantine the exact tuple.</strong> Stop new placements of the disputed build. Preserve the index, manifest, scheduler event and runtime inspection record in restricted storage. Do not approve a new digest just because it restores service.</li>
+<li><strong>Verify origin separately.</strong> Check the signed subject, expected publisher and build workflow against release policy. Confirm whether evidence covers the index, individual children or both. Matching bytes alone cannot establish who approved them.</li>
+<li><strong>Roll back on the affected platform.</strong> Redeploy a previously approved index and platform pair or an explicitly approved child for that architecture. Recreate the worker and collect a fresh observation. Keep the original pin in the incident record.</li>
+<li><strong>Test the MCP boundary.</strong> With the same test identity and feature flags, initialize a new session, follow every page of the tool listing and compare the sorted names and schemas with the approved build. Exercise one read-only fixture and compare its result.</li></ol>
+<aside><b>Exit condition</b>Every expected worker has one matching observation and the read-only smoke test passes on each supported platform. If identity matches but behavior still differs, compare mounts, entrypoint overrides and native dependency versions before reopening traffic.</aside></section>
+<section class="chapter" id="faq"><div class="num">05 / 07</div><h2>Frequently asked questions</h2><details><summary>Should I pin the child manifest instead of the index?</summary><p>A child pin is useful for a single-platform deployment. A multi-platform rollout can pin the index and maintain an approved mapping for each target. A child built for one architecture may fail on another.</p></details><details><summary>Can I compare a local image ID directly with the index digest?</summary><p>Only if the runtime documents that ID as the same index object. A config digest and a child manifest digest identify different objects. Follow the descriptor chain before comparing values.</p></details><details><summary>Does a correct manifest prove the server is safe?</summary><p>It establishes identity relative to the trusted descriptor. It cannot rule out a compromised build, a replaced mounted executable or a runtime policy change. Review origin and runtime configuration separately.</p></details></section>
+<section class="refs" id="references"><div class="num">06 / 07</div><h2>Primary references</h2><a href="https://github.com/opencontainers/image-spec/blob/main/image-index.md">OCI image index ↗<span>Platform selection and variants</span></a><a href="https://github.com/opencontainers/image-spec/blob/main/descriptor.md">OCI content descriptors ↗<span>Digest and size verification</span></a><a href="https://docs.docker.com/build/building/multi-platform/">Docker multi-platform builds ↗<span>Image layouts and host selection</span></a></section>
+<section class="resources" id="resources"><div class="num">07 / 07</div><h2>Optional tools and kits</h2><p>All diagnostics above are self-contained examples. The free tool directory and separate Gumroad products below are optional.</p>
+<a class="primary" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-a-tools">Explore StackCheck tools ↗</a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-a-wahvap">CLAUDE.md &amp; agent memory kit ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-a-xrsiz">FFmpeg clean-export &amp; hook pacing kit ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-a-ayazln">ShortForge video preflight CLI ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-a-mskxvc">Payment ledger &amp; AI-credit billing kit ↗<span>Gumroad</span></a></section>
+</article></div></main>
+<footer class="wrap foot"><span>StackCheck &nbsp; / &nbsp; MCP 03A</span><a href="#top">Back to top ↑</a></footer>
+<script>const nav = [...document.querySelectorAll(".toc a")];
+function trackSection(){
+  let active = nav[0];
+  for (const link of nav) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top < 120) active = link;
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 3) active = nav.at(-1);
+  for (const link of nav) link.classList.toggle("current",link === active);
+}
+trackSection();
+addEventListener("scroll",trackSection,{passive:true});
+addEventListener("resize",trackSection);
+for (const button of document.querySelectorAll(".copy")) {
+  let timer;
+  button.addEventListener("click", async () => {
+    const code = document.getElementById(button.dataset.target);
+    const state = button.querySelector("span");
+    clearTimeout(timer);
+    let copied = false;
+    try { await navigator.clipboard.writeText(code.textContent); copied = true; }
+    catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand("copy"); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    state.textContent = copied ? "Copied" : "Selected · copy manually";
+    timer = setTimeout(() => state.textContent = "Copy",2400);
+  });
+}
+</script>
+</body></html>

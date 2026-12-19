@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why smaller MCP tool schemas can miss the prompt cache</title>
+<meta name="description" content="Measure how a reordered MCP tool catalog breaks a shared token prefix. Use SQLite to compare cached and uncached input costs before rolling out compression.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-c.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-c.html#guide", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-c.html", "headline": "Why smaller MCP tool schemas can miss the prompt cache", "description": "Measure how a reordered MCP tool catalog breaks a shared token prefix. Use SQLite to compare cached and uncached input costs before rolling out compression.", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Token schema compression", "proficiencyLevel": "Expert", "citation": ["https://modelcontextprotocol.io/specification/2025-11-25/server/tools", "https://developers.openai.com/api/docs/guides/prompt-caching", "https://platform.claude.com/docs/en/build-with-claude/prompt-caching", "https://github.com/openai/tiktoken"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-c.html#faq", "mainEntity": [{"@type": "Question", "name": "Does sorting JSON keys stabilize the tool list?", "acceptedAnswer": {"@type": "Answer", "text": "No. Object keys and array elements follow separate ordering rules. Sort the final tool array by a stable, unique key after authorization and name resolution. Do not recursively sort arrays inside parameter schemas."}}, {"@type": "Question", "name": "Why might a stable prefix still produce zero cached input?", "acceptedAnswer": {"@type": "Answer", "text": "The request may fall below an eligibility threshold, arrive after eviction or differ in model settings or earlier instructions. Verify the provider’s cache mode and usage fields with a repeated control request."}}, {"@type": "Question", "name": "Should I keep removed tools visible to improve cache reuse?", "acceptedAnswer": {"@type": "Answer", "text": "No. Rebuild the authorized list when access changes. Accept the cold request and enforce authorization again when dispatching the call."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#111e2d;--edge:#29394d;--ink:#f2f6fc;--body:#c6d2e0;--dim:#9bafc5;--mint:#6ce4c3;--blue:#96bfff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.74 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+.wrap{width:min(1140px,90%);margin:auto}a{color:var(--blue);text-underline-offset:4px}a:hover{color:var(--mint)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.skip{position:absolute;left:10px;top:-120px;padding:10px;background:var(--panel);z-index:5}.skip:focus{top:10px}
+header{border-bottom:1px solid var(--edge)}header .wrap,.brand,.series,.facts,.bar,.foot{display:flex;align-items:center}
+header .wrap,.bar,.foot{justify-content:space-between}
+header .wrap{min-height:72px}.brand{font-size:20px;font-weight:730;color:var(--ink);gap:10px;letter-spacing:-.65px}.brand span{margin-left:9px;padding-left:18px;border-left:1px solid #344359;color:var(--dim);font-size:14px;letter-spacing:0;font-weight:500}
+.series{gap:6px}.series span,.eyebrow,.toc strong,.num,.bar,.lab small,.diagram figcaption,.kicker{font:600 12px/1.5 var(--mono);letter-spacing:1.35px;text-transform:uppercase}
+.series span{margin-right:9px;color:var(--dim)}.series a{display:grid;place-items:center;text-decoration:none;width:36px;height:36px;border:1px solid var(--edge);border-radius:8px;font:600 14px var(--mono);color:var(--body)}
+.series a:hover,.series a[aria-current]{background:#14332f;color:var(--mint);border-color:#38665f}
+.hero{background:linear-gradient(108deg,#111f30,#101a28 65%,#111f30);border-bottom:1px solid var(--edge)}
+.hero .wrap{display:grid;grid-template-columns:1.7fr 1fr;gap:6%;align-items:center;padding:59px 0 55px}
+.eyebrow,.num,.kicker{color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:11px}.eyebrow:before{content:"";width:26px;height:2px;background:var(--mint)}
+h1,h2,h3,b,strong,summary{color:var(--ink)}
+h1{font-size:clamp(38px,3.65vw,55px);line-height:1.1;letter-spacing:-.044em;margin:19px 0;text-wrap:balance}
+.hero p{font-size:clamp(17px,1.4vw,19px);line-height:1.58;margin:0;max-width:620px}
+.facts{flex-wrap:wrap;gap:8px 17px;font-size:13px;color:var(--dim);margin-top:24px}.facts span{display:flex;align-items:center;gap:7px}.facts span+span:before{content:"";width:4px;height:4px;border-radius:50%;background:#63809b;margin-right:10px}
+.diagram{margin:0;background:radial-gradient(#243346 0.85px,transparent 1px) 0 0/15px 15px,#0b1623;border:1px solid #304158;border-radius:14px;overflow:hidden}
+.diagram figcaption{color:var(--dim);padding:14px 19px;border-bottom:1px solid var(--edge);background:#132135;font-size:11px;display:flex;justify-content:space-between}
+.diagram svg{display:block;width:100%;height:auto;font:500 14px var(--mono)}
+.layout{display:grid;grid-template-columns:23% minmax(0,758px);gap:6%;align-items:start;padding:54px 0 70px}
+.toc{position:sticky;top:34px}.toc strong{display:block;margin-bottom:17px;color:var(--dim)}.toc a{display:flex;gap:12px;font-size:14px;line-height:1.45;padding:10px 0 10px 14px;border-left:2px solid var(--edge);text-decoration:none;color:var(--dim)}
+.toc a span{font:12px/1.7 var(--mono);color:#849cb9}.toc a:hover,.toc a.current,.toc a.current span{color:var(--mint);border-color:var(--mint)}
+article,section{min-width:0}section{scroll-margin-top:24px}section+section{border-top:1px solid var(--edge);padding-top:39px;margin-top:44px}
+h2{font-size:clamp(26px,2.25vw,33px);letter-spacing:-.032em;line-height:1.24;margin:8px 0 19px}h3{font-size:21px;line-height:1.4;letter-spacing:-.015em;margin:28px 0 12px}
+p{margin:0 0 19px}p:last-child{margin-bottom:0}
+code,samp{font-family:var(--mono)}:not(pre)>code{font-size:.89em;overflow-wrap:anywhere;color:#b2d2ff;background:#18283d;border-radius:4px;padding:.1em .28em}
+aside{border-left:3px solid var(--mint);padding:17px 22px;background:#10272b;border-radius:0 9px 9px 0;font-size:16px;margin:25px 0}aside b{color:var(--mint);display:block;margin-bottom:3px}
+table{border-spacing:0;width:100%;font-size:15px;line-height:1.6;border:1px solid var(--edge);border-radius:10px;overflow:hidden;margin:25px 0 18px;table-layout:fixed}
+caption{text-align:left;font-size:16px;color:var(--ink);font-weight:650;margin-bottom:12px}th,td{text-align:left;padding:14px 17px;vertical-align:top;overflow-wrap:anywhere}th{color:#d2e2f8;background:#17263a}td{border-top:1px solid var(--edge)}th:first-child,td:first-child{width:32%;color:var(--ink);font-weight:560}td+td,th+th{border-left:1px solid var(--edge)}
+ol{padding-left:24px}li{padding-left:7px;margin-bottom:15px}li::marker{color:var(--mint);font-weight:650}
+.lab{margin:25px 0;border-radius:12px;border:1px solid #304058;overflow:hidden;background:#080f19}
+.bar{background:#152336;border-bottom:1px solid var(--edge);padding:9px 14px 9px 18px;color:#b9cde2;font-size:11px}.bar button{display:flex;gap:7px;align-items:center;border:1px solid #425876;background:#1d3046;border-radius:7px;padding:8px 12px;color:var(--ink);font:600 13px system-ui;cursor:pointer}.bar button:hover{border-color:var(--mint);color:var(--mint)}
+pre{font:14px/1.67 var(--mono);margin:0;overflow:auto;padding:20px;color:#d5e4fb;tab-size:4}pre:focus-visible{outline-offset:-3px}
+.result{border-top:1px solid var(--edge);background:#0d1c25;padding:16px 20px}.result small{color:var(--mint);font-size:11px}.result samp{display:block;white-space:pre-wrap;font-size:14px;line-height:1.65;margin-top:6px;overflow-wrap:anywhere}
+details{border-bottom:1px solid var(--edge)}summary{padding:17px 24px 17px 0;font-weight:600;cursor:pointer;line-height:1.5}summary::marker{color:var(--mint)}details p:last-child{margin:0 0 19px}
+.refs a,.resources a{display:flex;align-items:center;justify-content:space-between;text-decoration:none;gap:16px;font-size:16px;border-bottom:1px solid var(--edge);padding:14px 0;line-height:1.5}.refs span,.resources span{color:var(--dim);font-size:14px;text-align:right}.resources p,.foot{font-size:14px;color:var(--dim)}.resources .primary{display:inline-flex;border:0;border-radius:8px;padding:12px 17px;background:var(--mint);color:#0b2425;font-weight:700;margin:0 0 10px}.primary:hover{background:#9af3da}.foot{border-top:1px solid var(--edge);padding:25px 0 40px}
+@media(max-width:940px){.hero .wrap{grid-template-columns:1.4fr 1fr;gap:4%}.layout{grid-template-columns:100%;gap:0;max-width:760px;padding-top:32px}.toc{position:static;margin-bottom:36px;display:flex;flex-wrap:wrap;gap:6px 12px}.toc strong{width:100%;margin:0 0 5px}.toc a{padding:6px 6px 6px 0;border:none;gap:6px;font-size:13px}}
+@media(max-width:730px){.hero .wrap{display:block;padding:38px 0 30px}.brand span,.series span{display:none}header .wrap{min-height:64px}.diagram{margin:27px 0 0;max-width:420px}.diagram svg{max-height:215px}.eyebrow{font-size:11px;letter-spacing:1px}.facts{gap:6px 10px}.facts span+span:before{margin-right:3px}h1{font-size:clamp(32px,8.7vw,43px)}body{font-size:16px}th,td{padding:11px;font-size:14px}th:first-child,td:first-child{width:34%}pre{padding:15px;font-size:13px}.refs a,.resources a{display:block}.refs span,.resources span{display:block;text-align:left;margin-top:4px}.bar{letter-spacing:.5px}.toc{gap:3px 12px}.toc a{padding:5px 0}aside{padding:15px}section+section{padding-top:30px;margin-top:34px}.layout{padding-bottom:40px}.series a{width:34px;height:34px}.foot{font-size:12px}}
+</style>
+</head><body id="top">
+<a href="#guide" class="skip">Skip to guide</a>
+<header><div class="wrap"><div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5"><path d="M2 10L16 3L30 10L16 17Z" stroke="#6ce4c3"/><path d="M2 16L16 23L30 16M2 22L16 29L30 22" stroke="#96bfff"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav class="series" aria-label="Batch 3 guides"><span>MCP series</span><a href="mcp-security-cost-p03-a.html" aria-label="Image identity">A</a><a href="mcp-security-cost-p03-b.html" aria-label="Stdio isolation">B</a><a href="mcp-security-cost-p03-c.html" aria-label="Prompt caching" aria-current="page">C</a></nav></div></header>
+<main><div class="hero"><div class="wrap"><div><div class="eyebrow">03C &nbsp; / &nbsp; Token schema compression</div>
+<h1>Why smaller MCP tool schemas can miss the prompt cache</h1><p>The tool list got shorter, but cached input fell after the release. Check whether your adapter changes the order of tools between requests.</p>
+<div class="facts"><span><svg width="17" height="17" viewBox="0 0 18 18" fill="none" stroke="#6ce4c3" stroke-width="1.6" aria-hidden="true"><circle cx="9" cy="9" r="7"/><path d="M5 9L8 12L13 6"/></svg>2 tested examples</span><span>Python + SQLite</span></div></div>
+<figure class="diagram"><figcaption>Shared prefix · 32 tools<span>Fig. 03C</span></figcaption><svg role="img" aria-label="The same compact list shares 7 leading tokens when rotated and 1,411 when stable" viewBox="0 0 380 218"><text x="26" y="38" fill="#98c1ff" text-anchor="start" font-size="15">Rotated</text><text x="354" y="38" fill="#98c1ff" text-anchor="end" font-size="14">7 tokens</text><text x="26" y="112" fill="#6ce4c3" text-anchor="start" font-size="15">Stable</text><text x="354" y="112" fill="#6ce4c3" text-anchor="end" font-size="14">1,411 tokens</text><rect x="26" y="51" width="328" height="20" rx="4" fill="#223349"/><rect x="26" y="51" width="1.63" height="20" rx="4" fill="#98c1ff"/><rect x="26" y="125" width="328" height="20" rx="4" fill="#223349"/><rect x="26" y="125" width="328" height="20" rx="4" fill="#6ce4c3"/><text x="26" y="184" fill="#6ce4c3" text-anchor="start" font-size="14">Same length · different order</text></svg></figure></div></div>
+<div class="wrap layout"><nav class="toc" aria-label="On this page"><strong>On this page</strong><a href="#triage"><span>01</span>Locate the first difference</a><a href="#measure"><span>02</span>Measure shared prefix tokens</a><a href="#cost"><span>03</span>Compare effective input cost</a><a href="#recover"><span>04</span>Stabilize the tool catalog</a><a href="#faq"><span>05</span>Frequently asked questions</a><a href="#references"><span>06</span>Primary references</a><a href="#resources"><span>07</span>Optional tools and kits</a></nav>
+<article id="guide" aria-label="Why smaller MCP tool schemas can miss the prompt cache"><section class="chapter" id="triage"><div class="num">01 / 07</div><h2>Locate the first difference</h2>
+<p>A reporting assistant fans out discovery across several MCP servers. A new adapter minifies the tool definitions and appends each server’s results as soon as they arrive. Two requests now contain the same 32 tools in different orders. A dashboard that tracks only the size of the list declares success while input cost rises.</p>
+<aside><b>First decision</b>Capture two consecutive requests for the same test principal and catalog revision. Compare the ordered definitions at the final model adapter. Sorting a diagnostic copy before comparing it can erase the evidence.</aside>
+<p>Discovery and inference have different boundaries. MCP returns pages of tools. The host filters them by access, resolves names, converts schemas and may build a new array for the provider. A reusable prompt prefix depends on the content and settings the provider renders. A smaller discovery response alone cannot tell you how much input will be reused.</p>
+<table><caption>Read the first divergence before changing the cache</caption><thead><tr><th>Observed difference</th><th>Next check</th></tr></thead><tbody>
+<tr><td>Same names, different order</td><td>Look for completion-order merges, unstable pagination or a ranking step that shuffles the entire catalog.</td></tr>
+<tr><td>Same order, different fields</td><td>Compare schema revisions, generated timestamps, localized descriptions and adapter defaults.</td></tr>
+<tr><td>Different visible names</td><td>Check permissions and capability changes first. A legitimate change in access must survive optimization.</td></tr>
+<tr><td>Identical tools, few hits</td><td>Check the model, other prefix settings, eligible cache boundaries, minimum length and time between requests.</td></tr>
+</tbody></table></section>
+<section class="chapter" id="measure"><div class="num">02 / 07</div><h2>Measure shared prefix tokens</h2>
+<p>This Python 3 experiment uses tiktoken 0.14.0 and the <code>o200k_base</code> vocabulary. The first use may fetch the vocabulary if it is absent from the local cache. Each synthetic tool reads a numbered report. The second request moves the first tool to the end, as if its server finished last.</p>
+<p>The three rows compare pairs of requests. The original pair retains spaces and a fixed order. The rotated pair removes spaces and changes order. The stable pair keeps compact formatting and restores a deterministic order. No request goes to a model.</p>
+<figure class="lab"><figcaption class="bar">Python 3.12 · Lab 01<button class="copy" type="button" data-target="c1" aria-controls="c1"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 14H3V2H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="c1" class="language-python">import json
+import tiktoken
+
+enc = tiktoken.get_encoding("o200k_base")
+schema = {"type": "object", "additionalProperties": False,
+          "properties": {"day": {"type": "string"}},
+          "required": ["day"]}
+tools = [{"name": f"report_{i:02d}", "inputSchema": schema,
+          "description": f"Read report {i:02d} for a UTC day."}
+         for i in range(32)]
+rotated = tools[1:] + tools[:1]
+
+def encode(rows, compact):
+    sep = (",", ":") if compact else (", ", ": ")
+    return enc.encode(json.dumps(rows, sort_keys=True, separators=sep))
+
+def compare(label, left, right, compact):
+    a, b = encode(left, compact), encode(right, compact)
+    prefix = 0
+    for x, y in zip(a, b):
+        if x != y:
+            break
+        prefix += 1
+    print(label, len(a), len(b), prefix)
+
+compare("original", tools, tools, False)
+compare("rotated", tools, rotated, True)
+stable = sorted(rotated, key=lambda t: t["name"])
+compare("stable", tools, stable, True)</code></pre>
+<div class="result"><small>Observed output</small><samp>original 1794 1794 1794
+rotated 1411 1411 7
+stable 1411 1411 1411</samp></div></figure>
+<p>The columns are <strong>variant, first length, second length and shared leading tokens</strong>. Compact serialization removes 383 tokens from each list. Both compact lists have 1,411 tokens, yet only seven match at the start of the rotated pair. Restoring order recovers the entire local prefix. Sorting JSON object keys alone leaves array order untouched.</p>
+<h3>Where this measurement stops</h3>
+<p>These are exact token counts for the serialized fixture. A provider can parse and reformat the JSON, so the whitespace savings may disappear before inference. A seven-token match in the tool array also does not imply seven billed cache hits. The provider may prepend instructions, use a different tokenizer or only reuse prefixes at eligible boundaries. Use its reported usage for the cost comparison.</p></section>
+<section class="chapter" id="cost"><div class="num">03 / 07</div><h2>Compare effective input cost</h2>
+<p>Export one record per model attempt, including the cold request. Keep a pseudonymous experiment ID, variant, model revision, total input tokens and cached input tokens. Do not log request bodies. Confirm the provider’s accounting semantics before using the query. Here, total input <em>includes</em> cached input and each request has exactly one row.</p>
+<p>This SQLite fixture uses invented full-request usage, independent of the tokenizer lab. Assign one cost unit to each uncached token and 0.25 units to each cache read. These weights illustrate the calculation and carry no claim about a provider’s prices. The first request in every group is cold.</p>
+<figure class="lab"><figcaption class="bar">SQLite 3 · Lab 02<button class="copy" type="button" data-target="c2" aria-controls="c2"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 14H3V2H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0"><code id="c2" class="language-sql">WITH usage(variant, request_id, input_tokens, cached) AS (
+  VALUES ('original', 1, 2400, 0),
+         ('original', 2, 2400, 2048),
+         ('original', 3, 2400, 2048),
+         ('rotated',  1, 2000, 0),
+         ('rotated',  2, 2000, 0),
+         ('rotated',  3, 2000, 0),
+         ('stable',   1, 2000, 0),
+         ('stable',   2, 2000, 1664),
+         ('stable',   3, 2000, 1664)
+), totals AS (
+  SELECT variant, sum(input_tokens) AS total,
+         sum(cached) AS hits, count(*) AS requests
+  FROM usage
+  GROUP BY variant
+)
+SELECT variant, total, hits,
+       round((total - hits + 0.25 * hits) / requests, 1)
+         AS units_per_request
+FROM totals
+ORDER BY units_per_request;</code></pre>
+<div class="result"><small>Observed output</small><samp>stable|6000|3328|1168.0
+original|7200|4096|1376.0
+rotated|6000|0|2000.0</samp></div></figure>
+<p>Read each row as <strong>variant, total input, cached input and average cost units per request</strong>. The rotated version uses 1,200 fewer input tokens across three calls than the original, but its average rises from 1,376 to 2,000 units. The stable version uses the same input volume as the rotated one and averages 1,168 units.</p>
+<p>Before substituting live data, reject duplicate request IDs and records where the cached count is missing, negative or greater than total input. If the provider reports reads and writes separately from ordinary input, price each category once. Separate cache-write premiums, output and retries when comparing cost per completed task. A cheap attempt that fails twice can still lose.</p></section>
+<section class="chapter" id="recover"><div class="num">04 / 07</div><h2>Stabilize the tool catalog</h2>
+<ol><li><strong>Collect the authorized snapshot.</strong> Finish pagination across eligible servers and filter for the caller. Keep server identity with each name. Detect duplicate exposed names before sorting and resolve collisions with a stable mapping to the correct server.</li>
+<li><strong>Make the merge reproducible.</strong> Use a fixed server order and persistent tool key or sort by unique final names. Preserve meaningful array order inside schemas and retain descriptions that distinguish similar tools. Recheck tool selection on a fixed task set after reordering.</li>
+<li><strong>Invalidate on real changes.</strong> Rebuild after a supported list-change notification, a permission change or a new adapter revision. Keep authorization checks on every call. Never expose a broader catalog just to extend a shared prefix.</li>
+<li><strong>Run paired trials.</strong> Compare the old and new adapter with the same model, cache mode, identity, prompt history and request spacing. Separate cold starts from warm runs. Record cache reads, accepted tool calls, retries and total cost per successful task.</li></ol>
+<aside><b>Exit condition</b>Repeated discovery with unchanged permissions produces the same ordered catalog, the expected tools still run, and usage records show lower cost per completed task. If selection quality drops, restore the prior ordering policy and rebuild from current permissions.</aside></section>
+<section class="chapter" id="faq"><div class="num">05 / 07</div><h2>Frequently asked questions</h2><details><summary>Does sorting JSON keys stabilize the tool list?</summary><p>No. Object keys and array elements follow separate ordering rules. Sort the final tool array by a stable, unique key after authorization and name resolution. Do not recursively sort arrays inside parameter schemas.</p></details><details><summary>Why might a stable prefix still produce zero cached input?</summary><p>The request may fall below an eligibility threshold, arrive after eviction or differ in model settings or earlier instructions. Verify the provider’s cache mode and usage fields with a repeated control request.</p></details><details><summary>Should I keep removed tools visible to improve cache reuse?</summary><p>No. Rebuild the authorized list when access changes. Accept the cold request and enforce authorization again when dispatching the call.</p></details></section>
+<section class="refs" id="references"><div class="num">06 / 07</div><h2>Primary references</h2><a href="https://modelcontextprotocol.io/specification/2025-11-25/server/tools">MCP tools ↗<span>Discovery, pagination and list changes</span></a><a href="https://developers.openai.com/api/docs/guides/prompt-caching">OpenAI prompt caching ↗<span>Prefix matching and tool order</span></a><a href="https://platform.claude.com/docs/en/build-with-claude/prompt-caching">Claude prompt caching ↗<span>Cache boundaries and invalidation</span></a><a href="https://github.com/openai/tiktoken">OpenAI tiktoken ↗<span>Vocabulary and encoding API</span></a></section>
+<section class="resources" id="resources"><div class="num">07 / 07</div><h2>Optional tools and kits</h2><p>All diagnostics above are self-contained examples. The free tool directory and separate Gumroad products below are optional.</p>
+<a class="primary" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-c-tools">Explore StackCheck tools ↗</a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-c-wahvap">CLAUDE.md &amp; agent memory kit ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-c-xrsiz">FFmpeg clean-export &amp; hook pacing kit ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-c-ayazln">ShortForge video preflight CLI ↗<span>Gumroad</span></a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=mcp-security-cost-p03&amp;utm_content=mcp-security-cost-p03-c-mskxvc">Payment ledger &amp; AI-credit billing kit ↗<span>Gumroad</span></a></section>
+</article></div></main>
+<footer class="wrap foot"><span>StackCheck &nbsp; / &nbsp; MCP 03C</span><a href="#top">Back to top ↑</a></footer>
+<script>const nav = [...document.querySelectorAll(".toc a")];
+function trackSection(){
+  let active = nav[0];
+  for (const link of nav) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top < 120) active = link;
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 3) active = nav.at(-1);
+  for (const link of nav) link.classList.toggle("current",link === active);
+}
+trackSection();
+addEventListener("scroll",trackSection,{passive:true});
+addEventListener("resize",trackSection);
+for (const button of document.querySelectorAll(".copy")) {
+  let timer;
+  button.addEventListener("click", async () => {
+    const code = document.getElementById(button.dataset.target);
+    const state = button.querySelector("span");
+    clearTimeout(timer);
+    let copied = false;
+    try { await navigator.clipboard.writeText(code.textContent); copied = true; }
+    catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand("copy"); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    state.textContent = copied ? "Copied" : "Selected · copy manually";
+    timer = setTimeout(() => state.textContent = "Copy",2400);
+  });
+}
+</script>
+</body></html>
