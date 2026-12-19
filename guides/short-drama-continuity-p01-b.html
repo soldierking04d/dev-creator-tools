@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix rushed subtitles with a CPS budget</title>
+<meta name="description" content="Measure reading speed from visible text, then calculate whether a cue can stay longer without crossing a reveal or crowding the next speaker.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-b.html">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOSIgaGVpZ2h0PSIyOSIgdmlld0JveD0iMCAwIDMwIDMwIiBhcmlhLWhpZGRlbj0idHJ1ZSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjYTViNmZmIiBzdHJva2Utd2lkdGg9IjIuMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIgOUwxNSAyTDI4IDlMMTUgMTZaIiBmaWxsPSIjYTViNmZmIiBmaWxsLW9wYWNpdHk9Ii4xNiIvPjxwYXRoIGQ9Ik0yIDE1TDE1IDIyTDI4IDE1TTIgMjFMMTUgMjhMMjggMjEiLz48L3N2Zz4=">
+<style>:root{color-scheme:dark;--bg:#0e1622;--ink:#f0f5fc;--body:#c3cfdf;--muted:#9fadc2;--line:#2a394c;--slate:#141f2e;--accent:#a5b6ff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--body);-webkit-font-smoothing:antialiased}
+.wrap{width:min(1144px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:.22em;text-decoration-thickness:1px}
+a:hover,summary:hover{color:white}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:-100px;padding:8px;background:var(--bg);z-index:1}
+.skip:focus{top:5px}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.tabs,.label,.codehead,.fact,.tool,.foot{display:flex;align-items:center}
+.bar,.foot,.codehead,.tool{justify-content:space-between}
+.bar{min-height:74px}
+.brand{gap:11px;font-weight:740;font-size:19px;color:var(--ink);letter-spacing:-.5px}
+.brand span{font-weight:480;font-size:14px;letter-spacing:0;border-left:1px solid #405069;padding-left:15px;margin-left:4px;color:var(--muted)}
+.tabs{gap:24px}
+.tabs a{text-decoration:none;color:var(--muted);font-size:14px;font-weight:550;display:flex;align-items:center;gap:7px;padding:10px 0}
+.tabs [aria-current],.tabs a:hover{color:var(--accent)}
+.tabs a:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;opacity:0}
+.tabs [aria-current]:before{opacity:1}
+.hero{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:6%;padding:62px 0 54px;border-bottom:1px solid var(--line)}
+.label,.figtop,.index,.codehead,.result small,.foot{font:600 12px/1.5 var(--mono);letter-spacing:1.25px;text-transform:uppercase}
+.label{gap:12px;color:var(--accent)}
+.label:before{content:'';width:24px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(40px,4.1vw,58px);line-height:1.06;letter-spacing:-.045em;margin:20px 0 18px;text-wrap:balance}
+.lead{margin:0;font-size:18px;line-height:1.6;max-width:58ch}
+.fact{gap:10px;margin-top:26px;flex-wrap:wrap;color:var(--muted);font:13px/1.55 var(--mono)}
+.fact b{font-size:13px;font-weight:550;color:var(--ink)}
+.fact b:before{content:'✓';color:var(--accent);margin-right:7px}
+figure{margin:0;border:1px solid #34465c;border-radius:13px;background:#101b29;overflow:hidden}
+.figtop,figcaption{padding:13px 18px}
+.figtop{color:var(--muted);display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.figtop span{color:var(--accent)}
+figure svg{display:block;width:100%;height:auto;background-image:linear-gradient(#22314561 1px,transparent 1px),linear-gradient(90deg,#22314561 1px,transparent 1px);background-size:22px 22px;font:13px var(--mono);fill:var(--body)}
+figcaption{font-size:14px;line-height:1.5;color:var(--body);background:var(--slate);border-top:1px solid var(--line)}
+.layout{display:grid;grid-template-columns:minmax(185px,24%) minmax(0,776px);gap:6%;padding:44px 0 64px}
+aside nav{position:sticky;top:32px}
+.index{color:var(--muted);margin-bottom:15px}
+aside a{display:flex;gap:12px;align-items:baseline;text-decoration:none;font-size:14px;padding:7px 0;color:var(--body)}
+aside a span{font:12px var(--mono);color:var(--muted)}
+aside a:hover,aside a.active,aside a.active span{color:var(--accent)}
+section+section{border-top:1px solid var(--line);margin-top:42px;padding-top:36px}
+h2{font-size:30px;line-height:1.2;letter-spacing:-.035em;margin:0 0 19px}
+h3{font-size:20px;line-height:1.35;letter-spacing:-.015em;margin:29px 0 10px}
+p{margin:0 0 16px}
+ul,ol{padding-left:23px;margin:12px 0 21px}
+li{padding-left:4px;margin-bottom:9px}
+li::marker{color:var(--accent)}
+.note{border-left:3px solid var(--accent);padding:15px 19px;margin:23px 0;background:var(--slate);font-size:16px;border-radius:0 6px 6px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55;margin:24px 0}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{background:#192637;font-size:14px}
+td:first-child{color:var(--ink);width:25%;font-weight:550}
+.codebox{border:1px solid #36465c;background:#080f1a;overflow:hidden;margin:20px 0 22px;border-radius:10px}
+.codehead{padding:9px 15px;background:#192637;font-weight:500;letter-spacing:.5px;color:#c1d0e6}
+button{padding:6px 12px;border:1px solid #465970;border-radius:6px;background:#223247;color:var(--ink);font:500 13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;display:flex;align-items:center;gap:7px;flex-shrink:0}
+button:hover{border-color:var(--accent);color:var(--accent)}
+pre{margin:0;padding:20px;overflow:auto;tab-size:4;color:#d3e6ff;font:14px/1.7 var(--mono)}
+code,samp{font-family:var(--mono)}
+.result{padding:13px 18px 16px;background:#111d2b;border-top:1px solid var(--line);font-size:14px}
+.result small{color:var(--accent);font-size:11px}
+samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600;line-height:1.5}
+summary::marker{color:var(--accent)}
+details p{margin:12px 0 3px}
+.refs{font-size:15px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool{gap:9px;border:1px solid var(--line);border-radius:8px;padding:13px 16px;text-decoration:none;font-size:15px;line-height:1.4;background:var(--slate);color:var(--ink)}
+.tool:first-child{grid-column:1/-1;color:var(--accent)}
+.tool span{color:var(--accent)}
+.tool:hover{border-color:var(--accent)}
+.foot{border-top:1px solid var(--line);padding:25px 0 40px;color:var(--muted);letter-spacing:.7px}
+@media(max-width:900px){.hero{gap:4%;grid-template-columns:1.1fr 1fr;padding:39px 0}.layout{display:block;padding:26px 0 48px}.index{display:none}aside nav{position:static;display:flex;flex-wrap:wrap;gap:4px 19px;margin-bottom:32px}aside a{gap:5px;padding:3px 0}.brand span{display:none}.lead{font-size:16px}}
+@media(max-width:720px){.bar{flex-wrap:wrap;gap:6px;padding:14px 0 5px}.tabs{gap:14px}.tabs a{font-size:13px;gap:4px}.hero{display:block;padding:30px 0}.hero figure{max-width:480px;margin:25px auto 0}.fact{font-size:12px;gap:7px;margin-top:18px}.label{font-size:11px}.tools{grid-template-columns:1fr}h1{font-size:clamp(34px,8vw,46px);margin:15px 0}h2{font-size:26px}body{font-size:16px}.codehead{font-size:11px;padding:8px 10px}pre{font-size:13px;padding:14px}th,td{font-size:14px;padding:10px 7px}td:first-child{width:28%}.foot{font-size:10px}.wrap{width:90%}}
+@media(max-width:520px){.tabs{width:100%;justify-content:space-between}.brand span{display:inline}.figtop{font-size:10px}.figtop,figcaption{padding:10px 12px}aside nav{gap:5px 13px}aside a{font-size:13px}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}td,td:first-child{width:100%;border:none;padding:4px 0}td:first-child{color:var(--accent)}td+td:before{content:attr(data-label) " · ";font-weight:600;color:var(--ink)}tr{padding:10px 0;border-bottom:1px solid var(--line)}}
+</style>
+<script type="application/ld+json">{"headline": "Fix rushed subtitles with a CPS budget", "description": "Measure reading speed from visible text, then calculate whether a cue can stay longer without crossing a reveal or crowding the next speaker.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-b.html", "inLanguage": "en", "proficiencyLevel": "Intermediate", "author": {"@type": "Organization", "name": "StackCheck"}, "@context": "https://schema.org", "@type": "TechArticle"}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does a two-line cue get twice the time budget?", "acceptedAnswer": {"@type": "Answer", "text": "No. Both lines share the same display interval. Calculate one reading rate across the visible cue and check line length and shape separately."}}, {"@type": "Question", "name": "Why does the subtitle editor disagree with this audit?", "acceptedAnswer": {"@type": "Answer", "text": "Compare the exact text after tag removal, the treatment of spaces and punctuation, the segmentation method and the exported timestamps. Use one known cue to reconcile the counts before modifying the whole track."}}, {"@type": "Question", "name": "Can I use 15 CPS for every language?", "acceptedAnswer": {"@type": "Answer", "text": "Use the target delivery specification. This example uses one editorial limit for English. Different scripts, age groups and accessibility requirements can call for a different count or threshold."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><div class="brand"><svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#a5b6ff" stroke-width="2.3" stroke-linejoin="round"><path d="M2 9L15 2L28 9L15 16Z" fill="#a5b6ff" fill-opacity=".16"/><path d="M2 15L15 22L28 15M2 21L15 28L28 21"/></svg>StackCheck<span>Engineering guides</span></div><nav class="tabs" aria-label="Short-drama series"><a href="short-drama-continuity-p01-a.html">Picture</a><a href="short-drama-continuity-p01-b.html" aria-current="page">Subtitles</a><a href="short-drama-continuity-p01-c.html">Audio</a></nav></div></header>
+<main class="wrap"><article>
+<div class="hero"><div><div class="label">AI short drama &nbsp; / &nbsp; Guide 02 of 03</div>
+<h1>Fix rushed subtitles with a CPS budget</h1><p class="lead">Measure reading speed from visible text, then calculate whether a cue can stay longer without crossing a reveal or crowding the next speaker.</p><div class="fact"><b>2 tested examples</b> · Node.js 24 · Python 3.12</div></div>
+<figure><div class="figtop">Fig. 02<span>Cue timing at 25 fps</span></div><svg viewBox="0 0 424 190" role="img" aria-label="Extending the cue by 12 frames brings 25 characters below this project’s 15 CPS limit." style="color:#a5b6ff"><text x="25" y="28">Original · 25 characters</text><text x="395" y="28" text-anchor="end" fill="#ffab91">20.83 CPS</text><rect x="25" y="41" width="370" height="23" rx="4" fill="#293b51"/><rect x="25" y="41" width="240" height="23" rx="4" fill="#db896f"/><text x="25" y="97">Retimed · 42 frames</text><text x="395" y="97" text-anchor="end" fill="currentColor">14.88 CPS</text><rect x="25" y="110" width="370" height="23" rx="4" fill="#293b51"/><rect x="25" y="110" width="336" height="23" rx="4" fill="currentColor"/><path d="M265 36V151M361 103V151" stroke="#f4f8ff" stroke-dasharray="3 4"/><text x="25" y="170">4.00 s</text><text x="265" y="170" text-anchor="middle">5.20</text><text x="361" y="170" text-anchor="middle">5.68</text></svg><figcaption>Extending the cue by 12 frames brings 25 characters below this project’s 15 CPS limit.</figcaption></figure></div>
+<div class="layout"><aside><nav aria-label="On this page"><div class="index">On this page</div><a href="#profile"><span>01</span>Counting rules</a><a href="#count"><span>02</span>Measure CPS</a><a href="#frames"><span>03</span>Find spare frames</a><a href="#review"><span>04</span>Delivery checks</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>References</a><a href="#tools"><span>07</span>Tools</a></nav></aside><div id="guide"><section id="profile"><h2>Start with the line that feels rushed</h2><p>“Meet me at the east gate.” appears at 4.00 seconds and disappears at 5.20. It fits on screen, yet the audience has to read 25 characters in 1.20 seconds while watching the actor point. The speed is <strong>20.83 characters per second</strong>. Moving the line break alone buys no time.</p>
+<div class="note"><strong>Example delivery profile</strong> · 15 CPS maximum, one second minimum, two clear frames between cues, 25 fps constant frame rate. These are local editorial choices. Substitute the rules for the destination, language and audience before approving a track.</div>
+<p>Divide counted characters by the exact visible duration in seconds. Treat the start as inclusive and the end as exclusive. Test the unrounded ratio. A displayed score rounded to 15.00 can conceal a small violation.</p><table><thead><tr><th scope="col">Input</th><th scope="col">Counting decision</th><th scope="col">Why it matters</th></tr></thead><tbody><tr><td data-label="Input">Cue text</td><td data-label="Counting decision">Use decoded, visible text from the final language track.</td><td data-label="Why it matters">Timing lines, cue IDs, positioning tags and hidden voice annotations add no reading time.</td></tr><tr><td data-label="Input">Spaces and breaks</td><td data-label="Counting decision">Trim edges and collapse whitespace runs to one space. Count punctuation.</td><td data-label="Why it matters">Two lines retain a word boundary. Check language-specific breaks before applying this rule to unspaced scripts.</td></tr><tr><td data-label="Input">Unicode</td><td data-label="Counting decision">Count extended grapheme clusters after NFC normalization.</td><td data-label="Why it matters">A composed accent or joined emoji can occupy several code units while appearing as one symbol.</td></tr></tbody></table></section>
+<section id="count"><h2>Count what the viewer reads</h2><p>Run this as a Node.js file with Intl.Segmenter available. Pass plain text from a subtitle parser after resolving entities and markup. The function expects integer milliseconds. It rejects invalid intervals before division and compares integer products before displaying a rounded rate.</p><div class="codebox"><div class="codehead">Node.js · cue audit<button type="button" data-copy="b1" aria-label="Copy Node.js · cue audit"><svg width="14" height="15" viewBox="0 0 14 15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M9 3V2Q9 1 8 1H2Q1 1 1 2V9Q1 10 3 10"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="b1" data-lang="node" class="language-node">const segmenter = new Intl.Segmenter(&quot;en&quot;, {granularity: &quot;grapheme&quot;});
+function inspect(text, start, end) {
+  if (![start, end].every(Number.isSafeInteger) || start &lt; 0 || end &lt;= start)
+    throw new RangeError(&quot;invalid cue interval&quot;);
+  const plain = text.normalize(&quot;NFC&quot;).trim().replace(/\s+/gu, &quot; &quot;);
+  if (!plain) throw new Error(&quot;empty cue&quot;);
+  const count = [...segmenter.segment(plain)].length;
+  const ms = end - start;
+  const verdict = count * 1000 &gt; 15 * ms ? &quot;FAST&quot; : &quot;OK&quot;;
+  console.log(count, (count * 1000 / ms).toFixed(2), verdict);
+}
+inspect(&quot;Meet me at the\neast gate.&quot;, 4000, 5200);
+inspect(&quot;Meet at East Gate.&quot;, 4000, 5200);
+inspect(&quot;Cafe\u0301 👩‍🔧&quot;, 0, 1000);</code></pre><div class="result"><small>Observed output</small><samp>25 20.83 FAST
+18 15.00 OK
+6 6.00 OK</samp></div></div><p>The first cue has a forced break. The second is a shorter editorial alternative that preserves the meeting and location. The third contains a decomposed accent and a joined mechanic emoji. Its six clusters include the space. A UTF-16 length check would overcharge this line.</p><p>Keep accessibility labels and sound descriptions when they are actually displayed. If two simultaneous speakers share a single on-screen region, audit their combined visible load over the overlap as well as each cue. Two individually slow cues can still compete for attention.</p></section>
+<section id="frames"><h2>Compute the last safe end frame</h2><p>Use the next speaker and the first protected story beat as independent limits. In this example a door opens at 5.80 seconds. Any caption explaining the destination must be gone by that frame. With the next cue at 6.00 seconds, the earlier limit is the reveal.</p>
+<p><strong>Required duration</strong> is the larger of the minimum display time and character count divided by the CPS limit. Round required frames up. Round hard deadlines down. The planner snaps a start forward to avoid an early reveal and uses a conservative end boundary. It never shifts the next speaker.</p><div class="codebox"><div class="codehead">Python · frame budget<button type="button" data-copy="b2" aria-label="Copy Python · frame budget"><svg width="14" height="15" viewBox="0 0 14 15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M9 3V2Q9 1 8 1H2Q1 1 1 2V9Q1 10 3 10"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="b2" data-lang="python" class="language-python">from fractions import Fraction
+from math import ceil, floor
+
+def plan(chars, start_ms, end_ms, next_ms, stop_ms, fps=Fraction(25, 1)):
+    if chars &lt;= 0 or not 0 &lt;= start_ms &lt; end_ms or fps &lt;= 0:
+        raise ValueError(&quot;invalid input&quot;)
+    first = ceil(start_ms * fps / 1000)
+    current = floor(end_ms * fps / 1000)
+    limit = min(floor(next_ms * fps / 1000) - 2,
+                floor(stop_ms * fps / 1000))
+    need = max(ceil(chars * fps / 15), ceil(fps))  # one-second minimum
+    target = max(current, first + need)
+    if target &gt; limit:
+        return f&quot;REVIEW: short by {target - limit} frames&quot;
+    return f&quot;end frame {target}, add {target - current} frames&quot;
+
+for n, following in [(25, 6000), (25, 5600), (18, 5600)]:
+    print(plan(n, 4000, 5200, following, 5800))</code></pre><div class="result"><small>Observed output</small><samp>end frame 142, add 12 frames
+REVIEW: short by 4 frames
+end frame 130, add 0 frames</samp></div></div><p>Frame 100 is the first visible frame. The original end boundary is 130. The full line needs 42 frames, so its new exclusive end is 142, or 5.68 seconds. The last visible frame is 141.</p><table><thead><tr><th scope="col">Next cue</th><th scope="col">Latest end</th><th scope="col">Result</th></tr></thead><tbody><tr><td data-label="Next cue">6.00 s</td><td data-label="Latest end">Frame 145, limited by the reveal</td><td data-label="Result">Keep 25 characters. End at 142 for 14.88 CPS.</td></tr><tr><td data-label="Next cue">5.60 s</td><td data-label="Latest end">Frame 138 after the gap</td><td data-label="Result">Only 38 frames remain. At 15 CPS that allows 22 whole characters. Escalate the four-frame deficit.</td></tr><tr><td data-label="Next cue">5.60 s, revised</td><td data-label="Latest end">Frame 138 after the gap</td><td data-label="Result">The 18-character rewrite fits the original 30 frames at exactly 15 CPS.</td></tr></tbody></table><p>The helper assumes a zero-based constant-rate timeline and an ordered, single-track cue list. Pass an exact rational rate for fractional frame rates. For variable frame rate delivery, use decoded presentation timestamps to locate boundaries and remeasure actual elapsed time. Frame indices alone are insufficient.</p></section>
+<section id="review"><h2>Choose between retiming and rewriting</h2><ol><li><strong>Listen for permission to extend.</strong> A free gap may contain a reaction that needs silence. Reject an extension that leaves the old speaker’s text over a reply or gives away a turn.</li>
+<li><strong>Protect meaning.</strong> Preserve names, negation, numbers and plot clues. Ask a language reviewer to approve compression. If the phrase must stay verbatim, split at a natural pause only when both resulting cues and the new gap fit.</li>
+<li><strong>Recheck the output.</strong> Export, parse the delivered file again and compare cue IDs, start and end times, gaps and the fastest cues. Inspect the target player in portrait orientation for reflow, hidden punctuation and controls over the last line.</li></ol><p>Track the maximum CPS and the number of violations alongside the median. One unreadable reveal can disappear in a comfortable episode average. Keep approved exceptions attached to the cue ID and exact translation revision.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Does a two-line cue get twice the time budget?</summary><p>No. Both lines share the same display interval. Calculate one reading rate across the visible cue and check line length and shape separately.</p></details><details><summary>Why does the subtitle editor disagree with this audit?</summary><p>Compare the exact text after tag removal, the treatment of spaces and punctuation, the segmentation method and the exported timestamps. Use one known cue to reconcile the counts before modifying the whole track.</p></details><details><summary>Can I use 15 CPS for every language?</summary><p>Use the target delivery specification. This example uses one editorial limit for English. Different scripts, age groups and accessibility requirements can call for a different count or threshold.</p></details></section>
+<section id="sources"><h2>Technical references</h2><ul class="refs"><li><a href="https://www.unicode.org/reports/tr29/">Unicode UAX #29</a> defines grapheme boundaries and explains language tailoring.</li><li><a href="https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Intl/Segmenter">MDN · Intl.Segmenter</a> documents locale-aware text segmentation.</li><li><a href="https://www.w3.org/TR/webvtt1/">W3C · WebVTT</a> describes cue timings and payload syntax. The example reading limits are editorial choices.</li></ul></section>
+<section id="tools"><h2>Tools and related kits</h2><p>All examples run locally. The four optional kits below open on Gumroad.</p><div class="tools"><a class="tool" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-b">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-b">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-b">ShortVideo export kit<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-b">Agent handoff &amp; memory kit<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-b">Payment ledger &amp; billing kit<span aria-hidden="true">↗</span></a></div></section></div></div>
+</article></main>
+<footer class="wrap foot">StackCheck / Short drama<a href="#top">Back to top ↑</a></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const block = document.getElementById(button.dataset.copy);
+    const status = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(block.textContent);
+      ok = true;
+    } catch {
+      const s = window.getSelection();
+      const r = document.createRange();
+      r.selectNodeContents(block);
+      s.removeAllRanges();
+      s.addRange(r);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) s.removeAllRanges();
+    }
+    status.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => { status.textContent = 'Copy'; }, 2400);
+  });
+}
+const links = Array.from(document.querySelectorAll('aside a'));
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 135).pop() || links[0];
+  for (const link of links) link.classList.toggle('active', link === current);
+}
+markSection();
+window.addEventListener('scroll', markSection, {passive:true});
+</script>
+</body></html>

@@ -1,0 +1,186 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lock character and prop continuity across AI shots</title>
+<meta name="description" content="Catch a key that changes hands, a costume that drifts and a duplicate prop. Compare adjacent cuts, then check each frame against the approved handoff.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-a.html">
+<link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHdpZHRoPSIyOSIgaGVpZ2h0PSIyOSIgdmlld0JveD0iMCAwIDMwIDMwIiBhcmlhLWhpZGRlbj0idHJ1ZSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjNkZmMzIiBzdHJva2Utd2lkdGg9IjIuMyIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCI+PHBhdGggZD0iTTIgOUwxNSAyTDI4IDlMMTUgMTZaIiBmaWxsPSIjNjNkZmMzIiBmaWxsLW9wYWNpdHk9Ii4xNiIvPjxwYXRoIGQ9Ik0yIDE1TDE1IDIyTDI4IDE1TTIgMjFMMTUgMjhMMjggMjEiLz48L3N2Zz4=">
+<style>:root{color-scheme:dark;--bg:#0e1622;--ink:#f0f5fc;--body:#c3cfdf;--muted:#9fadc2;--line:#2a394c;--slate:#141f2e;--accent:#63dfc3;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:var(--body);-webkit-font-smoothing:antialiased}
+.wrap{width:min(1144px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:.22em;text-decoration-thickness:1px}
+a:hover,summary:hover{color:white}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:-100px;padding:8px;background:var(--bg);z-index:1}
+.skip:focus{top:5px}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.tabs,.label,.codehead,.fact,.tool,.foot{display:flex;align-items:center}
+.bar,.foot,.codehead,.tool{justify-content:space-between}
+.bar{min-height:74px}
+.brand{gap:11px;font-weight:740;font-size:19px;color:var(--ink);letter-spacing:-.5px}
+.brand span{font-weight:480;font-size:14px;letter-spacing:0;border-left:1px solid #405069;padding-left:15px;margin-left:4px;color:var(--muted)}
+.tabs{gap:24px}
+.tabs a{text-decoration:none;color:var(--muted);font-size:14px;font-weight:550;display:flex;align-items:center;gap:7px;padding:10px 0}
+.tabs [aria-current],.tabs a:hover{color:var(--accent)}
+.tabs a:before{content:'';width:6px;height:6px;border-radius:50%;background:currentColor;opacity:0}
+.tabs [aria-current]:before{opacity:1}
+.hero{display:grid;grid-template-columns:1.35fr 1fr;align-items:center;gap:6%;padding:62px 0 54px;border-bottom:1px solid var(--line)}
+.label,.figtop,.index,.codehead,.result small,.foot{font:600 12px/1.5 var(--mono);letter-spacing:1.25px;text-transform:uppercase}
+.label{gap:12px;color:var(--accent)}
+.label:before{content:'';width:24px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(40px,4.1vw,58px);line-height:1.06;letter-spacing:-.045em;margin:20px 0 18px;text-wrap:balance}
+.lead{margin:0;font-size:18px;line-height:1.6;max-width:58ch}
+.fact{gap:10px;margin-top:26px;flex-wrap:wrap;color:var(--muted);font:13px/1.55 var(--mono)}
+.fact b{font-size:13px;font-weight:550;color:var(--ink)}
+.fact b:before{content:'✓';color:var(--accent);margin-right:7px}
+figure{margin:0;border:1px solid #34465c;border-radius:13px;background:#101b29;overflow:hidden}
+.figtop,figcaption{padding:13px 18px}
+.figtop{color:var(--muted);display:flex;justify-content:space-between;border-bottom:1px solid var(--line)}
+.figtop span{color:var(--accent)}
+figure svg{display:block;width:100%;height:auto;background-image:linear-gradient(#22314561 1px,transparent 1px),linear-gradient(90deg,#22314561 1px,transparent 1px);background-size:22px 22px;font:13px var(--mono);fill:var(--body)}
+figcaption{font-size:14px;line-height:1.5;color:var(--body);background:var(--slate);border-top:1px solid var(--line)}
+.layout{display:grid;grid-template-columns:minmax(185px,24%) minmax(0,776px);gap:6%;padding:44px 0 64px}
+aside nav{position:sticky;top:32px}
+.index{color:var(--muted);margin-bottom:15px}
+aside a{display:flex;gap:12px;align-items:baseline;text-decoration:none;font-size:14px;padding:7px 0;color:var(--body)}
+aside a span{font:12px var(--mono);color:var(--muted)}
+aside a:hover,aside a.active,aside a.active span{color:var(--accent)}
+section+section{border-top:1px solid var(--line);margin-top:42px;padding-top:36px}
+h2{font-size:30px;line-height:1.2;letter-spacing:-.035em;margin:0 0 19px}
+h3{font-size:20px;line-height:1.35;letter-spacing:-.015em;margin:29px 0 10px}
+p{margin:0 0 16px}
+ul,ol{padding-left:23px;margin:12px 0 21px}
+li{padding-left:4px;margin-bottom:9px}
+li::marker{color:var(--accent)}
+.note{border-left:3px solid var(--accent);padding:15px 19px;margin:23px 0;background:var(--slate);font-size:16px;border-radius:0 6px 6px 0}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55;margin:24px 0}
+th,td{text-align:left;vertical-align:top;padding:12px 14px;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+th{background:#192637;font-size:14px}
+td:first-child{color:var(--ink);width:25%;font-weight:550}
+.codebox{border:1px solid #36465c;background:#080f1a;overflow:hidden;margin:20px 0 22px;border-radius:10px}
+.codehead{padding:9px 15px;background:#192637;font-weight:500;letter-spacing:.5px;color:#c1d0e6}
+button{padding:6px 12px;border:1px solid #465970;border-radius:6px;background:#223247;color:var(--ink);font:500 13px/1.4 -apple-system,BlinkMacSystemFont,sans-serif;cursor:pointer;display:flex;align-items:center;gap:7px;flex-shrink:0}
+button:hover{border-color:var(--accent);color:var(--accent)}
+pre{margin:0;padding:20px;overflow:auto;tab-size:4;color:#d3e6ff;font:14px/1.7 var(--mono)}
+code,samp{font-family:var(--mono)}
+.result{padding:13px 18px 16px;background:#111d2b;border-top:1px solid var(--line);font-size:14px}
+.result small{color:var(--accent);font-size:11px}
+samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:4px}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600;line-height:1.5}
+summary::marker{color:var(--accent)}
+details p{margin:12px 0 3px}
+.refs{font-size:15px}
+.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tool{gap:9px;border:1px solid var(--line);border-radius:8px;padding:13px 16px;text-decoration:none;font-size:15px;line-height:1.4;background:var(--slate);color:var(--ink)}
+.tool:first-child{grid-column:1/-1;color:var(--accent)}
+.tool span{color:var(--accent)}
+.tool:hover{border-color:var(--accent)}
+.foot{border-top:1px solid var(--line);padding:25px 0 40px;color:var(--muted);letter-spacing:.7px}
+@media(max-width:900px){.hero{gap:4%;grid-template-columns:1.1fr 1fr;padding:39px 0}.layout{display:block;padding:26px 0 48px}.index{display:none}aside nav{position:static;display:flex;flex-wrap:wrap;gap:4px 19px;margin-bottom:32px}aside a{gap:5px;padding:3px 0}.brand span{display:none}.lead{font-size:16px}}
+@media(max-width:720px){.bar{flex-wrap:wrap;gap:6px;padding:14px 0 5px}.tabs{gap:14px}.tabs a{font-size:13px;gap:4px}.hero{display:block;padding:30px 0}.hero figure{max-width:480px;margin:25px auto 0}.fact{font-size:12px;gap:7px;margin-top:18px}.label{font-size:11px}.tools{grid-template-columns:1fr}h1{font-size:clamp(34px,8vw,46px);margin:15px 0}h2{font-size:26px}body{font-size:16px}.codehead{font-size:11px;padding:8px 10px}pre{font-size:13px;padding:14px}th,td{font-size:14px;padding:10px 7px}td:first-child{width:28%}.foot{font-size:10px}.wrap{width:90%}}
+@media(max-width:520px){.tabs{width:100%;justify-content:space-between}.brand span{display:inline}.figtop{font-size:10px}.figtop,figcaption{padding:10px 12px}aside nav{gap:5px 13px}aside a{font-size:13px}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}td,td:first-child{width:100%;border:none;padding:4px 0}td:first-child{color:var(--accent)}td+td:before{content:attr(data-label) " · ";font-weight:600;color:var(--ink)}tr{padding:10px 0;border-bottom:1px solid var(--line)}}
+</style>
+<script type="application/ld+json">{"headline": "Lock character and prop continuity across AI shots", "description": "Catch a key that changes hands, a costume that drifts and a duplicate prop. Compare adjacent cuts, then check each frame against the approved handoff.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-a.html", "inLanguage": "en", "proficiencyLevel": "Intermediate", "author": {"@type": "Organization", "name": "StackCheck"}, "@context": "https://schema.org", "@type": "TechArticle"}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can a fixed seed guarantee character continuity?", "acceptedAnswer": {"@type": "Answer", "text": "No. Treat the seed, model version and reference settings as reproduction notes. Compare every selected take with the approved look under a similar angle and expression."}}, {"@type": "Question", "name": "Should I flip the reverse shot to fix a hand swap?", "acceptedAnswer": {"@type": "Answer", "text": "Check wrist anatomy first. A horizontal flip also swaps lettering, hair parting and background landmarks. Replace the action if the actor truly used the wrong hand."}}, {"@type": "Question", "name": "How do I record an off-screen transfer?", "acceptedAnswer": {"@type": "Answer", "text": "Document the story beat that authorizes it, the last confirmed holder and the first confirmed recipient. Keep the unseen interval unknown and review whether the audience can infer the change."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><div class="brand"><svg width="29" height="29" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="#63dfc3" stroke-width="2.3" stroke-linejoin="round"><path d="M2 9L15 2L28 9L15 16Z" fill="#63dfc3" fill-opacity=".16"/><path d="M2 15L15 22L28 15M2 21L15 28L28 21"/></svg>StackCheck<span>Engineering guides</span></div><nav class="tabs" aria-label="Short-drama series"><a href="short-drama-continuity-p01-a.html" aria-current="page">Picture</a><a href="short-drama-continuity-p01-b.html">Subtitles</a><a href="short-drama-continuity-p01-c.html">Audio</a></nav></div></header>
+<main class="wrap"><article>
+<div class="hero"><div><div class="label">AI short drama &nbsp; / &nbsp; Guide 01 of 03</div>
+<h1>Lock character and prop continuity across AI shots</h1><p class="lead">Catch a key that changes hands, a costume that drifts and a duplicate prop. Compare adjacent cuts, then check each frame against the approved handoff.</p><div class="fact"><b>2 tested examples</b> · SQLite 3.54 · Python 3.12</div></div>
+<figure><div class="figtop">Fig. 01<span>Cut inspection</span></div><svg viewBox="0 0 424 190" role="img" aria-label="The key switches from Mara’s right hand to her left before the scripted transfer." style="color:#63dfc3"><g transform="translate(25 0)"><text x="3" y="26">12A / OUT</text><rect y="40" width="156" height="108" rx="6" fill="#18273a" stroke="#41536a"/><circle cx="78" cy="73" r="16" fill="#71839a"/><path d="M47 136V117Q47 94 78 94T109 117V136" fill="#4a607b"/><path d="M78 96L82 136" stroke="#263950" stroke-width="3"/><g transform="translate(37 103)" stroke="#63dfc3" stroke-width="3.5" fill="none"><circle cy="-8" r="7"/><path d="M0 -1V21M0 13H7M0 19H6"/></g><text x="78" y="172" fill="#63dfc3" text-anchor="middle">Mara · R</text></g><g transform="translate(243 0)"><text x="3" y="26">12B / IN</text><rect y="40" width="156" height="108" rx="6" fill="#18273a" stroke="#41536a"/><circle cx="78" cy="73" r="16" fill="#71839a"/><path d="M47 136V117Q47 94 78 94T109 117V136" fill="#4a607b"/><path d="M78 96L82 136" stroke="#263950" stroke-width="3"/><g transform="translate(119 103)" stroke="#ffab91" stroke-width="3.5" fill="none"><circle cy="-8" r="7"/><path d="M0 -1V21M0 13H7M0 19H6"/></g><text x="78" y="172" fill="#ffab91" text-anchor="middle">Mara · L</text></g><path d="M193 94H230M221 86L230 94L221 102" stroke="#aebed2" stroke-width="2" fill="none"/></svg><figcaption>The key switches from Mara’s right hand to her left before the scripted transfer.</figcaption></figure></div>
+<div class="layout"><aside><nav aria-label="On this page"><div class="index">On this page</div><a href="#evidence"><span>01</span>Frame evidence</a><a href="#edges"><span>02</span>Compare cuts</a><a href="#contract"><span>03</span>Check the handoff</a><a href="#repair"><span>04</span>Repair and review</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>References</a><a href="#tools"><span>07</span>Tools</a></nav></aside><div id="guide"><section id="evidence"><h2>Find the first impossible frame</h2><p>Mara holds a brass key in a wide shot. The close-up opens on her other hand. By the reverse angle, Jules has the key and Mara’s cuff has changed. Regenerating all three shots risks losing the one clean performance. Start at the cut and work outward.</p>
+<p><strong>Freeze the edit first.</strong> Record the sequence version, take ID and source frame for the last visible frame of 12A and the first visible frame of 12B. Use the actual trimmed range. A generator’s final frame may be in an unused handle. For a dissolve, inspect each source before blending.</p><table><thead><tr><th scope="col">Observation</th><th scope="col">Check</th><th scope="col">Decision</th></tr></thead><tbody><tr><td data-label="Observation">Key moves on screen</td><td data-label="Check">Locate Mara’s thumb, cuff seam and a fixed door hinge.</td><td data-label="Decision">If the same anatomical hand still grips the key, keep the reverse angle.</td></tr><tr><td data-label="Observation">Face looks different</td><td data-label="Check">Compare a matched angle, hair part, ear outline and collar against the approved portrait.</td><td data-label="Decision">If only the lens or light changed, review a second frame before replacing the take.</td></tr><tr><td data-label="Observation">Key disappears</td><td data-label="Check">Step through contact, release and the first unobstructed frame.</td><td data-label="Decision">Mark a hidden hand unknown. Record a visible empty hand separately.</td></tr></tbody></table><div class="note"><strong>Keep two records.</strong> Write the intended action before generation. Annotate the render independently afterward. A prompt copied into the observation column will pass even when the frame is wrong.</div></section>
+<section id="edges"><h2>Check both sides of every cut</h2><p>In story segment D4, look <strong>M3</strong> means Mara’s approved portrait, dark coat and folded right cuff. M4 is an unapproved variant. K7 is the only notched brass key. Its location uses the actor and anatomical hand, so <strong>M:R</strong> means Mara’s right and <strong>J:L</strong> means Jules’s left.</p>
+<p>Run the whole statement in a fresh SQLite session. Each row stores the incoming and outgoing observations. Order by a unique edit position inside one continuous story segment. The transfer happens <em>inside</em> 12B, so its exit may differ from its entry. The next cut must still match.</p><div class="codebox"><div class="codehead">SQLite · cut audit<button type="button" data-copy="a1" aria-label="Copy SQLite · cut audit"><svg width="14" height="15" viewBox="0 0 14 15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M9 3V2Q9 1 8 1H2Q1 1 1 2V9Q1 10 3 10"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="a1" data-lang="sql" class="language-sql">WITH shots(scene, ord, shot, look_in, look_out, key_in, key_out) AS (
+  VALUES
+    (&#x27;D4&#x27;, 1, &#x27;12A&#x27;, &#x27;M3&#x27;, &#x27;M3&#x27;, &#x27;M:R&#x27;, &#x27;M:R&#x27;),
+    (&#x27;D4&#x27;, 2, &#x27;12B&#x27;, &#x27;M3&#x27;, &#x27;M3&#x27;, &#x27;M:L&#x27;, &#x27;J:L&#x27;),
+    (&#x27;D4&#x27;, 3, &#x27;12C&#x27;, &#x27;M4&#x27;, &#x27;M4&#x27;, &#x27;J:L&#x27;, &#x27;J:L&#x27;),
+    (&#x27;D4&#x27;, 4, &#x27;12D&#x27;, &#x27;M4&#x27;, &#x27;M4&#x27;, NULL,  &#x27;J:L&#x27;)
+), edges AS (
+  SELECT *, lag(shot) OVER w AS prev,
+            lag(look_out) OVER w AS old_look,
+            lag(key_out) OVER w AS old_key
+  FROM shots WINDOW w AS (PARTITION BY scene ORDER BY ord)
+)
+SELECT prev || &#x27;&gt;&#x27; || shot,
+       CASE WHEN old_look IS NULL OR look_in IS NULL THEN &#x27;review&#x27;
+            WHEN old_look &lt;&gt; look_in THEN &#x27;look&#x27; ELSE &#x27;ok&#x27; END,
+       CASE WHEN old_key IS NULL OR key_in IS NULL THEN &#x27;review&#x27;
+            WHEN old_key &lt;&gt; key_in THEN &#x27;key&#x27; ELSE &#x27;ok&#x27; END
+FROM edges WHERE prev IS NOT NULL ORDER BY scene, ord;</code></pre><div class="result"><small>Observed output</small><samp>12A&gt;12B|ok|key
+12B&gt;12C|look|ok
+12C&gt;12D|ok|review</samp></div></div><p>Read the three columns as cut, look and key. The first mismatch lands at 12B’s entrance. The second starts at 12C. The obscured key at 12D requires a visual check. A simple inequality would miss that case because comparisons with SQL NULL yield unknown.</p><p>Keep flashbacks, resets and different edit versions in separate partitions. If an intentional change occurs across a cut, store the approved exception with the specific object, from-state, to-state and cut ID. A scene-wide exemption can hide a second mistake.</p></section>
+<section id="contract"><h2>Catch errors that adjacent shots share</h2><p>Two consecutive shots can agree on the wrong coat. A single location field can also hide two copies of one key. Use a second check against the approved blocking, independent of the neighboring take.</p>
+<p>Run this Python file as a separate review pass. The insert has four checkpoints around the transfer. At each checkpoint K7 must appear exactly once. An empty list means no visible copy in a fully observed frame. A missing view stays in the review queue.</p><div class="codebox"><div class="codehead">Python · frame checks<button type="button" data-copy="a2" aria-label="Copy Python · frame checks"><svg width="14" height="15" viewBox="0 0 14 15" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.3"><rect x="5" y="5" width="8" height="9" rx="1.5"/><path d="M9 3V2Q9 1 8 1H2Q1 1 1 2V9Q1 10 3 10"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="a2" data-lang="python" class="language-python"># Each row describes one inspected frame. A slot list records every
+# visible copy of key K7. None means the prop is obscured.
+expected = {&quot;A.out&quot;: &quot;M:R&quot;, &quot;B.in&quot;: &quot;M:R&quot;, &quot;B.out&quot;: &quot;J:L&quot;, &quot;C.in&quot;: &quot;J:L&quot;}
+def check(rows):
+    if [r[0] for r in rows] != list(expected):
+        raise ValueError(&quot;missing, duplicated or reordered frame&quot;)
+    issues = []
+    for frame, look, slots in rows:
+        if look != &quot;M3&quot;:
+            issues.append(frame + (&quot;:review-look&quot; if look is None else &quot;:look&quot;))
+        if slots is None:
+            issues.append(frame + &quot;:review-key&quot;)
+        elif slots != [expected[frame]]:
+            issues.append(frame + &quot;:key&quot;)
+    return issues
+
+take = [(&quot;A.out&quot;, &quot;M3&quot;, [&quot;M:R&quot;]), (&quot;B.in&quot;, &quot;M3&quot;, [&quot;M:L&quot;]),
+        (&quot;B.out&quot;, &quot;M3&quot;, [&quot;M:R&quot;, &quot;J:L&quot;]), (&quot;C.in&quot;, &quot;M4&quot;, None)]
+print(*check(take))
+pickup = [take[0], (&quot;B.in&quot;, &quot;M3&quot;, [&quot;M:R&quot;]),
+          (&quot;B.out&quot;, &quot;M3&quot;, [&quot;J:L&quot;]), (&quot;C.in&quot;, &quot;M3&quot;, [&quot;J:L&quot;])]
+assert not check(pickup)
+print(&quot;pickup: 4 frames clear&quot;)</code></pre><div class="result"><small>Observed output</small><samp>B.in:key B.out:key C.in:look C.in:review-key
+pickup: 4 frames clear</samp></div></div><p>The first take fails on the wrong hand, simultaneous copies and a changed look. The obscured key still needs evidence. The pickup clears those four <em>annotations</em>. This test reads human observations and cannot establish face identity from pixels.</p>
+<p>During the actual handoff, both actors may touch a single key. Track the number of physical keys separately from the set of hands touching each key. Reserve the single-slot assertion for frames before contact and after release. Otherwise a legitimate shared grip looks like duplication.</p></section>
+<section id="repair"><h2>Replace the smallest broken interval</h2><ol><li><strong>Preserve clean frames.</strong> Save the approved face crop, full wardrobe view and K7 detail with the take revision. Supply an angle-matched still for the pickup where the generation tool supports it. Keep a clean master so drift cannot accumulate from repeated last-frame reuse.</li>
+<li><strong>Isolate one change.</strong> For 12B, constrain the entry to Mara’s right grip and the exit to Jules’s left grip. Describe one reach, one contact and one release. Hold camera position and wardrobe fixed. If the fingers fuse, separate the insert from the reaction shot.</li>
+<li><strong>Conform and inspect.</strong> Cut the pickup into a duplicate sequence. Step through both boundaries and all frames from contact to release. Replay at normal speed with the preceding wide and following reverse. Check the final vertical crop for a hidden notch or lost wrist.</li></ol>
+<p>Approve only when the cast markers match, one physical key survives, and the transfer reads without explanation. If the grip is still hidden, use a wider take that proves possession or mark the edit unresolved. Keep the old take until both neighboring cuts pass.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Can a fixed seed guarantee character continuity?</summary><p>No. Treat the seed, model version and reference settings as reproduction notes. Compare every selected take with the approved look under a similar angle and expression.</p></details><details><summary>Should I flip the reverse shot to fix a hand swap?</summary><p>Check wrist anatomy first. A horizontal flip also swaps lettering, hair parting and background landmarks. Replace the action if the actor truly used the wrong hand.</p></details><details><summary>How do I record an off-screen transfer?</summary><p>Document the story beat that authorizes it, the last confirmed holder and the first confirmed recipient. Keep the unseen interval unknown and review whether the audience can infer the change.</p></details></section>
+<section id="sources"><h2>Technical references</h2><ul class="refs"><li><a href="https://www.screenskills.com/job-profiles/browse/film-and-tv-drama/technical/script-supervisor-film-and-tv-drama/">ScreenSkills · Script supervisor</a> describes photographic records and continuity breakdowns for cast, wardrobe and props.</li><li><a href="https://www.sqlite.org/windowfunctions.html">SQLite · Window functions</a> defines lag, partitions and ordering for the cut comparison.</li></ul></section>
+<section id="tools"><h2>Tools and related kits</h2><p>All examples run locally. The four optional kits below open on Gumroad.</p><div class="tools"><a class="tool" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-a">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-a">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-a">ShortVideo export kit<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-a">Agent handoff &amp; memory kit<span aria-hidden="true">↗</span></a><a class="tool" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=short_drama_continuity_p01&amp;utm_content=short-drama-continuity-p01-a">Payment ledger &amp; billing kit<span aria-hidden="true">↗</span></a></div></section></div></div>
+</article></main>
+<footer class="wrap foot">StackCheck / Short drama<a href="#top">Back to top ↑</a></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const block = document.getElementById(button.dataset.copy);
+    const status = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(block.textContent);
+      ok = true;
+    } catch {
+      const s = window.getSelection();
+      const r = document.createRange();
+      r.selectNodeContents(block);
+      s.removeAllRanges();
+      s.addRange(r);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) s.removeAllRanges();
+    }
+    status.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => { status.textContent = 'Copy'; }, 2400);
+  });
+}
+const links = Array.from(document.querySelectorAll('aside a'));
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 135).pop() || links[0];
+  for (const link of links) link.classList.toggle('active', link === current);
+}
+markSection();
+window.addEventListener('scroll', markSection, {passive:true});
+</script>
+</body></html>
