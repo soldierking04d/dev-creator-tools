@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A payout can match the bank to the cent and still contain the wrong transactions. Check membership first, then prove cash arrived exactly once.">
+<title>Reconcile payouts to bank deposits in PostgreSQL</title>
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-c.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Reconcile payouts to bank deposits in PostgreSQL",
+  "description": "A payout can match the bank to the cent and still contain the wrong transactions. Check membership first, then prove cash arrived exactly once.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-c.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-c.html",
+  "inLanguage": "en",
+  "articleSection": "Payout reconciliation",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "proficiencyLevel": "Expert",
+  "citation": [
+    "https://docs.stripe.com/reports/payout-reconciliation",
+    "https://docs.stripe.com/api/balance_transactions/object",
+    "https://docs.stripe.com/api/payouts/object",
+    "https://docs.stripe.com/reports/balance"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is a paid payout sufficient evidence of receipt?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the provider status to track the transfer lifecycle. Require a booked bank entry or approved equivalent evidence to close the cash leg."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the bank converts the payout currency?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Reconcile the original amount to the provider first. Record both currencies, the executed rate and fees, then compare the converted proceeds with the bank entry."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I ignore a one-cent difference?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep the exception visible until an explicit rounding policy explains the difference. Record any approved adjustment separately with its source and reviewer."
+      }
+    }
+  ]
+}</script>
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#131f2f;--rule:#2b394b;--ink:#eff5fc;--soft:#a9bace;--mint:#60e1c4;--gold:#ffc887;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:25px}
+body{margin:0;background:var(--bg);color:#c8d5e3;font:17px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1152px,91%);margin-inline:auto}
+header{border-bottom:1px solid var(--rule);background:#0c1420}
+header .wrap,.brand,.series,.bar,button,.meta,.foot{display:flex;align-items:center}
+header .wrap,.bar,.foot{justify-content:space-between}
+.brand{gap:11px;font-size:17px;color:var(--ink);font-weight:700;letter-spacing:-.5px}
+.brand svg{color:var(--mint)}
+.series{gap:28px}
+.series a{color:var(--soft);text-decoration:none;border-bottom:2px solid transparent;padding:21px 0 19px;font-size:14px;font-weight:550}
+.series a[aria-current],.series a:hover{border-color:var(--mint);color:var(--mint)}
+.hero{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:5%;padding:62px 0 48px;border-bottom:1px solid var(--rule)}
+.eyebrow,.rail b,.result b,.meta,.bar b,footer small{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.35px;color:var(--mint)}
+.eyebrow{display:flex;align-items:center;gap:12px}
+.eyebrow:before{content:"";width:28px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(38px,4.1vw,59px);line-height:1.09;letter-spacing:-.046em;margin:20px 0}
+.hero p{font-size:19px;line-height:1.58;margin:0 0 23px;max-width:61ch}
+.meta{gap:12px;letter-spacing:.35px;text-transform:none;color:var(--soft);font-size:13px;font-weight:450;flex-wrap:wrap}
+.meta i{width:4px;height:4px;background:#7289a3;border-radius:50%}
+.schema{width:100%;background:#101d2a;border:1px solid #324357;border-radius:14px;display:block}
+.schema text{font:14px var(--mono);fill:#d4e3f0}
+.schema .cap{font-size:12px;letter-spacing:1.4px;fill:var(--soft)}
+.schema .accent{fill:var(--mint);font-weight:bold}
+.schema .warn{fill:var(--gold);font-weight:bold}
+.layout{display:grid;grid-template-columns:minmax(0,780px) minmax(218px,1fr);gap:8%;padding:48px 0}
+.bodytext{min-width:0}
+.rail{align-self:start;position:sticky;top:36px;border-left:1px solid var(--rule);padding-left:24px}
+.rail b{display:block;margin-bottom:15px}
+.rail a{display:flex;gap:11px;color:var(--soft);font-size:14px;line-height:1.5;text-decoration:none;padding:7px 0}
+.rail a span{font:12px/1.8 var(--mono);color:#90a2bc}
+.rail a:hover,.rail a.active,.rail a.active span{color:var(--mint)}
+section+section{margin-top:46px;border-top:1px solid var(--rule);padding-top:38px}
+h2{font-size:clamp(25px,2.5vw,32px);letter-spacing:-.032em;line-height:1.25;margin:0 0 18px}
+h2 span{display:block;color:var(--mint);font:500 13px var(--mono);margin-bottom:10px}
+p{margin:0 0 19px}
+ol{padding-left:24px}
+li{margin-bottom:14px;padding-left:6px}
+li::marker{color:var(--mint);font:14px var(--mono)}
+code,.result output{font: .9em/1.65 var(--mono)}
+:not(pre)>code{color:#9de5f1;overflow-wrap:anywhere}
+.scroll,.lab{border:1px solid #324157;border-radius:11px;overflow:auto;margin:25px 0}
+table{border-collapse:collapse;text-align:left;width:100%;font-size:15px;line-height:1.55}
+th,td{padding:13px 16px;vertical-align:top;min-width:122px}
+th{background:#1b293b;font-size:14px}
+td{border-top:1px solid var(--rule);background:#121d2c}
+td:first-child{font-weight:550;color:#e3eef8}
+.note{margin:24px 0 0;background:#142932;border-left:3px solid var(--mint);border-radius:0 9px 9px 0;padding:19px 22px}
+.note strong{color:var(--mint)}
+.note p{margin:4px 0 0;font-size:16px}
+.lab{background:#09121d;overflow:hidden}
+.bar{padding:10px 16px;background:#182536;border-bottom:1px solid var(--rule);font-size:14px;gap:8px}
+.bar b{margin-right:10px}
+button{background:#1e3044;color:var(--ink);gap:7px;cursor:pointer;font:600 13px system-ui;border:1px solid #475970;border-radius:7px;padding:8px 12px}
+button:hover{border-color:var(--mint);color:var(--mint)}
+pre{padding:20px;margin:0;overflow:auto;tab-size:4;color:#d6e6fa;font:15.5px/1.6 var(--mono)}
+.kw{color:#90c7ff}.lit{color:#ffd59d}.num{color:#8fe4ca}
+.result{background:#0f202b;border-top:1px solid var(--rule);padding:15px 20px}
+.result output{display:block;white-space:pre;overflow:auto;color:#dfebf1;margin-top:6px;font-size:14px}
+details{border-bottom:1px solid var(--rule)}
+summary{font-weight:600;cursor:pointer;padding:15px 0}
+summary::marker{color:var(--mint)}
+details p{font-size:16px}
+.sources a,.tools a{display:flex;justify-content:space-between;padding:12px 0;gap:12px;font-size:16px;text-decoration:none;border-bottom:1px solid var(--rule)}
+.sources a:after,.tools a:after{content:"↗"}
+.tools a{color:var(--ink)}
+.tools a:hover{color:var(--mint)}
+.tools p{color:var(--soft);font-size:15px}
+footer{border-top:1px solid var(--rule);padding:26px 0 36px}
+footer small{color:var(--soft)}footer a{font-size:14px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr);gap:0;max-width:780px;margin:auto}.rail{display:none}.hero{grid-template-columns:1.25fr 1fr;gap:3%}.series{gap:17px}.hero p{font-size:17px}}
+@media(max-width:760px){header .wrap{flex-direction:column;align-items:start;padding-top:14px}.series{width:100%;gap:0;justify-content:space-between}.series a{font-size:13px;padding:12px 0}.hero{display:block;padding:35px 0 30px}.schema{max-width:440px;margin:24px auto 0}.layout{padding-top:32px}body{font-size:16px}.bar{padding:9px 10px;font-size:13px}.meta{font-size:12px;gap:9px}h1{font-size:clamp(33px,8vw,42px)}.eyebrow{font-size:11px}pre{padding:14px}th,td{padding:11px}.note{padding:16px}section+section{margin-top:32px;padding-top:28px}footer small{font-size:10px}}
+@media(max-width:400px){.series a{font-size:12px}.bar b{display:block}.schema .cap{letter-spacing:.6px}.wrap{width:92%}.meta{gap:6px}}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap"><div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 9 15 2l13 7-13 7zM2 15l13 7 13-7M2 21l13 7 13-7"/></svg>StackCheck <span style="font-weight:400;color:#a9bace">/ Field guides</span></div>
+<nav class="series" aria-label="Ledger guides"><a href="postgres-double-entry-ledger-p01-a.html">Journals</a><a href="postgres-double-entry-ledger-p01-b.html">Row locks</a><a href="postgres-double-entry-ledger-p01-c.html" aria-current="page">Reconciliation</a></nav></div></header>
+<main class="wrap"><article>
+<div class="hero"><div><div class="eyebrow">Ledger engineering / 01C</div>
+<h1>Reconcile payouts to bank deposits in PostgreSQL</h1><p>A payout can match the bank to the cent and still contain the wrong transactions. Check membership first, then prove cash arrived exactly once.</p>
+<div class="meta">PostgreSQL 18<i></i>SQLite 3<i></i>2 tested labs</div></div>
+<svg class="schema" viewBox="0 0 420 260" role="img" aria-label="Two item differences disappear in the deposit total">
+<defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="#314759"/></pattern><marker id="arr" orient="auto" markerWidth="7" markerHeight="7" refX="5" refY="3"><path d="M0 0L6 3L0 6" fill="#60e1c4"/></marker></defs>
+<rect width="420" height="260" fill="url(#grid)"/>
+<text x="24" y="31" class="cap">PAYOUT P1</text><text x="396" y="31" class="cap" text-anchor="end">FIG. 01C</text><rect x="24" y="63" width="142" height="74" rx="8" stroke="#435875" fill="#19293c"/><text x="95" y="91" text-anchor="middle">Sale</text><text x="95" y="116" class="warn" text-anchor="middle" style="font-size:17px">+500</text><rect x="254" y="63" width="142" height="74" rx="8" stroke="#435875" fill="#19293c"/><text x="325" y="91" text-anchor="middle">Refund</text><text x="325" y="116" class="warn" text-anchor="middle" style="font-size:17px">−500</text><path d="M95 137V162H325V137M210 162V186" stroke="#60e1c4" fill="none" stroke-width="1.6" marker-end="url(#arr)"/><text class="accent" x="210" y="108" style="font-size:26px" text-anchor="middle">+</text><rect x="24" y="193" width="372" height="45" rx="7" fill="#102d34" stroke="#2c635f"/><text x="41" y="221">Item net difference</text><text x="378" y="221" class="accent" text-anchor="end">0 cents</text></svg></div>
+<div class="layout"><div class="bodytext"><section id="triage"><h2><span>01 /</span>Separate the three records</h2><p>The clearing account expects $97.00. The processor reports $97.00, and a $97.00 deposit appears on the bank statement. A refund may still be missing. To close this payout, prove which transactions funded it and independently link the resulting transfer to a booked bank credit.</p><div class="scroll" role="region" aria-label="Diagnostic table" tabindex="0"><table><thead><tr><th scope="col">Evidence</th><th scope="col">Key within account and currency</th><th scope="col">What it proves</th></tr></thead><tbody><tr><td>Internal clearing lines</td><td>Payout and source movement ID</td><td>What the ledger allocated to settlement.</td></tr><tr><td>Processor itemization</td><td>Automatic payout and balance transaction ID</td><td>Which net movements the processor included.</td></tr><tr><td>Bank statement</td><td>Destination, trace and statement entry ID</td><td>Which cash movements actually booked.</td></tr></tbody></table></div><p>Use an automatic Stripe payout as the example. The payout reconciliation report groups payouts by when they affect the Stripe balance. That timestamp differs from an item’s availability and from bank arrival. Fetch a half-open reporting interval in a declared time zone, retain the report ID, source checksum and ingestion time, and wait for a complete export. Do not infer membership from the day a charge was created.</p>
+<p>Normalize amounts with a currency-aware decimal parser before storing integer minor units. Stripe balance transaction API amounts are already in minor units. Check the unit in the report schema before converting CSV amounts. For an API movement, net equals amount less fee. If you import the signed net, deducting the same fee again creates a false shortfall. Exclude the payout withdrawal itself from its funding items.</p><aside class="note"><strong>Scope the matching rule</strong><p>The following fixtures cover one provider account, one destination and USD. They assume a finalized automatic payout, no bank FX and one expected deposit per payout. For manual or instant payouts, maintain a separate allocation record and reconcile balance activity. An automatic item list cannot be inferred from an amount.</p></aside></section>
+<section id="lab-1"><h2><span>02 /</span>Catch a false match</h2><p>Both sources below total 9,700 cents. Both SQL labs use self-contained data and run in PostgreSQL or SQLite. The ledger used a charge of 10,000 less a 300 fee. The provider used 10,500 less the same fee and a 500 refund. Compare canonical movement IDs in both directions. Group each side first so that a duplicate cannot multiply the opposite rows during a join.</p><div class="lab"><div class="bar"><span><b>SQL</b> Movement differences</span><button type="button" aria-label="Copy Movement differences"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M10 3V2H2v8h1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code class="language-sql"><span class="kw">WITH</span> movements(src, payout, item, net) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'book'</span>,<span class="lit">'P1'</span>,<span class="lit">'sale'</span>,<span class="num">10000</span>), (<span class="lit">'book'</span>,<span class="lit">'P1'</span>,<span class="lit">'fee'</span>,<span class="num">-300</span>),
+         (<span class="lit">'file'</span>,<span class="lit">'P1'</span>,<span class="lit">'sale'</span>,<span class="num">10500</span>), (<span class="lit">'file'</span>,<span class="lit">'P1'</span>,<span class="lit">'fee'</span>,<span class="num">-300</span>),
+         (<span class="lit">'file'</span>,<span class="lit">'P1'</span>,<span class="lit">'refund'</span>,<span class="num">-500</span>)
+), paired <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> payout, item,
+    <span class="kw">COUNT</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> src=<span class="lit">'book'</span> <span class="kw">THEN</span> <span class="num">1</span> <span class="kw">END</span>) <span class="kw">AS</span> nb,
+    <span class="kw">COUNT</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> src=<span class="lit">'file'</span> <span class="kw">THEN</span> <span class="num">1</span> <span class="kw">END</span>) <span class="kw">AS</span> nf,
+    <span class="kw">SUM</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> src=<span class="lit">'book'</span> <span class="kw">THEN</span> net <span class="kw">ELSE</span> <span class="num">0</span> <span class="kw">END</span>) <span class="kw">AS</span> book,
+    <span class="kw">SUM</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> src=<span class="lit">'file'</span> <span class="kw">THEN</span> net <span class="kw">ELSE</span> <span class="num">0</span> <span class="kw">END</span>) <span class="kw">AS</span> provider
+  <span class="kw">FROM</span> movements <span class="kw">GROUP</span> <span class="kw">BY</span> payout, item
+)
+<span class="kw">SELECT</span> payout, item, provider - book <span class="kw">AS</span> delta,
+  <span class="kw">CASE</span> <span class="kw">WHEN</span> nb &gt; <span class="num">1</span> <span class="kw">OR</span> nf &gt; <span class="num">1</span> <span class="kw">THEN</span> <span class="lit">'duplicate'</span>
+       <span class="kw">WHEN</span> nb = <span class="num">0</span> <span class="kw">THEN</span> <span class="lit">'provider only'</span>
+       <span class="kw">WHEN</span> nf = <span class="num">0</span> <span class="kw">THEN</span> <span class="lit">'book only'</span>
+       <span class="kw">ELSE</span> <span class="lit">'amount'</span> <span class="kw">END</span> <span class="kw">AS</span> finding
+<span class="kw">FROM</span> paired
+<span class="kw">WHERE</span> nb &lt;&gt; <span class="num">1</span> <span class="kw">OR</span> nf &lt;&gt; <span class="num">1</span> <span class="kw">OR</span> provider &lt;&gt; book
+<span class="kw">ORDER</span> <span class="kw">BY</span> payout, item;</code></pre><div class="result"><b>Expected result</b><output>P1 | refund | -500 | provider only
+P1 | sale | 500 | amount</output></div></div><p>The residuals sum to zero. The refund is missing internally and the sale is understated. Fetch the original processor movements and verify gross, fees and signs before any correction. Here the fee is a distinct illustrative movement. When the fee is embedded in a sale’s net, consolidate the corresponding internal legs to that same movement first.</p>
+<p>Require non-null IDs and amounts at staging. Preserve raw duplicates for inspection and enforce uniqueness on normalized account, currency and movement identity before allocation. Verify a movement was not reused across payouts. Quarantine conflicting versions of the same ID, even when their amounts agree. A report rerun must not append another copy of every line.</p></section>
+<section id="lab-2"><h2><span>03 /</span>Prove the bank leg</h2><p>Compare the item sum against an independently retrieved payout header. Then compare that header’s positive outbound magnitude to bank credits signed from the receiving account’s perspective. This second lab uses synthetic, unique trace references. It includes two partial deposits, a missing credit, a short credit and an orphan bank entry.</p><div class="lab"><div class="bar"><span><b>SQL</b> Bank exceptions</span><button type="button" aria-label="Copy Bank exceptions"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M10 3V2H2v8h1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code class="language-sql"><span class="kw">WITH</span> headers(trace, expected) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'T1'</span>,<span class="num">9700</span>), (<span class="lit">'T2'</span>,<span class="num">8000</span>), (<span class="lit">'T3'</span>,<span class="num">4000</span>), (<span class="lit">'T4'</span>,<span class="num">6000</span>)
+), bank(entry_id, trace, credit) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'b1'</span>,<span class="lit">'T1'</span>,<span class="num">9700</span>), (<span class="lit">'b2'</span>,<span class="lit">'T2'</span>,<span class="num">5000</span>),
+         (<span class="lit">'b3'</span>,<span class="lit">'T2'</span>,<span class="num">3000</span>), (<span class="lit">'b4'</span>,<span class="lit">'T4'</span>,<span class="num">5950</span>), (<span class="lit">'b5'</span>,<span class="lit">'T5'</span>,<span class="num">900</span>)
+), refs <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> trace <span class="kw">FROM</span> headers <span class="kw">UNION</span> <span class="kw">SELECT</span> trace <span class="kw">FROM</span> bank
+), grouped <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> trace, <span class="kw">COUNT</span>(*) <span class="kw">AS</span> n, <span class="kw">SUM</span>(credit) <span class="kw">AS</span> received
+  <span class="kw">FROM</span> bank <span class="kw">GROUP</span> <span class="kw">BY</span> trace
+)
+<span class="kw">SELECT</span> r.trace, <span class="kw">COALESCE</span>(g.received,<span class="num">0</span>) - <span class="kw">COALESCE</span>(h.expected,<span class="num">0</span>),
+  <span class="kw">CASE</span> <span class="kw">WHEN</span> h.trace <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">THEN</span> <span class="lit">'orphan'</span>
+       <span class="kw">WHEN</span> g.trace <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">THEN</span> <span class="lit">'pending'</span>
+       <span class="kw">WHEN</span> g.n &lt;&gt; <span class="num">1</span> <span class="kw">THEN</span> <span class="lit">'multiple'</span>
+       <span class="kw">ELSE</span> <span class="lit">'amount'</span> <span class="kw">END</span> <span class="kw">AS</span> finding
+<span class="kw">FROM</span> refs r <span class="kw">LEFT</span> <span class="kw">JOIN</span> headers h <span class="kw">ON</span> h.trace = r.trace
+<span class="kw">LEFT</span> <span class="kw">JOIN</span> grouped g <span class="kw">ON</span> g.trace = r.trace
+<span class="kw">WHERE</span> h.trace <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">OR</span> g.trace <span class="kw">IS</span> <span class="kw">NULL</span>
+   <span class="kw">OR</span> g.n &lt;&gt; <span class="num">1</span> <span class="kw">OR</span> g.received &lt;&gt; h.expected
+<span class="kw">ORDER</span> <span class="kw">BY</span> r.trace;</code></pre><div class="result"><b>Expected result</b><output>T2 | 0 | multiple
+T3 | -4000 | pending
+T4 | -50 | amount
+T5 | 900 | orphan</output></div></div><p>T1 passes this bank test even though the first lab shows how its funding can be wrong. T2 is fully funded but violates the one-credit rule. Confirm an approved split with statement entry IDs before relaxing that rule. T3 has no booked credit. Compare its expected arrival with the receiving bank’s business calendar and the latest complete statement. T4 needs evidence of a bank charge or withholding. T5 may belong to an earlier report interval.</p><aside class="note"><strong>Never auto-match two equal deposits</strong><p>A missing or reused trace needs an exception queue. Request bank evidence or an explicit allocation linking statement IDs to payout IDs. For a genuine many-to-many settlement, validate the allocated sum on both sides and prevent any statement line from being spent twice.</p></aside></section>
+<section id="resolution"><h2><span>04 /</span>Close or escalate</h2><ol><li><strong>Freeze the evidence.</strong> Store immutable raw files and a versioned reconciliation run. In PostgreSQL, stage large imports before joining them. Index normalized movements by account, currency, payout and movement ID. Keep unmatched bank rows visible even when no payout header exists.</li>
+<li><strong>Track two decisions.</strong> Keep item reconciliation and cash receipt as separate statuses. Require complete inputs, one justified mapping for every movement, a tie to the header and a verified bank allocation before closing. A zero delta alone satisfies only the arithmetic test.</li>
+<li><strong>Age open exceptions.</strong> Assign treasury the unmatched trace and expected arrival. Assign the payments team item mismatches. Escalate overdue cases using the provider’s published schedule and bank holidays. Do not initiate another payout to clear a pending row.</li>
+<li><strong>Handle late returns.</strong> A later bank return reopens the case. Append its signed movement and reference the original settlement. If a replacement payout follows, give it a new identity and link the two. Preserve the earlier close and reviewer decision.</li></ol>
+<p>Rerun the exact same inputs before sign-off. Counts, differences and approved allocations must remain unchanged, and the rerun must create zero new cash postings. Track exception count, absolute residual by currency and oldest unresolved age. Summing signed residuals would hide the original failure again.</p></section>
+<section id="faq"><h2><span>05 /</span>Frequently asked questions</h2><details><summary>Is a paid payout sufficient evidence of receipt?</summary><p>Use the provider status to track the transfer lifecycle. Require a booked bank entry or approved equivalent evidence to close the cash leg.</p></details><details><summary>What if the bank converts the payout currency?</summary><p>Reconcile the original amount to the provider first. Record both currencies, the executed rate and fees, then compare the converted proceeds with the bank entry.</p></details><details><summary>Should I ignore a one-cent difference?</summary><p>Keep the exception visible until an explicit rounding policy explains the difference. Record any approved adjustment separately with its source and reviewer.</p></details></section>
+<section id="sources"><h2><span>06 /</span>Primary sources</h2><div class="sources"><a href="https://docs.stripe.com/reports/payout-reconciliation">Stripe · Payout reconciliation</a><a href="https://docs.stripe.com/api/balance_transactions/object">Balance transaction fields</a><a href="https://docs.stripe.com/api/payouts/object">Payout fields</a><a href="https://docs.stripe.com/reports/balance">Balance report</a></div></section>
+<section id="resources"><h2><span>07 /</span>Tools and kits</h2><div class="tools"><p>StackCheck runs in the browser. The four Gumroad links below open separate product pages. None is required for these labs.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-c_stackcheck">StackCheck · Browser diagnostics</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-c_mskxvc" rel="sponsored">Payment ledger and webhook starter kit</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-c_wahvap" rel="sponsored">Coding agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-c_xrsiz" rel="sponsored">FFmpeg clean export and pacing kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-c_ayazln" rel="sponsored">ShortForge video QA CLI</a></div></section></div>
+<nav class="rail" aria-label="On this page"><b>On this page</b><a href="#triage"><span>01</span>Separate the three records</a><a href="#lab-1"><span>02</span>Catch a false match</a><a href="#lab-2"><span>03</span>Prove the bank leg</a><a href="#resolution"><span>04</span>Close or escalate</a><a href="#faq"><span>05</span>Frequently asked questions</a><a href="#sources"><span>06</span>Primary sources</a><a href="#resources"><span>07</span>Tools and kits</a></nav></div></article></main>
+<footer><div class="wrap foot"><small>StackCheck / Ledger engineering</small><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('button')) {
+  button.addEventListener('click', async () => {
+    const code = button.closest('.lab').querySelector('code');
+    const label = button.querySelector('span');
+    const source = code.textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(source); ok = true; }
+    catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => label.textContent = 'Copy', 1900);
+  });
+}
+const links = Array.from(document.querySelectorAll('.rail a'));
+function track() {
+  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const link of links) link.classList.toggle('active', link === active);
+}
+track();
+window.addEventListener('scroll', track, {passive:true});
+</script>
+</body></html>

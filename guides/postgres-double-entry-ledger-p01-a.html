@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="A daily total of zero can hide two broken journals. Audit each currency, find empty postings and distinguish a bad entry from a stale balance.">
+<title>Find imbalances in a PostgreSQL double-entry ledger</title>
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-a.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Find imbalances in a PostgreSQL double-entry ledger",
+  "description": "A daily total of zero can hide two broken journals. Audit each currency, find empty postings and distinguish a bad entry from a stale balance.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-a.html",
+  "inLanguage": "en",
+  "articleSection": "Journal integrity",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "proficiencyLevel": "Expert",
+  "citation": [
+    "https://www.postgresql.org/docs/18/ddl-constraints.html",
+    "https://www.postgresql.org/docs/18/transaction-iso.html",
+    "https://www.postgresql.org/docs/18/functions-sequence.html",
+    "https://www.postgresql.org/docs/18/sql-createtrigger.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can a PostgreSQL CHECK enforce a balanced journal?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A row check can enforce an amount rule. Cross-row sums require a controlled finalization protocol. A deferred constraint trigger also needs concurrency control and coverage for headers that never receive lines."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why count legs if the net is already zero?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An empty header has no economic effect and can look like a zero total. A minimum count plus nonzero amounts catches that case. Validate required account roles separately."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I replay the original charge to fix a stale balance?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Replay the projection from verified ledger events. Submitting a payment again can move money twice while leaving the projection defect intact."
+      }
+    }
+  ]
+}</script>
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#131f2f;--rule:#2b394b;--ink:#eff5fc;--soft:#a9bace;--mint:#60e1c4;--gold:#ffc887;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:25px}
+body{margin:0;background:var(--bg);color:#c8d5e3;font:17px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1152px,91%);margin-inline:auto}
+header{border-bottom:1px solid var(--rule);background:#0c1420}
+header .wrap,.brand,.series,.bar,button,.meta,.foot{display:flex;align-items:center}
+header .wrap,.bar,.foot{justify-content:space-between}
+.brand{gap:11px;font-size:17px;color:var(--ink);font-weight:700;letter-spacing:-.5px}
+.brand svg{color:var(--mint)}
+.series{gap:28px}
+.series a{color:var(--soft);text-decoration:none;border-bottom:2px solid transparent;padding:21px 0 19px;font-size:14px;font-weight:550}
+.series a[aria-current],.series a:hover{border-color:var(--mint);color:var(--mint)}
+.hero{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:5%;padding:62px 0 48px;border-bottom:1px solid var(--rule)}
+.eyebrow,.rail b,.result b,.meta,.bar b,footer small{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.35px;color:var(--mint)}
+.eyebrow{display:flex;align-items:center;gap:12px}
+.eyebrow:before{content:"";width:28px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(38px,4.1vw,59px);line-height:1.09;letter-spacing:-.046em;margin:20px 0}
+.hero p{font-size:19px;line-height:1.58;margin:0 0 23px;max-width:61ch}
+.meta{gap:12px;letter-spacing:.35px;text-transform:none;color:var(--soft);font-size:13px;font-weight:450;flex-wrap:wrap}
+.meta i{width:4px;height:4px;background:#7289a3;border-radius:50%}
+.schema{width:100%;background:#101d2a;border:1px solid #324357;border-radius:14px;display:block}
+.schema text{font:14px var(--mono);fill:#d4e3f0}
+.schema .cap{font-size:12px;letter-spacing:1.4px;fill:var(--soft)}
+.schema .accent{fill:var(--mint);font-weight:bold}
+.schema .warn{fill:var(--gold);font-weight:bold}
+.layout{display:grid;grid-template-columns:minmax(0,780px) minmax(218px,1fr);gap:8%;padding:48px 0}
+.bodytext{min-width:0}
+.rail{align-self:start;position:sticky;top:36px;border-left:1px solid var(--rule);padding-left:24px}
+.rail b{display:block;margin-bottom:15px}
+.rail a{display:flex;gap:11px;color:var(--soft);font-size:14px;line-height:1.5;text-decoration:none;padding:7px 0}
+.rail a span{font:12px/1.8 var(--mono);color:#90a2bc}
+.rail a:hover,.rail a.active,.rail a.active span{color:var(--mint)}
+section+section{margin-top:46px;border-top:1px solid var(--rule);padding-top:38px}
+h2{font-size:clamp(25px,2.5vw,32px);letter-spacing:-.032em;line-height:1.25;margin:0 0 18px}
+h2 span{display:block;color:var(--mint);font:500 13px var(--mono);margin-bottom:10px}
+p{margin:0 0 19px}
+ol{padding-left:24px}
+li{margin-bottom:14px;padding-left:6px}
+li::marker{color:var(--mint);font:14px var(--mono)}
+code,.result output{font: .9em/1.65 var(--mono)}
+:not(pre)>code{color:#9de5f1;overflow-wrap:anywhere}
+.scroll,.lab{border:1px solid #324157;border-radius:11px;overflow:auto;margin:25px 0}
+table{border-collapse:collapse;text-align:left;width:100%;font-size:15px;line-height:1.55}
+th,td{padding:13px 16px;vertical-align:top;min-width:122px}
+th{background:#1b293b;font-size:14px}
+td{border-top:1px solid var(--rule);background:#121d2c}
+td:first-child{font-weight:550;color:#e3eef8}
+.note{margin:24px 0 0;background:#142932;border-left:3px solid var(--mint);border-radius:0 9px 9px 0;padding:19px 22px}
+.note strong{color:var(--mint)}
+.note p{margin:4px 0 0;font-size:16px}
+.lab{background:#09121d;overflow:hidden}
+.bar{padding:10px 16px;background:#182536;border-bottom:1px solid var(--rule);font-size:14px;gap:8px}
+.bar b{margin-right:10px}
+button{background:#1e3044;color:var(--ink);gap:7px;cursor:pointer;font:600 13px system-ui;border:1px solid #475970;border-radius:7px;padding:8px 12px}
+button:hover{border-color:var(--mint);color:var(--mint)}
+pre{padding:20px;margin:0;overflow:auto;tab-size:4;color:#d6e6fa;font:15.5px/1.6 var(--mono)}
+.kw{color:#90c7ff}.lit{color:#ffd59d}.num{color:#8fe4ca}
+.result{background:#0f202b;border-top:1px solid var(--rule);padding:15px 20px}
+.result output{display:block;white-space:pre;overflow:auto;color:#dfebf1;margin-top:6px;font-size:14px}
+details{border-bottom:1px solid var(--rule)}
+summary{font-weight:600;cursor:pointer;padding:15px 0}
+summary::marker{color:var(--mint)}
+details p{font-size:16px}
+.sources a,.tools a{display:flex;justify-content:space-between;padding:12px 0;gap:12px;font-size:16px;text-decoration:none;border-bottom:1px solid var(--rule)}
+.sources a:after,.tools a:after{content:"↗"}
+.tools a{color:var(--ink)}
+.tools a:hover{color:var(--mint)}
+.tools p{color:var(--soft);font-size:15px}
+footer{border-top:1px solid var(--rule);padding:26px 0 36px}
+footer small{color:var(--soft)}footer a{font-size:14px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr);gap:0;max-width:780px;margin:auto}.rail{display:none}.hero{grid-template-columns:1.25fr 1fr;gap:3%}.series{gap:17px}.hero p{font-size:17px}}
+@media(max-width:760px){header .wrap{flex-direction:column;align-items:start;padding-top:14px}.series{width:100%;gap:0;justify-content:space-between}.series a{font-size:13px;padding:12px 0}.hero{display:block;padding:35px 0 30px}.schema{max-width:440px;margin:24px auto 0}.layout{padding-top:32px}body{font-size:16px}.bar{padding:9px 10px;font-size:13px}.meta{font-size:12px;gap:9px}h1{font-size:clamp(33px,8vw,42px)}.eyebrow{font-size:11px}pre{padding:14px}th,td{padding:11px}.note{padding:16px}section+section{margin-top:32px;padding-top:28px}footer small{font-size:10px}}
+@media(max-width:400px){.series a{font-size:12px}.bar b{display:block}.schema .cap{letter-spacing:.6px}.wrap{width:92%}.meta{gap:6px}}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap"><div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 9 15 2l13 7-13 7zM2 15l13 7 13-7M2 21l13 7 13-7"/></svg>StackCheck <span style="font-weight:400;color:#a9bace">/ Field guides</span></div>
+<nav class="series" aria-label="Ledger guides"><a href="postgres-double-entry-ledger-p01-a.html" aria-current="page">Journals</a><a href="postgres-double-entry-ledger-p01-b.html">Row locks</a><a href="postgres-double-entry-ledger-p01-c.html">Reconciliation</a></nav></div></header>
+<main class="wrap"><article>
+<div class="hero"><div><div class="eyebrow">Ledger engineering / 01A</div>
+<h1>Find imbalances in a PostgreSQL double-entry ledger</h1><p>A daily total of zero can hide two broken journals. Audit each currency, find empty postings and distinguish a bad entry from a stale balance.</p>
+<div class="meta">PostgreSQL 18<i></i>SQLite 3<i></i>2 tested labs</div></div>
+<svg class="schema" viewBox="0 0 420 260" role="img" aria-label="Two journal imbalances cancel in the total">
+<defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="#314759"/></pattern><marker id="arr" orient="auto" markerWidth="7" markerHeight="7" refX="5" refY="3"><path d="M0 0L6 3L0 6" fill="#60e1c4"/></marker></defs>
+<rect width="420" height="260" fill="url(#grid)"/>
+<text x="24" y="31" class="cap">JOURNAL NETS</text><text x="396" y="31" class="cap" text-anchor="end">FIG. 01A</text><rect x="24" y="63" width="142" height="74" rx="8" stroke="#435875" fill="#19293c"/><text x="95" y="91" text-anchor="middle">Journal A</text><text x="95" y="116" class="warn" text-anchor="middle" style="font-size:17px">+1 cent</text><rect x="254" y="63" width="142" height="74" rx="8" stroke="#435875" fill="#19293c"/><text x="325" y="91" text-anchor="middle">Journal B</text><text x="325" y="116" class="warn" text-anchor="middle" style="font-size:17px">−1 cent</text><path d="M95 137V162H325V137M210 162V186" stroke="#60e1c4" fill="none" stroke-width="1.6" marker-end="url(#arr)"/><text class="accent" x="210" y="108" style="font-size:26px" text-anchor="middle">+</text><rect x="24" y="193" width="372" height="45" rx="7" fill="#102d34" stroke="#2c635f"/><text x="41" y="221">Daily net</text><text x="378" y="221" class="accent" text-anchor="end">0 cents</text></svg></div>
+<div class="layout"><div class="bodytext"><section id="triage"><h2><span>01 /</span>Triage the discrepancy</h2><p>At close, the control account is flat. Support still has two transfers where a cent disappeared from one wallet and appeared in another. Before adjusting anyone’s balance, capture the affected book, posting IDs, currency and the exact closing boundary. Pause finalization for the affected partition if new corrupt journals are still appearing.</p>
+<p>Use one convention throughout the investigation. Here a debit is positive, a credit negative, and an amount is an integer in the currency’s minor unit. A USD 25.00 charge where the platform absorbs the fee might debit processor receivable by 2,425 and fee expense by 75, then credit merchant payable by 2,500. The signed sum is zero. A positive debit to a liability <em>reduces</em> the amount owed.</p><div class="scroll" role="region" aria-label="Diagnostic table" tabindex="0"><table><thead><tr><th scope="col">Observation</th><th scope="col">Likely fault</th><th scope="col">First check</th></tr></thead><tbody><tr><td>Daily net is zero, journal nets differ</td><td>Offsetting write errors</td><td>Count legs and sum by journal and currency.</td></tr><tr><td>Journals balance, one wallet is wrong</td><td>Misrouted leg or projection lag</td><td>Compare source instructions, postings and projection positions.</td></tr><tr><td>Books agree, cash is missing</td><td>Settlement or timing</td><td>Preserve the payout ID and trace the bank leg.</td></tr></tbody></table></div><aside class="note"><strong>Keep the evidence consistent</strong><p>Read related tables in one read-only repeatable-read snapshot on the same database. Record the projection watermark too. A replica behind the writer can make a completed transfer look incomplete.</p></aside></section>
+<section id="lab-1"><h2><span>02 /</span>Expose hidden imbalances</h2><p>Start from the posted headers. An inner join silently drops a header with no lines. Count a non-null line identifier so that the synthetic row from a left join counts as zero. In this fixture the book is implicit, the header ID is unique and the line amounts are mandatory. Both SQL labs run independently in SQLite and PostgreSQL.</p><div class="lab"><div class="bar"><span><b>SQL</b> Journal audit</span><button type="button" aria-label="Copy Journal audit"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M10 3V2H2v8h1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code class="language-sql"><span class="kw">WITH</span> headers(journal, state) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'A'</span>,<span class="lit">'posted'</span>), (<span class="lit">'B'</span>,<span class="lit">'posted'</span>), (<span class="lit">'C'</span>,<span class="lit">'posted'</span>),
+         (<span class="lit">'D'</span>,<span class="lit">'posted'</span>), (<span class="lit">'E'</span>,<span class="lit">'draft'</span>),  (<span class="lit">'F'</span>,<span class="lit">'posted'</span>)
+), legs(journal, line_id, ccy, amount) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'A'</span>,<span class="num">1</span>,<span class="lit">'USD'</span>,<span class="num">2500</span>), (<span class="lit">'A'</span>,<span class="num">2</span>,<span class="lit">'USD'</span>,<span class="num">-2499</span>),
+         (<span class="lit">'B'</span>,<span class="num">1</span>,<span class="lit">'USD'</span>, <span class="num">799</span>), (<span class="lit">'B'</span>,<span class="num">2</span>,<span class="lit">'USD'</span>, <span class="num">-800</span>),
+         (<span class="lit">'C'</span>,<span class="num">1</span>,<span class="lit">'USD'</span>, <span class="num">500</span>), (<span class="lit">'C'</span>,<span class="num">2</span>,<span class="lit">'EUR'</span>, <span class="num">-500</span>),
+         (<span class="lit">'E'</span>,<span class="num">1</span>,<span class="lit">'USD'</span>, <span class="num">300</span>),
+         (<span class="lit">'F'</span>,<span class="num">1</span>,<span class="lit">'USD'</span>,<span class="num">2425</span>), (<span class="lit">'F'</span>,<span class="num">2</span>,<span class="lit">'USD'</span>,   <span class="num">75</span>),
+         (<span class="lit">'F'</span>,<span class="num">3</span>,<span class="lit">'USD'</span>,<span class="num">-2500</span>)
+)
+<span class="kw">SELECT</span> h.journal, <span class="kw">COALESCE</span>(l.ccy,<span class="lit">'NONE'</span>) <span class="kw">AS</span> currency,
+       <span class="kw">COUNT</span>(l.line_id) <span class="kw">AS</span> lines, <span class="kw">COALESCE</span>(<span class="kw">SUM</span>(l.amount),<span class="num">0</span>) <span class="kw">AS</span> net
+<span class="kw">FROM</span> headers h <span class="kw">LEFT</span> <span class="kw">JOIN</span> legs l <span class="kw">ON</span> l.journal = h.journal
+<span class="kw">WHERE</span> h.state = <span class="lit">'posted'</span>
+<span class="kw">GROUP</span> <span class="kw">BY</span> h.journal, l.ccy
+<span class="kw">HAVING</span> <span class="kw">COUNT</span>(l.line_id) &lt; <span class="num">2</span> <span class="kw">OR</span> <span class="kw">COALESCE</span>(<span class="kw">SUM</span>(l.amount),<span class="num">0</span>) &lt;&gt; <span class="num">0</span>
+<span class="kw">ORDER</span> <span class="kw">BY</span> h.journal, l.ccy;</code></pre><div class="result"><b>Expected result</b><output>A | USD | 2 | 1
+B | USD | 2 | -1
+C | EUR | 1 | -500
+C | USD | 1 | 500
+D | NONE | 0 | 0</output></div></div><p>A and B cancel in the daily rollup. C appears balanced only if the query adds unlike units. D never received a leg. E is intentionally unfinished, and F is the valid split-fee control. A multi-currency journal under this policy needs a balancing position or clearing leg in each currency. Store rate, valuation and any rounding allocation separately.</p>
+<p>In production carry the tenant and book through every join, grouping and foreign key. Select the headers for a bounded posting interval, then fetch <em>all</em> their legs. Filtering each line by ingestion date can split an entry across midnight. Index the header scope and posting time, and the lines by book, journal and currency. Inspect the plan on a representative slice before a backfill.</p></section>
+<section id="lab-2"><h2><span>03 /</span>Test the balance projection</h2><p>A balanced journal can still credit the wrong customer. Validate its accounts against the original payment instruction first. Then compare the cached position with opening balance plus signed movements over the same interval. This fixture uses a contiguous, committed, per-book sequence, with an opening snapshot after position 40 and a target of 42.</p><div class="lab"><div class="bar"><span><b>SQL</b> Projection drift</span><button type="button" aria-label="Copy Projection drift"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M10 3V2H2v8h1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code class="language-sql"><span class="kw">WITH</span> snapshots(acct, opening, cached, applied) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'cash'</span>,<span class="num">1000</span>,<span class="num">1200</span>,<span class="num">42</span>), (<span class="lit">'fees'</span>,<span class="num">0</span>,<span class="num">0</span>,<span class="num">41</span>),
+         (<span class="lit">'payable'</span>,<span class="num">-1000</span>,<span class="num">-1250</span>,<span class="num">42</span>)
+), changes(pos, acct, delta) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="num">40</span>,<span class="lit">'cash'</span>,<span class="num">1000</span>), (<span class="num">41</span>,<span class="lit">'cash'</span>,<span class="num">200</span>),
+         (<span class="num">41</span>,<span class="lit">'payable'</span>,<span class="num">-200</span>), (<span class="num">42</span>,<span class="lit">'fees'</span>,<span class="num">25</span>),
+         (<span class="num">42</span>,<span class="lit">'payable'</span>,<span class="num">-25</span>)
+), totals <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> s.acct, s.applied, s.cached,
+         s.opening + <span class="kw">COALESCE</span>(<span class="kw">SUM</span>(c.delta),<span class="num">0</span>) <span class="kw">AS</span> rebuilt
+  <span class="kw">FROM</span> snapshots s <span class="kw">LEFT</span> <span class="kw">JOIN</span> changes c
+    <span class="kw">ON</span> s.acct = c.acct <span class="kw">AND</span> c.pos &gt; <span class="num">40</span> <span class="kw">AND</span> c.pos &lt;= <span class="num">42</span>
+  <span class="kw">GROUP</span> <span class="kw">BY</span> s.acct, s.applied, s.cached, s.opening
+)
+<span class="kw">SELECT</span> acct, rebuilt, cached, <span class="kw">CASE</span>
+  <span class="kw">WHEN</span> applied &lt; <span class="num">42</span> <span class="kw">THEN</span> <span class="lit">'behind'</span>
+  <span class="kw">WHEN</span> applied &gt; <span class="num">42</span> <span class="kw">THEN</span> <span class="lit">'ahead'</span>
+  <span class="kw">ELSE</span> <span class="lit">'drift'</span> <span class="kw">END</span> <span class="kw">AS</span> finding
+<span class="kw">FROM</span> totals
+<span class="kw">WHERE</span> applied &lt;&gt; <span class="num">42</span> <span class="kw">OR</span> rebuilt &lt;&gt; cached
+<span class="kw">ORDER</span> <span class="kw">BY</span> acct;</code></pre><div class="result"><b>Expected result</b><output>fees | 25 | 0 | behind
+payable | -1225 | -1250 | drift</output></div></div><p>Replay fees through 42 and measure again. The payable projection claims it already consumed 42, yet it overstates the liability by 25. Check for a duplicate application of the last leg. Rebuild into a shadow projection and compare account counts and balances before switching readers. Keep the old projection available for rollback.</p><aside class="note"><strong>A sequence value can commit out of order</strong><p>A PostgreSQL sequence can have gaps, and an earlier allocation can commit later. Use a contiguous consumer checkpoint from a commit-ordered feed, or compare within one frozen snapshot. Include accounts opened during the interval with a verified zero opening.</p></aside></section>
+<section id="resolution"><h2><span>04 /</span>Close the write path</h2><ol><li><strong>Constrain the line.</strong> Require a nonzero, non-null signed amount, a valid account and currency, and a unique line number within the journal. Use exact integers or suitably bounded numeric values. A row-level check cannot safely enforce a sum across sibling rows.</li>
+<li><strong>Serialize finalization.</strong> Route all mutations through a restricted posting routine. Every line writer must lock the same parent first and reject changes after posting. At read committed, acquire the parent lock in one statement and read the legs in the next so a writer that just committed is visible. Validate the full set before marking the header posted in that transaction. Revoke direct writes from application roles.</li>
+<li><strong>Prove completeness.</strong> Pair a unique business operation key with a fingerprint of the normalized instruction. On a replay compare both, return the stored result for an exact match and quarantine a conflicting amount or destination. Check that all expected roles are present even when the net is zero.</li>
+<li><strong>Choose the repair.</strong> For a balanced but misdirected posting, append a linked reversal and corrected journal under approval. An already unbalanced journal cannot be fixed by adding only balanced journals. Quarantine it, recover evidence from the authoritative source and use a separately authorized, audited integrity repair or restore. Retain before and after evidence.</li></ol><p>Reopen writes after a second audit returns no offending groups, a rerun of the same payment creates no new entries and the rebuilt positions match at a common cutoff. Alert separately on incomplete journals and projection age.</p></section>
+<section id="faq"><h2><span>05 /</span>Frequently asked questions</h2><details><summary>Can a PostgreSQL CHECK enforce a balanced journal?</summary><p>A row check can enforce an amount rule. Cross-row sums require a controlled finalization protocol. A deferred constraint trigger also needs concurrency control and coverage for headers that never receive lines.</p></details><details><summary>Why count legs if the net is already zero?</summary><p>An empty header has no economic effect and can look like a zero total. A minimum count plus nonzero amounts catches that case. Validate required account roles separately.</p></details><details><summary>Should I replay the original charge to fix a stale balance?</summary><p>Replay the projection from verified ledger events. Submitting a payment again can move money twice while leaving the projection defect intact.</p></details></section>
+<section id="sources"><h2><span>06 /</span>Primary sources</h2><div class="sources"><a href="https://www.postgresql.org/docs/18/ddl-constraints.html">PostgreSQL · Constraints</a><a href="https://www.postgresql.org/docs/18/transaction-iso.html">Transaction isolation</a><a href="https://www.postgresql.org/docs/18/functions-sequence.html">Sequence behavior</a><a href="https://www.postgresql.org/docs/18/sql-createtrigger.html">Constraint triggers</a></div></section>
+<section id="resources"><h2><span>07 /</span>Tools and kits</h2><div class="tools"><p>StackCheck runs in the browser. The four Gumroad links below open separate product pages. None is required for these labs.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-a_stackcheck">StackCheck · Browser diagnostics</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-a_mskxvc" rel="sponsored">Payment ledger and webhook starter kit</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-a_wahvap" rel="sponsored">Coding agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-a_xrsiz" rel="sponsored">FFmpeg clean export and pacing kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-a_ayazln" rel="sponsored">ShortForge video QA CLI</a></div></section></div>
+<nav class="rail" aria-label="On this page"><b>On this page</b><a href="#triage"><span>01</span>Triage the discrepancy</a><a href="#lab-1"><span>02</span>Expose hidden imbalances</a><a href="#lab-2"><span>03</span>Test the balance projection</a><a href="#resolution"><span>04</span>Close the write path</a><a href="#faq"><span>05</span>Frequently asked questions</a><a href="#sources"><span>06</span>Primary sources</a><a href="#resources"><span>07</span>Tools and kits</a></nav></div></article></main>
+<footer><div class="wrap foot"><small>StackCheck / Ledger engineering</small><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('button')) {
+  button.addEventListener('click', async () => {
+    const code = button.closest('.lab').querySelector('code');
+    const label = button.querySelector('span');
+    const source = code.textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(source); ok = true; }
+    catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => label.textContent = 'Copy', 1900);
+  });
+}
+const links = Array.from(document.querySelectorAll('.rail a'));
+function track() {
+  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const link of links) link.classList.toggle('active', link === active);
+}
+track();
+window.addEventListener('scroll', track, {passive:true});
+</script>
+</body></html>

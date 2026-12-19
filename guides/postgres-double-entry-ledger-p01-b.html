@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Two transfers touch the same accounts in opposite directions. Reproduce SQLSTATE 40P01, then lock both rows in a stable order without changing who pays.">
+<title>Stop FOR UPDATE deadlocks in PostgreSQL transfers</title>
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-b.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Stop FOR UPDATE deadlocks in PostgreSQL transfers",
+  "description": "Two transfers touch the same accounts in opposite directions. Reproduce SQLSTATE 40P01, then lock both rows in a stable order without changing who pays.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-b.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-b.html",
+  "inLanguage": "en",
+  "articleSection": "Lock ordering",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "proficiencyLevel": "Expert",
+  "citation": [
+    "https://www.postgresql.org/docs/18/explicit-locking.html",
+    "https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html",
+    "https://www.postgresql.org/docs/18/functions-info.html",
+    "https://www.sqlite.org/isolation.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does raising deadlock_timeout prevent the cycle?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It delays the deadlock check. The conflicting acquisition order remains. Inspect lock paths before tuning detection overhead."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does an IN list guarantee lock order?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The order of input values does not impose a row order. The experiment issues one primary-key lookup at a time on a single connection to make acquisition explicit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I retry just the second lock?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "After a deadlock error, abandon the failed transaction. Start again with fresh reads, re-evaluate the transfer and retain its original operation key."
+      }
+    }
+  ]
+}</script>
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#131f2f;--rule:#2b394b;--ink:#eff5fc;--soft:#a9bace;--mint:#60e1c4;--gold:#ffc887;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:25px}
+body{margin:0;background:var(--bg);color:#c8d5e3;font:17px/1.75 system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1152px,91%);margin-inline:auto}
+header{border-bottom:1px solid var(--rule);background:#0c1420}
+header .wrap,.brand,.series,.bar,button,.meta,.foot{display:flex;align-items:center}
+header .wrap,.bar,.foot{justify-content:space-between}
+.brand{gap:11px;font-size:17px;color:var(--ink);font-weight:700;letter-spacing:-.5px}
+.brand svg{color:var(--mint)}
+.series{gap:28px}
+.series a{color:var(--soft);text-decoration:none;border-bottom:2px solid transparent;padding:21px 0 19px;font-size:14px;font-weight:550}
+.series a[aria-current],.series a:hover{border-color:var(--mint);color:var(--mint)}
+.hero{display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:5%;padding:62px 0 48px;border-bottom:1px solid var(--rule)}
+.eyebrow,.rail b,.result b,.meta,.bar b,footer small{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.35px;color:var(--mint)}
+.eyebrow{display:flex;align-items:center;gap:12px}
+.eyebrow:before{content:"";width:28px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(38px,4.1vw,59px);line-height:1.09;letter-spacing:-.046em;margin:20px 0}
+.hero p{font-size:19px;line-height:1.58;margin:0 0 23px;max-width:61ch}
+.meta{gap:12px;letter-spacing:.35px;text-transform:none;color:var(--soft);font-size:13px;font-weight:450;flex-wrap:wrap}
+.meta i{width:4px;height:4px;background:#7289a3;border-radius:50%}
+.schema{width:100%;background:#101d2a;border:1px solid #324357;border-radius:14px;display:block}
+.schema text{font:14px var(--mono);fill:#d4e3f0}
+.schema .cap{font-size:12px;letter-spacing:1.4px;fill:var(--soft)}
+.schema .accent{fill:var(--mint);font-weight:bold}
+.schema .warn{fill:var(--gold);font-weight:bold}
+.layout{display:grid;grid-template-columns:minmax(0,780px) minmax(218px,1fr);gap:8%;padding:48px 0}
+.bodytext{min-width:0}
+.rail{align-self:start;position:sticky;top:36px;border-left:1px solid var(--rule);padding-left:24px}
+.rail b{display:block;margin-bottom:15px}
+.rail a{display:flex;gap:11px;color:var(--soft);font-size:14px;line-height:1.5;text-decoration:none;padding:7px 0}
+.rail a span{font:12px/1.8 var(--mono);color:#90a2bc}
+.rail a:hover,.rail a.active,.rail a.active span{color:var(--mint)}
+section+section{margin-top:46px;border-top:1px solid var(--rule);padding-top:38px}
+h2{font-size:clamp(25px,2.5vw,32px);letter-spacing:-.032em;line-height:1.25;margin:0 0 18px}
+h2 span{display:block;color:var(--mint);font:500 13px var(--mono);margin-bottom:10px}
+p{margin:0 0 19px}
+ol{padding-left:24px}
+li{margin-bottom:14px;padding-left:6px}
+li::marker{color:var(--mint);font:14px var(--mono)}
+code,.result output{font: .9em/1.65 var(--mono)}
+:not(pre)>code{color:#9de5f1;overflow-wrap:anywhere}
+.scroll,.lab{border:1px solid #324157;border-radius:11px;overflow:auto;margin:25px 0}
+table{border-collapse:collapse;text-align:left;width:100%;font-size:15px;line-height:1.55}
+th,td{padding:13px 16px;vertical-align:top;min-width:122px}
+th{background:#1b293b;font-size:14px}
+td{border-top:1px solid var(--rule);background:#121d2c}
+td:first-child{font-weight:550;color:#e3eef8}
+.note{margin:24px 0 0;background:#142932;border-left:3px solid var(--mint);border-radius:0 9px 9px 0;padding:19px 22px}
+.note strong{color:var(--mint)}
+.note p{margin:4px 0 0;font-size:16px}
+.lab{background:#09121d;overflow:hidden}
+.bar{padding:10px 16px;background:#182536;border-bottom:1px solid var(--rule);font-size:14px;gap:8px}
+.bar b{margin-right:10px}
+button{background:#1e3044;color:var(--ink);gap:7px;cursor:pointer;font:600 13px system-ui;border:1px solid #475970;border-radius:7px;padding:8px 12px}
+button:hover{border-color:var(--mint);color:var(--mint)}
+pre{padding:20px;margin:0;overflow:auto;tab-size:4;color:#d6e6fa;font:15.5px/1.6 var(--mono)}
+.kw{color:#90c7ff}.lit{color:#ffd59d}.num{color:#8fe4ca}
+.result{background:#0f202b;border-top:1px solid var(--rule);padding:15px 20px}
+.result output{display:block;white-space:pre;overflow:auto;color:#dfebf1;margin-top:6px;font-size:14px}
+details{border-bottom:1px solid var(--rule)}
+summary{font-weight:600;cursor:pointer;padding:15px 0}
+summary::marker{color:var(--mint)}
+details p{font-size:16px}
+.sources a,.tools a{display:flex;justify-content:space-between;padding:12px 0;gap:12px;font-size:16px;text-decoration:none;border-bottom:1px solid var(--rule)}
+.sources a:after,.tools a:after{content:"↗"}
+.tools a{color:var(--ink)}
+.tools a:hover{color:var(--mint)}
+.tools p{color:var(--soft);font-size:15px}
+footer{border-top:1px solid var(--rule);padding:26px 0 36px}
+footer small{color:var(--soft)}footer a{font-size:14px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr);gap:0;max-width:780px;margin:auto}.rail{display:none}.hero{grid-template-columns:1.25fr 1fr;gap:3%}.series{gap:17px}.hero p{font-size:17px}}
+@media(max-width:760px){header .wrap{flex-direction:column;align-items:start;padding-top:14px}.series{width:100%;gap:0;justify-content:space-between}.series a{font-size:13px;padding:12px 0}.hero{display:block;padding:35px 0 30px}.schema{max-width:440px;margin:24px auto 0}.layout{padding-top:32px}body{font-size:16px}.bar{padding:9px 10px;font-size:13px}.meta{font-size:12px;gap:9px}h1{font-size:clamp(33px,8vw,42px)}.eyebrow{font-size:11px}pre{padding:14px}th,td{padding:11px}.note{padding:16px}section+section{margin-top:32px;padding-top:28px}footer small{font-size:10px}}
+@media(max-width:400px){.series a{font-size:12px}.bar b{display:block}.schema .cap{letter-spacing:.6px}.wrap{width:92%}.meta{gap:6px}}
+</style>
+</head>
+<body id="top">
+<header><div class="wrap"><div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M2 9 15 2l13 7-13 7zM2 15l13 7 13-7M2 21l13 7 13-7"/></svg>StackCheck <span style="font-weight:400;color:#a9bace">/ Field guides</span></div>
+<nav class="series" aria-label="Ledger guides"><a href="postgres-double-entry-ledger-p01-a.html">Journals</a><a href="postgres-double-entry-ledger-p01-b.html" aria-current="page">Row locks</a><a href="postgres-double-entry-ledger-p01-c.html">Reconciliation</a></nav></div></header>
+<main class="wrap"><article>
+<div class="hero"><div><div class="eyebrow">Ledger engineering / 01B</div>
+<h1>Stop FOR UPDATE deadlocks in PostgreSQL transfers</h1><p>Two transfers touch the same accounts in opposite directions. Reproduce SQLSTATE 40P01, then lock both rows in a stable order without changing who pays.</p>
+<div class="meta">PostgreSQL 18<i></i>SQL + Python<i></i>2 tested labs</div></div>
+<svg class="schema" viewBox="0 0 420 260" role="img" aria-label="Each worker waits on the other worker’s row">
+<defs><pattern id="grid" width="16" height="16" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r=".85" fill="#314759"/></pattern><marker id="arr" orient="auto" markerWidth="7" markerHeight="7" refX="5" refY="3"><path d="M0 0L6 3L0 6" fill="#60e1c4"/></marker></defs>
+<rect width="420" height="260" fill="url(#grid)"/>
+<text x="24" y="31" class="cap">WAIT GRAPH</text><text x="396" y="31" class="cap" text-anchor="end">FIG. 01B</text><rect x="24" y="63" width="142" height="74" rx="8" stroke="#435875" fill="#19293c"/><text x="95" y="91" text-anchor="middle">Worker A</text><text x="95" y="116" class="warn" text-anchor="middle" style="font-size:17px">holds 17</text><rect x="254" y="63" width="142" height="74" rx="8" stroke="#435875" fill="#19293c"/><text x="325" y="91" text-anchor="middle">Worker B</text><text x="325" y="116" class="warn" text-anchor="middle" style="font-size:17px">holds 42</text><path d="M168 88H249" stroke="#60e1c4" stroke-width="1.6" marker-end="url(#arr)"/><path d="M252 113H171" stroke="#60e1c4" stroke-width="1.6" marker-end="url(#arr)"/><text x="210" y="166" text-anchor="middle" class="cap">MUTUAL WAIT</text><rect x="24" y="193" width="372" height="45" rx="7" fill="#102d34" stroke="#2c635f"/><text x="41" y="221">SQLSTATE</text><text x="378" y="221" class="accent" text-anchor="end">40P01</text></svg></div>
+<div class="layout"><div class="bodytext"><section id="triage"><h2><span>01 /</span>Recognize a lock cycle</h2><p>A transfer from account 17 to 42 begins just as a return transfer from 42 to 17 arrives. Each worker locks its sender first. Neither can finish until the other releases a row. PostgreSQL detects the cycle, aborts one transaction and lets the other proceed. Which request survives is an implementation choice.</p><div class="scroll" role="region" aria-label="Diagnostic table" tabindex="0"><table><thead><tr><th scope="col">Step</th><th scope="col">Worker A · 17 → 42</th><th scope="col">Worker B · 42 → 17</th></tr></thead><tbody><tr><td>1</td><td>Holds row 17</td><td>Holds row 42</td></tr><tr><td>2</td><td>Requests row 42, waits for B</td><td>Requests row 17, waits for A</td></tr><tr><td>3</td><td>One transaction receives 40P01</td><td>The survivor acquires both rows.</td></tr></tbody></table></div><p>Keep the database deadlock detail, application operation IDs, backend PIDs, transaction ages and ordered resource IDs. During a live wait, correlate <code>pg_stat_activity</code> with <code>pg_blocking_pids</code>. A row conflict may appear as a transaction ID wait. Once the victim rolls back, the live graph can be empty, so retain the server log. Redact payment payloads.</p><aside class="note"><strong>A long wait alone proves little</strong><p>If many workers queue behind a single writer with no back edge, inspect that writer’s transaction age and network calls. Sorting locks prevents a specific cycle. It cannot raise the throughput of a single hot row.</p></aside></section>
+<section id="lab-1"><h2><span>02 /</span>Plan one acquisition order</h2><p>Keep the economic instruction immutable. Build a separate set of row identities for locking. Both transfers must visit 17 before 42, even though only one debits 17. In a sharded ledger use the full stable identity within the transaction, such as tenant, book, currency and account ID. Apply the same ordering and comparison rules to every writer.</p><div class="lab"><div class="bar"><span><b>SQL</b> Lock plan</span><button type="button" aria-label="Copy Lock plan"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M10 3V2H2v8h1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code class="language-sql"><span class="kw">WITH</span> requests(job, sender, receiver) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">'A'</span>,<span class="num">17</span>,<span class="num">42</span>), (<span class="lit">'B'</span>,<span class="num">42</span>,<span class="num">17</span>), (<span class="lit">'C'</span>,<span class="num">17</span>,<span class="num">17</span>)
+), targets <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> job, sender <span class="kw">AS</span> account <span class="kw">FROM</span> requests
+  <span class="kw">UNION</span>
+  <span class="kw">SELECT</span> job, receiver <span class="kw">FROM</span> requests
+)
+<span class="kw">SELECT</span> job, account,
+       <span class="kw">ROW_NUMBER</span>() <span class="kw">OVER</span> (<span class="kw">PARTITION</span> <span class="kw">BY</span> job <span class="kw">ORDER</span> <span class="kw">BY</span> account) <span class="kw">AS</span> step
+<span class="kw">FROM</span> targets
+<span class="kw">ORDER</span> <span class="kw">BY</span> job, step;</code></pre><div class="result"><b>Expected result</b><output>A | 17 | 1
+A | 42 | 2
+B | 17 | 1
+B | 42 | 2
+C | 17 | 1</output></div></div><p>The union removes duplicate targets. C still needs a business decision. This transfer service rejects a self-transfer before opening a transaction. A fee account shared by both legs would also appear only once in the lock set. This query demonstrates the plan in SQLite or PostgreSQL. SQLite serializes writers and cannot reproduce PostgreSQL row locks.</p></section>
+<section id="lab-2"><h2><span>03 /</span>Reproduce it in two sessions</h2><p>Use Python 3.12 and Psycopg 3 with <code>LAB_DSN</code> pointing to a disposable PostgreSQL database. The role needs table creation rights. Use direct connections, read committed and the default one-second deadlock timeout or shorter. This experiment deliberately causes a deadlock. It creates a uniquely named ordinary table so both workers can see it, then drops that table.</p>
+<p>The first barrier starts both workers. The second barrier is used only in the unsafe case, after each worker holds a different row. Placing it after the first lock in the ordered run would block the first worker at the barrier while the second waits for that very row.</p><div class="lab"><div class="bar"><span><b>PYTHON</b> Two-session experiment</span><button type="button" aria-label="Copy Two-session experiment"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M10 3V2H2v8h1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code class="language-python"><span class="kw">import</span> os
+<span class="kw">from</span> concurrent.futures <span class="kw">import</span> ThreadPoolExecutor
+<span class="kw">from</span> threading <span class="kw">import</span> Barrier
+<span class="kw">from</span> uuid <span class="kw">import</span> uuid4
+<span class="kw">import</span> psycopg
+
+dsn = os.environ[<span class="lit">"LAB_DSN"</span>]
+name = <span class="lit">"lock_lab_"</span> + uuid4().hex
+
+<span class="kw">def</span> trial(ordered):
+    gate = Barrier(<span class="num">2</span>, timeout=<span class="num">10</span>)
+
+    <span class="kw">def</span> worker(pair):
+        keys = sorted(pair) <span class="kw">if</span> ordered <span class="kw">else</span> pair
+        <span class="kw">try</span>:
+            <span class="kw">with</span> psycopg.connect(dsn, connect_timeout=<span class="num">5</span>) <span class="kw">as</span> conn:
+                conn.execute(<span class="lit">"SET LOCAL statement_timeout = '8s'"</span>)
+                gate.wait()
+                <span class="kw">for</span> i, key <span class="kw">in</span> enumerate(keys):
+                    row = conn.execute(
+                        f<span class="lit">"SELECT id FROM {name} WHERE id = %s FOR UPDATE"</span>,
+                        (key,)
+                    ).fetchone()
+                    <span class="kw">if</span> row != (key,):
+                        <span class="kw">raise</span> RuntimeError(<span class="lit">"missing account"</span>)
+                    <span class="kw">if</span> i == <span class="num">0</span> and <span class="kw">not</span> ordered:
+                        gate.wait()
+            <span class="kw">return</span> <span class="lit">"ok"</span>
+        <span class="kw">except</span> psycopg.errors.DeadlockDetected <span class="kw">as</span> exc:
+            <span class="kw">return</span> exc.sqlstate
+
+    <span class="kw">with</span> ThreadPoolExecutor(max_workers=<span class="num">2</span>) <span class="kw">as</span> pool:
+        <span class="kw">return</span> sorted(pool.map(worker, [(<span class="num">17</span>, <span class="num">42</span>), (<span class="num">42</span>, <span class="num">17</span>)]))
+
+<span class="kw">with</span> psycopg.connect(dsn, autocommit=<span class="kw">True</span>) <span class="kw">as</span> admin:
+    admin.execute(f<span class="lit">"CREATE TABLE {name} (id integer PRIMARY KEY)"</span>)
+    <span class="kw">try</span>:
+        admin.execute(f<span class="lit">"INSERT INTO {name} VALUES (17), (42)"</span>)
+        print(<span class="lit">"sender first:"</span>, *trial(<span class="kw">False</span>))
+        print(<span class="lit">"ordered:"</span>, *trial(<span class="kw">True</span>))
+    <span class="kw">finally</span>:
+        admin.execute(f<span class="lit">"DROP TABLE {name}"</span>)</code></pre><div class="result"><b>Expected result</b><output>sender first: 40P01 ok
+ordered: ok ok</output></div></div><p>Each worker keeps one connection and transaction for both statements. The context manager commits on success and rolls back on an exception. The generated identifier consists only of a fixed prefix and UUID hex digits. Bind account values as parameters. The test touches no balances and proves only the two-row schedule shown here.</p></section>
+<section id="resolution"><h2><span>04 /</span>Deploy and retry safely</h2><p>Before the first write, discover every row that the operation can modify, including reserves and fee accounts. Acquire locks in the shared order, check that each row exists and re-read available funds and account state under the locks. If inspection reveals another earlier key, roll back and build the complete set again. Never reorder debit and credit roles.</p>
+<p>Review background repairs, triggers, foreign keys and unique-index conflicts as well. A writer that grabs a journal header before accounts can still deadlock with one that grabs accounts first. Define a resource-class order and use the strongest lock mode actually required at first acquisition. Keep provider calls outside the transaction.</p><div class="scroll" role="region" aria-label="Diagnostic table" tabindex="0"><table><thead><tr><th scope="col">Signal</th><th scope="col">Interpretation</th><th scope="col">Response</th></tr></thead><tbody><tr><td>40P01</td><td>Deadlock victim</td><td>Roll back and retry the whole decision with fresh reads.</td></tr><tr><td>40001</td><td>Serialization failure</td><td>Recompute the transaction from a fresh snapshot.</td></tr><tr><td>55P03</td><td>Lock unavailable or lock timeout</td><td>Check contention and the request deadline before retrying.</td></tr><tr><td>Lost connection at commit</td><td>Outcome unknown</td><td>Look up the durable operation key before replay.</td></tr></tbody></table></div><p>For an example retry budget, allow three attempts total with randomized backoff bounded by the remaining request deadline. Reuse the operation key, persist an outbox record atomically with the transfer, and deduplicate delivery downstream. A failed attempt must never send a second payout. Avoid <code>SKIP LOCKED</code> for required accounts because it can silently omit a leg.</p>
+<p>Canary the change on both transfer directions. Compare deadlock victims per thousand attempts, p95 lock wait, retry exhaustion and completed unique operations under the same mix. A falling deadlock count with growing wait times points to a throughput issue. Roll back the rollout if conservation or uniqueness checks fail.</p></section>
+<section id="faq"><h2><span>05 /</span>Frequently asked questions</h2><details><summary>Does raising deadlock_timeout prevent the cycle?</summary><p>It delays the deadlock check. The conflicting acquisition order remains. Inspect lock paths before tuning detection overhead.</p></details><details><summary>Does an IN list guarantee lock order?</summary><p>The order of input values does not impose a row order. The experiment issues one primary-key lookup at a time on a single connection to make acquisition explicit.</p></details><details><summary>Can I retry just the second lock?</summary><p>After a deadlock error, abandon the failed transaction. Start again with fresh reads, re-evaluate the transfer and retain its original operation key.</p></details></section>
+<section id="sources"><h2><span>06 /</span>Primary sources</h2><div class="sources"><a href="https://www.postgresql.org/docs/18/explicit-locking.html">PostgreSQL · Explicit locking</a><a href="https://www.postgresql.org/docs/18/mvcc-serialization-failure-handling.html">Retrying transactions</a><a href="https://www.postgresql.org/docs/18/functions-info.html">Blocking sessions</a><a href="https://www.sqlite.org/isolation.html">SQLite · Isolation</a></div></section>
+<section id="resources"><h2><span>07 /</span>Tools and kits</h2><div class="tools"><p>StackCheck runs in the browser. The four Gumroad links below open separate product pages. None is required for these labs.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-b_stackcheck">StackCheck · Browser diagnostics</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-b_mskxvc" rel="sponsored">Payment ledger and webhook starter kit</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-b_wahvap" rel="sponsored">Coding agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-b_xrsiz" rel="sponsored">FFmpeg clean export and pacing kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=postgres_ledger_batch01&amp;utm_content=postgres-double-entry-ledger-p01-b_ayazln" rel="sponsored">ShortForge video QA CLI</a></div></section></div>
+<nav class="rail" aria-label="On this page"><b>On this page</b><a href="#triage"><span>01</span>Recognize a lock cycle</a><a href="#lab-1"><span>02</span>Plan one acquisition order</a><a href="#lab-2"><span>03</span>Reproduce it in two sessions</a><a href="#resolution"><span>04</span>Deploy and retry safely</a><a href="#faq"><span>05</span>Frequently asked questions</a><a href="#sources"><span>06</span>Primary sources</a><a href="#resources"><span>07</span>Tools and kits</a></nav></div></article></main>
+<footer><div class="wrap foot"><small>StackCheck / Ledger engineering</small><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('button')) {
+  button.addEventListener('click', async () => {
+    const code = button.closest('.lab').querySelector('code');
+    const label = button.querySelector('span');
+    const source = code.textContent;
+    let ok = false;
+    try { await navigator.clipboard.writeText(source); ok = true; }
+    catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Select & copy';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => label.textContent = 'Copy', 1900);
+  });
+}
+const links = Array.from(document.querySelectorAll('.rail a'));
+function track() {
+  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const link of links) link.classList.toggle('active', link === active);
+}
+track();
+window.addEventListener('scroll', track, {passive:true});
+</script>
+</body></html>
