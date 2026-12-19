@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Out-of-order Stripe and PayPal webhooks</title>
+<meta name="description" content="A paid order flips back to pending. Trace duplicate deliveries, commit a durable inbox before acknowledging, and test a fulfillment rule against every arrival order.">
+<meta name="theme-color" content="#0c131e">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-a.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-a.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-a.html",
+  "headline": "Out-of-order Stripe and PayPal webhooks",
+  "description": "A paid order flips back to pending. Trace duplicate deliveries, commit a durable inbox before acknowledging, and test a fulfillment rule against every arrival order.",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "articleSection": "Payment engineering",
+  "dateModified": "2026-12-19",
+  "citation": [
+    "https://docs.stripe.com/webhooks",
+    "https://docs.stripe.com/api/payment_intents/retrieve",
+    "https://developer.paypal.com/api/rest/webhooks/rest/",
+    "https://developer.paypal.com/api/rest/webhooks/event-names/",
+    "https://developer.paypal.com/docs/api/payments/v2/"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-a.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I discard every event older than the last one?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Two Stripe snapshot events can share a creation second, and a delayed event can carry a missing fact. Deduplicate receipts by ID and re-evaluate the affected resource."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How long should I keep inbox IDs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Cover provider retries, manual resends and your own backfills. Stripe retries live deliveries for up to three days. PayPal documents up to 25 retries over three days. Keep the business effect identity for the full period in which replay could cause harm."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens if the worker dies after the endpoint returns 200?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A queue sweeper must reclaim expired leases. Keep the receipt and job until the business transaction commits. Alert on the age of the oldest unprocessed receipt even when endpoint success is high."
+      }
+    }
+  ]
+}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#111d2c;--edge:#28394c;--ink:#edf4fd;--body:#c1cedd;--muted:#9dadc3;--mint:#60e3c1;--blue:#91c6ff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+a{color:var(--blue);text-underline-offset:4px}
+a:hover,summary:hover{color:var(--mint)}
+:focus-visible{outline:3px solid #f4c473;outline-offset:4px}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.skip{position:absolute;top:-100px;left:10px;padding:10px;background:var(--panel);z-index:3}
+.skip:focus{top:8px}
+.wrap{width:min(1110px,91%);margin:auto}
+header{border-bottom:1px solid var(--edge);background:#0e1724}
+header .wrap,.brand,.series,.brand strong,figcaption,button,.eyebrow,.trace-head,footer .wrap{display:flex;align-items:center}
+header .wrap,figcaption,.trace-head,footer .wrap{justify-content:space-between;gap:12px}
+header .wrap{min-height:74px}
+.brand{gap:17px;font-size:14px;color:var(--muted)}
+.brand strong{font-size:19px;letter-spacing:-.6px;gap:10px;color:var(--ink)}
+.brand>span{padding-left:17px;border-left:1px solid var(--edge)}
+.series{gap:6px}
+.series a,.series span{font:600 13px var(--mono);text-decoration:none;display:grid;place-items:center;width:36px;height:36px;color:#b8c9df;border:1px solid var(--edge);border-radius:8px}
+.series span,.series a:hover{color:var(--mint);background:#123431;border-color:#337c70}
+main.wrap{display:grid;grid-template-columns:minmax(0,783px) 234px;gap:clamp(50px,6.5vw,93px);padding:62px 0}
+article,aside{min-width:0}
+.eyebrow,.micro,.rail h2,.result b{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.4px;color:var(--mint)}
+.eyebrow{gap:12px;flex-wrap:wrap}
+.eyebrow:before{content:"";width:27px;height:2px;background:var(--mint)}
+h1,h2,h3,strong,th,summary{color:var(--ink)}
+h1{font-size:clamp(38px,4.1vw,56px);letter-spacing:-.037em;line-height:1.09;margin:19px 0 20px;text-wrap:balance}
+.lead{font-size:20px;line-height:1.55;margin:0;color:#bacae0}
+.meta{font:13px/1.6 var(--mono);color:var(--muted);margin:20px 0 31px}
+.trace{background:linear-gradient(110deg,#132336,#101d2b);border:1px solid #30445b;border-radius:14px;overflow:hidden}
+.trace-head{padding:19px 23px 12px;flex-wrap:wrap}
+.trace-head h2{font-size:18px;letter-spacing:-.02em;margin:0}
+.trace-head .micro{color:#a5b9d2;font-size:11px}
+.track{display:grid;grid-template-columns:repeat(3,1fr);padding:8px 13px 18px;gap:8px}
+.track button{position:relative;align-items:start;flex-direction:column;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;gap:3px;padding:12px 11px;line-height:1.45}
+.track button:hover{background:#1d3046}
+.track button[aria-pressed=true]{background:#143235;border-color:#33635e}
+.track button:before{content:"";width:8px;height:8px;position:absolute;top:18px;left:13px;border-radius:50%;background:#87a5c9;box-shadow:0 0 0 4px #253950}
+.track button[aria-pressed=true]:before{background:var(--mint);box-shadow:0 0 0 4px #204a46}
+.track .time{font:12px/1.65 var(--mono);color:#afc2da;padding-left:18px}
+.track strong{font-size:18px;letter-spacing:-.025em}
+.track small{color:#adbed2;font-size:14px}
+.track [aria-pressed=true] strong{color:var(--mint)}
+.note{margin:0;padding:15px 23px;border-top:1px solid var(--edge);background:#0f1a28;font-size:15px;line-height:1.55;min-height:77px}
+section{margin-top:48px;border-top:1px solid var(--edge);padding-top:32px}
+.trace+section{border:0;margin-top:39px;padding-top:0}
+h2{font-size:29px;line-height:1.24;letter-spacing:-.035em;margin:0 0 18px;text-wrap:pretty}
+h2 .num{font:500 16px var(--mono);color:var(--mint);margin-right:14px;vertical-align:3px}
+h3{font-size:20px;letter-spacing:-.02em;margin:27px 0 5px}
+p{margin:0 0 18px}
+ol{padding-left:1.6em}
+li{margin-bottom:14px;padding-left:5px}
+li::marker{color:var(--mint);font-family:var(--mono)}
+code,samp{font-family:var(--mono)}
+:not(pre)>code{background:#18283a;color:#aedaff;border-radius:4px;padding:.12em .28em;font-size:.87em}
+table{width:100%;border-spacing:0;table-layout:fixed;line-height:1.55;font-size:15px;border-radius:10px;border:1px solid var(--edge);overflow:hidden;margin:26px 0}
+th,td{vertical-align:top;padding:14px;text-align:left}
+th{background:#182637;font-size:14px}
+td{border-top:1px solid var(--edge)}
+td:first-child{color:var(--ink);font-weight:500}
+th:last-child{width:39%}
+.lab{margin:25px 0;border:1px solid #304258;border-radius:12px;background:#080f19;overflow:hidden}
+figcaption{font-size:14px;font-weight:550;padding:10px 16px;background:#162435;border-bottom:1px solid var(--edge)}
+figcaption b{font:600 13px var(--mono);color:var(--mint);margin-right:12px}
+figcaption button{font-size:13px;gap:7px;border:1px solid #455a72;border-radius:7px;background:#1c2f44;padding:7px 12px;flex:none}
+figcaption button:hover{border-color:var(--mint)}
+pre{white-space:pre;overflow:auto;margin:0;padding:21px;font:14px/1.68 var(--mono);color:#dde9fa;tab-size:4}
+pre:focus-visible{outline-offset:-4px}
+.k,.kr,.kd,.kn,.kc,.ow{color:#d0acff}.s,.s1,.s2,.sb,.se,.sa{color:#8be5c2}.m,.mi,.mf,.mb,.il{color:#ffcd87}.nb,.nf,.nc,.nx,.kt{color:#9ecbff}.c,.c1,.cm{color:#92a7c1}
+.result{padding:16px 21px;border-top:1px solid var(--edge);background:#0c1c26}
+.result b{font-size:11px}
+samp{display:block;white-space:pre-wrap;font-size:14px;color:#d8f1eb;margin-top:5px}
+.rail{position:sticky;top:27px}
+.rail h2{color:var(--muted);margin:0 0 14px}
+.rail a{display:flex;gap:12px;text-decoration:none;color:#b4c5da;font-size:14px;padding:8px 0;line-height:1.4}
+.rail a span{font:12px/1.65 var(--mono);color:#89a3c1}
+.rail a[aria-current],.rail a:hover,.rail a[aria-current] span{color:var(--mint)}
+.rail .related{border-top:1px solid var(--edge);margin-top:25px;padding-top:26px}
+details{border-bottom:1px solid var(--edge)}
+summary{font-weight:600;font-size:17px;cursor:pointer;line-height:1.45;padding:17px 4px}
+summary::marker{color:var(--mint)}
+details p{padding:0 4px}
+.links a,.tools a{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);font-size:16px;text-decoration:none;padding:12px 0}
+.links a:after,.tools a:after{content:"↗";color:var(--mint)}
+.tools p{font-size:15px;color:var(--muted)}
+.tools a{font-weight:500}
+.tools a:first-of-type{background:#153531;color:var(--mint);padding:13px 17px;border-radius:8px;border:1px solid #30635a;margin-bottom:5px}
+footer{border-top:1px solid var(--edge);font-size:14px;color:var(--muted)}
+footer .wrap{padding:24px 0}
+.mobile{display:none}
+@media(max-width:980px){main.wrap{display:block;max-width:785px;padding-top:40px}aside{display:none}.mobile{display:block;border-block:1px solid var(--edge);margin-bottom:24px}.mobile a{display:block;padding:6px 2px;font-size:15px}.mobile nav{padding-bottom:14px}.mobile summary{font-size:15px;padding:12px 0}.meta{margin-bottom:22px}}
+@media(max-width:620px){header .wrap{min-height:62px}.brand>span{display:none}.brand strong{font-size:17px}.series a,.series span{width:34px;height:34px}main.wrap{padding:30px 0}body{font-size:16px}.eyebrow{font-size:11px;letter-spacing:1px;gap:8px}h1{font-size:36px}.lead{font-size:18px}.meta{font-size:12px}h2{font-size:25px}.trace-head{padding:16px 15px 8px;gap:5px}.trace-head h2{width:100%}.track{display:flex;flex-direction:column;gap:3px;padding:2px 8px 10px}.track button{display:grid;grid-template-columns:114px auto;padding:8px;align-items:center;gap:1px}.track button:before{left:10px;top:17px}.track .time{font-size:11px}.track strong{font-size:16px}.track small{grid-column:2;font-size:13px}.note{padding:13px 16px}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}td{border:0;padding:6px 14px}tr{padding:8px 0}tr+tr{border-top:1px solid var(--edge)}td:before{content:attr(data-label);font:12px/1.6 var(--mono);display:block;color:var(--mint)}figcaption{padding:10px 12px;line-height:1.5}figcaption b{display:block}pre{padding:15px;font-size:13px}.result{padding:13px 15px}section{margin-top:36px;padding-top:26px}footer .wrap{flex-wrap:wrap}}
+@media print{body{background:white;color:#111}*{color:#111!important;background:white!important}aside,.mobile,button[data-copy],.series,footer{display:none}main.wrap{display:block;width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}details>*{display:block}}
+</style></head>
+<body id="top">
+<a class="skip" href="#article">Skip to the guide</a>
+<header><div class="wrap"><div class="brand"><strong><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#60e3c1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#183f40"/><path d="m2 15 14 7 14-7M2 21l14 7 14-7"/></svg>StackCheck</strong><span>Engineering guides</span></div>
+<nav aria-label="Payment guides" class="series"><span aria-current="page">A</span><a href="stripe-webhook-reliability-p01-b.html" aria-label="Guide B, Idempotency keys">B</a><a href="stripe-webhook-reliability-p01-c.html" aria-label="Guide C, Dispute reversals">C</a></nav></div></header>
+<main class="wrap"><article id="article">
+<div class="eyebrow">Payment engineering &nbsp; / &nbsp; 01A</div>
+<h1>Out-of-order Stripe and PayPal webhooks</h1><p class="lead">A paid order flips back to pending. Trace duplicate deliveries, commit a durable inbox before acknowledging, and test a fulfillment rule against every arrival order.</p>
+<div class="meta">2 offline labs · Updated <time datetime="2026-12-19">19 Dec 2026</time></div>
+<details class="mobile"><summary>On this page</summary><nav aria-label="Section links"><a href="#evidence">Trace the regression</a><a href="#inbox">Durable receipt</a><a href="#replay">Permutation test</a><a href="#recovery">Recovery checklist</a><a href="#faq">FAQ</a><a href="#references">Official references</a><a href="#tools">Tools and downloads</a></nav></details>
+<div class="trace"><div class="trace-head"><h2>One payment, three deliveries</h2><span class="micro">Select a step</span></div><div class="track"><button type="button" aria-pressed="false" data-detail="The capture is complete. The order service records its first fulfillment request."><span class="time">09:42:01</span><strong>Completed</strong><small>Payment confirmed</small></button><button type="button" aria-pressed="false" data-detail="The provider missed the acknowledgment. A unique inbox key absorbs this retry."><span class="time">09:42:08</span><strong>Redelivered</strong><small>Same event ID</small></button><button type="button" aria-pressed="true" data-detail="A delayed event carries a different ID. A last-write-wins handler would now hide the paid order."><span class="time">09:42:12</span><strong>Pending</strong><small>Older snapshot</small></button></div><p class="note" aria-live="polite">A delayed event carries a different ID. A last-write-wins handler would now hide the paid order.</p></div>
+<section id="evidence"><h2><span class="num" aria-hidden="true">01</span>Find the write that moved the order backward</h2>
+<p>Start with the row that changed from paid to pending. Join its audit entry to the incoming event and the worker attempt. Compare <em>receipt time</em>, <em>worker commit time</em> and the provider’s <em>event creation time</em>. A slow worker can commit an old observation last even when every HTTP request arrived in order.</p>
+<p>For one merchant and environment, collect the event ID, resource ID, local order ID, event type, response code and job attempt. Preserve a redacted trace. Keep the original body in restricted storage only as long as needed for verification or investigation.</p><table><thead><tr><th scope="col">Evidence</th><th scope="col">Diagnosis</th><th scope="col">Next check</th></tr></thead><tbody><tr><td data-label="Evidence">Same event ID, two requests</td><td data-label="Diagnosis">Redelivery or manual resend</td><td data-label="Next check">Did the first transaction commit before the HTTP connection closed?</td></tr><tr><td data-label="Evidence">Two IDs, one capture, conflicting states</td><td data-label="Diagnosis">Distinct observations</td><td data-label="Next check">Look up the capture in the correct merchant account. Compare worker commit times.</td></tr><tr><td data-label="Evidence">Different captures for one order</td><td data-label="Diagnosis">Potential split payment or duplicate capture</td><td data-label="Next check">Match amounts and allocations. Pause the shipment until the funded total is known.</td></tr></tbody></table>
+<p>Stripe explicitly allows unordered delivery. Snapshot creation times have second precision and can tie. PayPal’s transmission ID describes an HTTP transmission. For a PayPal webhook, retain the envelope’s <code>id</code> as the event identity and <code>resource.id</code> as the capture ID for the capture events used here. A delivery timestamp cannot establish a business transition.</p></section>
+<section id="inbox"><h2><span class="num" aria-hidden="true">02</span>Commit the receipt and the job together</h2>
+<ol><li><strong>Authenticate the original request.</strong> Use Stripe’s signature verifier on the untouched bytes with the matching endpoint secret. For PayPal, use the configured webhook ID and the received transmission headers with its verification API, requiring SUCCESS, or implement its documented signature checks. Derive merchant scope from trusted configuration and verified context.</li>
+<li><strong>Validate and persist.</strong> Reject invalid signatures. Distinguish verifier outages from invalid requests. Persist the verified envelope, schema version and routing metadata before acknowledging. Quarantine an authenticated but unsupported shape for inspection.</li>
+<li><strong>Return 2xx after commit.</strong> If the database is unavailable, return a transient failure. A confirmed duplicate can return success because its original job is durable. Monitor the internal queue separately. Provider retries stop helping once the endpoint acknowledges.</li></ol>
+<p>This SQLite exercise uses a trigger so a retry can never create an extra job. The first transaction simulates a crash before commit. The last insert reuses an event ID in a different merchant scope. Run the whole block in a fresh, empty SQLite database.</p><figure class="lab"><figcaption><span><b>SQLite</b> Atomic inbox</span><button type="button" aria-label="Copy Atomic inbox" data-copy="inbox-test"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Atomic inbox"><code id="inbox-test" class="language-sql" data-lang="sql"><span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">inbox</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="n">provider</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span><span class="w"> </span><span class="k">mode</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span>
+<span class="w">  </span><span class="n">merchant</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">event_id</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span>
+<span class="w">  </span><span class="n">resource</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">body</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span>
+<span class="w">  </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="w"> </span><span class="p">(</span><span class="n">provider</span><span class="p">,</span><span class="w"> </span><span class="k">mode</span><span class="p">,</span><span class="w"> </span><span class="n">merchant</span><span class="p">,</span><span class="w"> </span><span class="n">event_id</span><span class="p">)</span>
+<span class="p">);</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">jobs</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="n">provider</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span><span class="w"> </span><span class="k">mode</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span>
+<span class="w">  </span><span class="n">merchant</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">event_id</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span>
+<span class="w">  </span><span class="k">state</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="k">DEFAULT</span><span class="w"> </span><span class="s1">'ready'</span><span class="p">,</span>
+<span class="w">  </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="w"> </span><span class="p">(</span><span class="n">provider</span><span class="p">,</span><span class="w"> </span><span class="k">mode</span><span class="p">,</span><span class="w"> </span><span class="n">merchant</span><span class="p">,</span><span class="w"> </span><span class="n">event_id</span><span class="p">)</span>
+<span class="p">);</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="k">TRIGGER</span><span class="w"> </span><span class="n">enqueue</span><span class="w"> </span><span class="k">AFTER</span><span class="w"> </span><span class="k">INSERT</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">inbox</span><span class="w"> </span><span class="k">BEGIN</span>
+<span class="w">  </span><span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">jobs</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span><span class="w"> </span><span class="k">mode</span><span class="p">,</span><span class="w"> </span><span class="n">merchant</span><span class="p">,</span><span class="w"> </span><span class="n">event_id</span><span class="p">)</span>
+<span class="w">  </span><span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="k">NEW</span><span class="p">.</span><span class="n">provider</span><span class="p">,</span><span class="w"> </span><span class="k">NEW</span><span class="p">.</span><span class="k">mode</span><span class="p">,</span><span class="w"> </span><span class="k">NEW</span><span class="p">.</span><span class="n">merchant</span><span class="p">,</span><span class="w"> </span><span class="k">NEW</span><span class="p">.</span><span class="n">event_id</span><span class="p">);</span>
+<span class="k">END</span><span class="p">;</span>
+
+<span class="k">BEGIN</span><span class="p">;</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">inbox</span><span class="w"> </span><span class="k">VALUES</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'paypal'</span><span class="p">,</span><span class="s1">'test'</span><span class="p">,</span><span class="s1">'shop1'</span><span class="p">,</span><span class="s1">'ev1'</span><span class="p">,</span><span class="s1">'cap7'</span><span class="p">,</span><span class="s1">'{}'</span><span class="p">);</span>
+<span class="k">ROLLBACK</span><span class="p">;</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="s1">'after rollback'</span><span class="p">,</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">jobs</span><span class="p">;</span>
+
+<span class="k">BEGIN</span><span class="p">;</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">inbox</span><span class="w"> </span><span class="k">VALUES</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'paypal'</span><span class="p">,</span><span class="s1">'test'</span><span class="p">,</span><span class="s1">'shop1'</span><span class="p">,</span><span class="s1">'ev1'</span><span class="p">,</span><span class="s1">'cap7'</span><span class="p">,</span><span class="s1">'{}'</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'paypal'</span><span class="p">,</span><span class="s1">'test'</span><span class="p">,</span><span class="s1">'shop1'</span><span class="p">,</span><span class="s1">'ev1'</span><span class="p">,</span><span class="s1">'cap7'</span><span class="p">,</span><span class="s1">'{}'</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'paypal'</span><span class="p">,</span><span class="s1">'test'</span><span class="p">,</span><span class="s1">'shop1'</span><span class="p">,</span><span class="s1">'ev2'</span><span class="p">,</span><span class="s1">'cap7'</span><span class="p">,</span><span class="s1">'{}'</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'paypal'</span><span class="p">,</span><span class="s1">'test'</span><span class="p">,</span><span class="s1">'shop2'</span><span class="p">,</span><span class="s1">'ev1'</span><span class="p">,</span><span class="s1">'cap7'</span><span class="p">,</span><span class="s1">'{}'</span><span class="p">)</span>
+<span class="k">ON</span><span class="w"> </span><span class="n">CONFLICT</span><span class="p">(</span><span class="n">provider</span><span class="p">,</span><span class="w"> </span><span class="k">mode</span><span class="p">,</span><span class="w"> </span><span class="n">merchant</span><span class="p">,</span><span class="w"> </span><span class="n">event_id</span><span class="p">)</span><span class="w"> </span><span class="k">DO</span><span class="w"> </span><span class="k">NOTHING</span><span class="p">;</span>
+<span class="k">COMMIT</span><span class="p">;</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">merchant</span><span class="p">,</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">jobs</span>
+<span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">merchant</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="n">merchant</span><span class="p">;</span></code></pre>
+<div class="result"><b>Expected output</b><samp>after rollback|0
+shop1|2
+shop2|1</samp></div></figure>
+<p>The empty objects stand in for verified envelopes. Two jobs for shop1 are correct. Its distinct events still need interpretation. If a repeated ID arrives with a different resource or payload fingerprint, retain the discrepancy for investigation. Never silently replace the stored original.</p></section>
+<section id="replay"><h2><span class="num" aria-hidden="true">03</span>Replay a stale snapshot after success</h2>
+<p>Assume one fully funded, final capture per order, with no refunds or reversals in this fixture. The business question is whether a shipment was ever authorized. A historical authorization stays in the audit log even if the current payment changes later.</p>
+<p>Four labeled deliveries include a retry, a second completion notification and a delayed pending event. The Python example compares the last received status with a worker that checks a simulated current provider record. Run it as a standalone Python 3 script.</p><figure class="lab"><figcaption><span><b>Python 3</b> Arrival permutations</span><button type="button" aria-label="Copy Arrival permutations" data-copy="arrival-test"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Arrival permutations"><code id="arrival-test" class="language-python" data-lang="python"><span class="kn">from</span><span class="w"> </span><span class="nn">itertools</span><span class="w"> </span><span class="kn">import</span> <span class="n">permutations</span>
+
+<span class="c1"># Attempt label, event ID, snapshot status</span>
+<span class="n">deliveries</span> <span class="o">=</span> <span class="p">[</span>
+    <span class="p">(</span><span class="s2">"first"</span><span class="p">,</span> <span class="s2">"ev1"</span><span class="p">,</span> <span class="s2">"COMPLETED"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"retry"</span><span class="p">,</span> <span class="s2">"ev1"</span><span class="p">,</span> <span class="s2">"COMPLETED"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"other"</span><span class="p">,</span> <span class="s2">"ev2"</span><span class="p">,</span> <span class="s2">"COMPLETED"</span><span class="p">),</span>
+    <span class="p">(</span><span class="s2">"late"</span><span class="p">,</span>  <span class="s2">"ev3"</span><span class="p">,</span> <span class="s2">"PENDING"</span><span class="p">),</span>
+<span class="p">]</span>
+<span class="n">expected</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"shop1"</span><span class="p">,</span> <span class="s2">"cap7"</span><span class="p">,</span> <span class="s2">"USD"</span><span class="p">,</span> <span class="mi">4200</span><span class="p">,</span> <span class="s2">"COMPLETED"</span><span class="p">)</span>
+<span class="n">effect</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"shop1"</span><span class="p">,</span> <span class="s2">"order9"</span><span class="p">,</span> <span class="s2">"ship"</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">project</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="n">current</span><span class="p">):</span>
+    <span class="n">seen</span><span class="p">,</span> <span class="n">outbox</span> <span class="o">=</span> <span class="nb">set</span><span class="p">(),</span> <span class="nb">set</span><span class="p">()</span>
+    <span class="k">for</span> <span class="n">_</span><span class="p">,</span> <span class="n">event</span><span class="p">,</span> <span class="n">status</span> <span class="ow">in</span> <span class="n">stream</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">event</span> <span class="ow">in</span> <span class="n">seen</span><span class="p">:</span>
+            <span class="k">continue</span>
+        <span class="n">seen</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">event</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">status</span> <span class="o">==</span> <span class="s2">"COMPLETED"</span> <span class="ow">and</span> <span class="n">current</span> <span class="o">==</span> <span class="n">expected</span><span class="p">:</span>
+            <span class="n">outbox</span><span class="o">.</span><span class="n">add</span><span class="p">(</span><span class="n">effect</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">len</span><span class="p">(</span><span class="n">seen</span><span class="p">),</span> <span class="nb">len</span><span class="p">(</span><span class="n">outbox</span><span class="p">)</span>
+
+<span class="n">bad</span> <span class="o">=</span> <span class="n">total</span> <span class="o">=</span> <span class="mi">0</span>
+<span class="k">for</span> <span class="n">stream</span> <span class="ow">in</span> <span class="n">permutations</span><span class="p">(</span><span class="n">deliveries</span><span class="p">):</span>
+    <span class="n">total</span> <span class="o">+=</span> <span class="mi">1</span>
+    <span class="n">bad</span> <span class="o">+=</span> <span class="n">stream</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]</span> <span class="o">==</span> <span class="s2">"PENDING"</span>
+    <span class="k">assert</span> <span class="n">project</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="n">expected</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">wrong</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"shop1"</span><span class="p">,</span> <span class="s2">"cap7"</span><span class="p">,</span> <span class="s2">"USD"</span><span class="p">,</span> <span class="mi">4100</span><span class="p">,</span> <span class="s2">"COMPLETED"</span><span class="p">)</span>
+    <span class="k">assert</span> <span class="n">project</span><span class="p">(</span><span class="n">stream</span><span class="p">,</span> <span class="n">wrong</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span>
+<span class="k">assert</span> <span class="p">(</span><span class="n">total</span><span class="p">,</span> <span class="n">bad</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="mi">24</span><span class="p">,</span> <span class="mi">6</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"orders=</span><span class="si">{</span><span class="n">total</span><span class="si">}</span><span class="s2"> stale_last=</span><span class="si">{</span><span class="n">bad</span><span class="si">}</span><span class="s2"> effects_per_order=1"</span><span class="p">)</span></code></pre>
+<div class="result"><b>Expected output</b><samp>orders=24 stale_last=6 effects_per_order=1</samp></div></figure>
+<p>Six permutations end with the delayed observation. That fraction describes this exhaustive fixture, not a production failure rate. The negative control blocks an underpayment of one dollar. The sets model constraints within one process. Replace both with database uniqueness across workers.</p></section>
+<section id="recovery"><h2><span class="num" aria-hidden="true">04</span>Repair the projection without reshipping</h2>
+<p>For Stripe snapshot events such as <code>payment_intent.processing</code> and <code>payment_intent.succeeded</code>, retrieve the PaymentIntent and verify its association, currency, status and <code>amount_received</code>. For PayPal <code>PAYMENT.CAPTURE.PENDING</code> or <code>PAYMENT.CAPTURE.COMPLETED</code>, retrieve the capture, match payee, currency, amount and order, and account for any other captures. Never equate checkout approval with capture.</p>
+<ol><li><strong>Freeze the affected shipment queue.</strong> Reconcile provider records against the warehouse’s shipment references. If the warehouse already shipped, backfill its reference under the original fulfillment identity. An empty local outbox alone cannot prove that no parcel left.</li>
+<li><strong>Prevent racing reads.</strong> Read a local revision before fetching current provider state. In one short transaction, update only if the revision still matches, insert the unique fulfillment intent and complete the job. On a lost comparison, reload and refetch. Defer ambiguous or temporarily inconsistent provider reads and schedule a fresh check.</li>
+<li><strong>Control the final handoff.</strong> Have the warehouse deduplicate on the same shipment identity. For an unknown downstream outcome, query by that reference before sending again. Route later refunds and reversals to an explicit hold or compensation workflow.</li>
+<li><strong>Reopen gradually.</strong> Replay stored receipts with external sends disabled. Require zero new intents for shipped orders, one intent per eligible shipment and a shrinking oldest-job age. Resume one merchant first and watch for regressions.</li></ol></section>
+<section id="faq"><h2><span class="num" aria-hidden="true">05</span>Frequently asked questions</h2><details><summary>Can I discard every event older than the last one?</summary><p>No. Two Stripe snapshot events can share a creation second, and a delayed event can carry a missing fact. Deduplicate receipts by ID and re-evaluate the affected resource.</p></details><details><summary>How long should I keep inbox IDs?</summary><p>Cover provider retries, manual resends and your own backfills. Stripe retries live deliveries for up to three days. PayPal documents up to 25 retries over three days. Keep the business effect identity for the full period in which replay could cause harm.</p></details><details><summary>What happens if the worker dies after the endpoint returns 200?</summary><p>A queue sweeper must reclaim expired leases. Keep the receipt and job until the business transaction commits. Alert on the age of the oldest unprocessed receipt even when endpoint success is high.</p></details></section>
+<section id="references"><h2><span class="num" aria-hidden="true">06</span>Provider documentation</h2><div class="links"><a href="https://docs.stripe.com/webhooks">Stripe · Delivery order, retries and signature checks</a><a href="https://docs.stripe.com/api/payment_intents/retrieve">Stripe · Retrieve a PaymentIntent</a><a href="https://developer.paypal.com/api/rest/webhooks/rest/">PayPal · Webhook verification and redelivery</a><a href="https://developer.paypal.com/api/rest/webhooks/event-names/">PayPal · Capture event names</a><a href="https://developer.paypal.com/docs/api/payments/v2/">PayPal · Show captured payment details</a></div></section>
+<section id="tools"><h2><span class="num" aria-hidden="true">07</span>Tools and downloads</h2><div class="tools"><p>All exercises run locally with synthetic data. The following tools and Gumroad products are optional.</p><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-a&amp;utm_term=mskxvc">View the payment ledger and webhook starter kit</a><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-a&amp;utm_term=stackcheck">Explore StackCheck browser diagnostics</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-a&amp;utm_term=wahvap">Browse the agent handoff and memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-a&amp;utm_term=xrsiz">Browse the short-video export kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-a&amp;utm_term=ayazln">Explore the ShortForge video QA CLI</a></div></section>
+</article>
+<aside><div class="rail"><nav class="toc" aria-label="On this page"><h2>On this page</h2><a href="#evidence"><span>01</span>Trace the regression</a><a href="#inbox"><span>02</span>Durable receipt</a><a href="#replay"><span>03</span>Permutation test</a><a href="#recovery"><span>04</span>Recovery checklist</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>Official references</a><a href="#tools"><span>07</span>Tools and downloads</a></nav><nav class="related" aria-label="Other guides"><h2>In this series</h2><a href="stripe-webhook-reliability-p01-b.html"><span>B</span>Idempotency keys</a><a href="stripe-webhook-reliability-p01-c.html"><span>C</span>Dispute reversals</a></nav></div></aside></main>
+<footer><div class="wrap"><span>StackCheck &nbsp; / &nbsp; Payment engineering</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const label = button.querySelector('span');
+  let reset;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const value = code.textContent;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      const tmp = document.createElement('textarea');
+      tmp.value = value;
+      tmp.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(tmp);
+      tmp.select();
+      try { ok = document.execCommand('copy'); } catch {}
+      tmp.remove();
+      button.focus({preventScroll:true});
+      if (!ok) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+    label.textContent = ok ? 'Copied' : 'Selected';
+    button.setAttribute('aria-label', ok ? 'Copied' : 'Selected. Use your copy shortcut');
+    clearTimeout(reset);
+    reset = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.setAttribute('aria-label','Copy ' + code.parentElement.getAttribute('aria-label'));
+    }, 2100);
+  });
+}
+const points = document.querySelectorAll('.track button');
+for (const point of points) {
+  point.addEventListener('click', () => {
+    for (const other of points) other.setAttribute('aria-pressed', String(other === point));
+    document.querySelector('.note').textContent = point.dataset.detail;
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function updateSection() {
+  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 125).pop() || links[0];
+  for (const link of links) {
+    if (link === active) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll', updateSection, {passive:true});
+updateSection();
+</script></body></html>

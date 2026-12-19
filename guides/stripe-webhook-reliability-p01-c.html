@@ -1,0 +1,319 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reconcile Stripe and PayPal dispute reversals</title>
+<meta name="description" content="A dispute closes, but the balance still looks wrong. Separate case outcomes from cash movements, account for partial credits and fees, and find duplicate or missing postings with SQLite.">
+<meta name="theme-color" content="#0c131e">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-c.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-c.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-c.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-c.html",
+  "headline": "Reconcile Stripe and PayPal dispute reversals",
+  "description": "A dispute closes, but the balance still looks wrong. Separate case outcomes from cash movements, account for partial credits and fees, and find duplicate or missing postings with SQLite.",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "articleSection": "Payment engineering",
+  "dateModified": "2026-12-19",
+  "citation": [
+    "https://docs.stripe.com/api/disputes/object",
+    "https://docs.stripe.com/api/balance_transactions/object",
+    "https://docs.stripe.com/api/events/types",
+    "https://developer.paypal.com/api/disputes/",
+    "https://developer.paypal.com/api/rest/webhooks/event-names/",
+    "https://developer.paypal.com/docs/transaction-search/transaction-event-codes/"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-c.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does a won dispute mean the full original debit should be credited?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the actual signed balance entries. Principal, partial recoveries and fees can have different amounts and dates. A case outcome alone cannot determine the net credit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use the dispute ID as the only journal key?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. A withdrawal and one or more credits can share the same case. Use the individual financial movement identity within the relevant provider and account scope."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the bank deposit differ from the dispute report?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A payout combines many available balance movements. Reconcile the dispute to the provider balance first, then tie the payout composition to the bank deposit using its own settlement date and currency."
+      }
+    }
+  ]
+}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#111d2c;--edge:#28394c;--ink:#edf4fd;--body:#c1cedd;--muted:#9dadc3;--mint:#60e3c1;--blue:#91c6ff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif;overflow-wrap:anywhere}
+a{color:var(--blue);text-underline-offset:4px}
+a:hover,summary:hover{color:var(--mint)}
+:focus-visible{outline:3px solid #f4c473;outline-offset:4px}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.skip{position:absolute;top:-100px;left:10px;padding:10px;background:var(--panel);z-index:3}
+.skip:focus{top:8px}
+.wrap{width:min(1110px,91%);margin:auto}
+header{border-bottom:1px solid var(--edge);background:#0e1724}
+header .wrap,.brand,.series,.brand strong,figcaption,button,.eyebrow,.trace-head,footer .wrap{display:flex;align-items:center}
+header .wrap,figcaption,.trace-head,footer .wrap{justify-content:space-between;gap:12px}
+header .wrap{min-height:74px}
+.brand{gap:17px;font-size:14px;color:var(--muted)}
+.brand strong{font-size:19px;letter-spacing:-.6px;gap:10px;color:var(--ink)}
+.brand>span{padding-left:17px;border-left:1px solid var(--edge)}
+.series{gap:6px}
+.series a,.series span{font:600 13px var(--mono);text-decoration:none;display:grid;place-items:center;width:36px;height:36px;color:#b8c9df;border:1px solid var(--edge);border-radius:8px}
+.series span,.series a:hover{color:var(--mint);background:#123431;border-color:#337c70}
+main.wrap{display:grid;grid-template-columns:minmax(0,783px) 234px;gap:clamp(50px,6.5vw,93px);padding:62px 0}
+article,aside{min-width:0}
+.eyebrow,.micro,.rail h2,.result b{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.4px;color:var(--mint)}
+.eyebrow{gap:12px;flex-wrap:wrap}
+.eyebrow:before{content:"";width:27px;height:2px;background:var(--mint)}
+h1,h2,h3,strong,th,summary{color:var(--ink)}
+h1{font-size:clamp(38px,4.1vw,56px);letter-spacing:-.037em;line-height:1.09;margin:19px 0 20px;text-wrap:balance}
+.lead{font-size:20px;line-height:1.55;margin:0;color:#bacae0}
+.meta{font:13px/1.6 var(--mono);color:var(--muted);margin:20px 0 31px}
+.trace{background:linear-gradient(110deg,#132336,#101d2b);border:1px solid #30445b;border-radius:14px;overflow:hidden}
+.trace-head{padding:19px 23px 12px;flex-wrap:wrap}
+.trace-head h2{font-size:18px;letter-spacing:-.02em;margin:0}
+.trace-head .micro{color:#a5b9d2;font-size:11px}
+.track{display:grid;grid-template-columns:repeat(3,1fr);padding:8px 13px 18px;gap:8px}
+.track button{position:relative;align-items:start;flex-direction:column;text-align:left;border:1px solid transparent;border-radius:9px;background:transparent;gap:3px;padding:12px 11px;line-height:1.45}
+.track button:hover{background:#1d3046}
+.track button[aria-pressed=true]{background:#143235;border-color:#33635e}
+.track button:before{content:"";width:8px;height:8px;position:absolute;top:18px;left:13px;border-radius:50%;background:#87a5c9;box-shadow:0 0 0 4px #253950}
+.track button[aria-pressed=true]:before{background:var(--mint);box-shadow:0 0 0 4px #204a46}
+.track .time{font:12px/1.65 var(--mono);color:#afc2da;padding-left:18px}
+.track strong{font-size:18px;letter-spacing:-.025em}
+.track small{color:#adbed2;font-size:14px}
+.track [aria-pressed=true] strong{color:var(--mint)}
+.note{margin:0;padding:15px 23px;border-top:1px solid var(--edge);background:#0f1a28;font-size:15px;line-height:1.55;min-height:77px}
+section{margin-top:48px;border-top:1px solid var(--edge);padding-top:32px}
+.trace+section{border:0;margin-top:39px;padding-top:0}
+h2{font-size:29px;line-height:1.24;letter-spacing:-.035em;margin:0 0 18px;text-wrap:pretty}
+h2 .num{font:500 16px var(--mono);color:var(--mint);margin-right:14px;vertical-align:3px}
+h3{font-size:20px;letter-spacing:-.02em;margin:27px 0 5px}
+p{margin:0 0 18px}
+ol{padding-left:1.6em}
+li{margin-bottom:14px;padding-left:5px}
+li::marker{color:var(--mint);font-family:var(--mono)}
+code,samp{font-family:var(--mono)}
+:not(pre)>code{background:#18283a;color:#aedaff;border-radius:4px;padding:.12em .28em;font-size:.87em}
+table{width:100%;border-spacing:0;table-layout:fixed;line-height:1.55;font-size:15px;border-radius:10px;border:1px solid var(--edge);overflow:hidden;margin:26px 0}
+th,td{vertical-align:top;padding:14px;text-align:left}
+th{background:#182637;font-size:14px}
+td{border-top:1px solid var(--edge)}
+td:first-child{color:var(--ink);font-weight:500}
+th:last-child{width:39%}
+.lab{margin:25px 0;border:1px solid #304258;border-radius:12px;background:#080f19;overflow:hidden}
+figcaption{font-size:14px;font-weight:550;padding:10px 16px;background:#162435;border-bottom:1px solid var(--edge)}
+figcaption b{font:600 13px var(--mono);color:var(--mint);margin-right:12px}
+figcaption button{font-size:13px;gap:7px;border:1px solid #455a72;border-radius:7px;background:#1c2f44;padding:7px 12px;flex:none}
+figcaption button:hover{border-color:var(--mint)}
+pre{white-space:pre;overflow:auto;margin:0;padding:21px;font:14px/1.68 var(--mono);color:#dde9fa;tab-size:4}
+pre:focus-visible{outline-offset:-4px}
+.k,.kr,.kd,.kn,.kc,.ow{color:#d0acff}.s,.s1,.s2,.sb,.se,.sa{color:#8be5c2}.m,.mi,.mf,.mb,.il{color:#ffcd87}.nb,.nf,.nc,.nx,.kt{color:#9ecbff}.c,.c1,.cm{color:#92a7c1}
+.result{padding:16px 21px;border-top:1px solid var(--edge);background:#0c1c26}
+.result b{font-size:11px}
+samp{display:block;white-space:pre-wrap;font-size:14px;color:#d8f1eb;margin-top:5px}
+.rail{position:sticky;top:27px}
+.rail h2{color:var(--muted);margin:0 0 14px}
+.rail a{display:flex;gap:12px;text-decoration:none;color:#b4c5da;font-size:14px;padding:8px 0;line-height:1.4}
+.rail a span{font:12px/1.65 var(--mono);color:#89a3c1}
+.rail a[aria-current],.rail a:hover,.rail a[aria-current] span{color:var(--mint)}
+.rail .related{border-top:1px solid var(--edge);margin-top:25px;padding-top:26px}
+details{border-bottom:1px solid var(--edge)}
+summary{font-weight:600;font-size:17px;cursor:pointer;line-height:1.45;padding:17px 4px}
+summary::marker{color:var(--mint)}
+details p{padding:0 4px}
+.links a,.tools a{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--edge);font-size:16px;text-decoration:none;padding:12px 0}
+.links a:after,.tools a:after{content:"↗";color:var(--mint)}
+.tools p{font-size:15px;color:var(--muted)}
+.tools a{font-weight:500}
+.tools a:first-of-type{background:#153531;color:var(--mint);padding:13px 17px;border-radius:8px;border:1px solid #30635a;margin-bottom:5px}
+footer{border-top:1px solid var(--edge);font-size:14px;color:var(--muted)}
+footer .wrap{padding:24px 0}
+.mobile{display:none}
+@media(max-width:980px){main.wrap{display:block;max-width:785px;padding-top:40px}aside{display:none}.mobile{display:block;border-block:1px solid var(--edge);margin-bottom:24px}.mobile a{display:block;padding:6px 2px;font-size:15px}.mobile nav{padding-bottom:14px}.mobile summary{font-size:15px;padding:12px 0}.meta{margin-bottom:22px}}
+@media(max-width:620px){header .wrap{min-height:62px}.brand>span{display:none}.brand strong{font-size:17px}.series a,.series span{width:34px;height:34px}main.wrap{padding:30px 0}body{font-size:16px}.eyebrow{font-size:11px;letter-spacing:1px;gap:8px}h1{font-size:36px}.lead{font-size:18px}.meta{font-size:12px}h2{font-size:25px}.trace-head{padding:16px 15px 8px;gap:5px}.trace-head h2{width:100%}.track{display:flex;flex-direction:column;gap:3px;padding:2px 8px 10px}.track button{display:grid;grid-template-columns:114px auto;padding:8px;align-items:center;gap:1px}.track button:before{left:10px;top:17px}.track .time{font-size:11px}.track strong{font-size:16px}.track small{grid-column:2;font-size:13px}.note{padding:13px 16px}table,tbody,tr,td{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}td{border:0;padding:6px 14px}tr{padding:8px 0}tr+tr{border-top:1px solid var(--edge)}td:before{content:attr(data-label);font:12px/1.6 var(--mono);display:block;color:var(--mint)}figcaption{padding:10px 12px;line-height:1.5}figcaption b{display:block}pre{padding:15px;font-size:13px}.result{padding:13px 15px}section{margin-top:36px;padding-top:26px}footer .wrap{flex-wrap:wrap}}
+@media print{body{background:white;color:#111}*{color:#111!important;background:white!important}aside,.mobile,button[data-copy],.series,footer{display:none}main.wrap{display:block;width:100%}pre{white-space:pre-wrap;overflow-wrap:anywhere}details>*{display:block}}
+</style></head>
+<body id="top">
+<a class="skip" href="#article">Skip to the guide</a>
+<header><div class="wrap"><div class="brand"><strong><svg width="30" height="30" viewBox="0 0 32 32" fill="none" stroke="#60e3c1" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#183f40"/><path d="m2 15 14 7 14-7M2 21l14 7 14-7"/></svg>StackCheck</strong><span>Engineering guides</span></div>
+<nav aria-label="Payment guides" class="series"><a href="stripe-webhook-reliability-p01-a.html" aria-label="Guide A, Webhook ordering">A</a><a href="stripe-webhook-reliability-p01-b.html" aria-label="Guide B, Idempotency keys">B</a><span aria-current="page">C</span></nav></div></header>
+<main class="wrap"><article id="article">
+<div class="eyebrow">Payment engineering &nbsp; / &nbsp; 01C</div>
+<h1>Reconcile Stripe and PayPal dispute reversals</h1><p class="lead">A dispute closes, but the balance still looks wrong. Separate case outcomes from cash movements, account for partial credits and fees, and find duplicate or missing postings with SQLite.</p>
+<div class="meta">2 offline labs · Updated <time datetime="2026-12-19">19 Dec 2026</time></div>
+<details class="mobile"><summary>On this page</summary><nav aria-label="Section links"><a href="#classify">Classify the signal</a><a href="#normalize">Map the money</a><a href="#arithmetic">Partial credit test</a><a href="#exceptions">SQLite exception report</a><a href="#repair">Close the break</a><a href="#faq">FAQ</a><a href="#references">Official references</a><a href="#tools">Tools and downloads</a></nav></details>
+<div class="trace"><div class="trace-head"><h2>Why the balance is still down $55</h2><span class="micro">Select a step</span></div><div class="track"><button type="button" aria-pressed="false" data-detail="One confirmed debit reduces the provider balance by $115. The principal and fee are stored separately."><span class="time">Withdrawal</span><strong>−$115.00</strong><small>$100 plus a $15 fee</small></button><button type="button" aria-pressed="false" data-detail="A status change prompts a lookup. Without new financial evidence, the journal stays unchanged."><span class="time">Case update</span><strong>$0.00</strong><small>No new balance row</small></button><button type="button" aria-pressed="true" data-detail="A confirmed $60 credit offsets part of the principal. The remaining $40 and the $15 fee explain the difference."><span class="time">Partial credit</span><strong>+$60.00</strong><small>Net change −$55</small></button></div><p class="note" aria-live="polite">A confirmed $60 credit offsets part of the principal. The remaining $40 and the $15 fee explain the difference.</p></div>
+<section id="classify"><h2><span class="num" aria-hidden="true">01</span>Identify what actually reversed</h2>
+<p>Open the dispute record and the provider balance report side by side. Start with the merchant, environment, dispute ID, original payment reference and settlement currency. A favorable case outcome can precede a visible credit. A capture reversal can take funds away. Treating every event containing “reversal” as a credit can double the error.</p><table><thead><tr><th scope="col">Incoming signal</th><th scope="col">What it tells you</th><th scope="col">Evidence to retrieve</th></tr></thead><tbody><tr><td data-label="Incoming signal"><code>charge.dispute.closed</code></td><td data-label="What it tells you">Stripe updated the case outcome.</td><td data-label="Evidence to retrieve">Fetch the dispute and inspect status plus associated balance transactions.</td></tr><tr><td data-label="Incoming signal"><code>charge.dispute.funds_withdrawn</code> or <code>charge.dispute.funds_reinstated</code></td><td data-label="What it tells you">Stripe reports a change in funds.</td><td data-label="Evidence to retrieve">Identify previously unseen balance transaction IDs and their signed net effects.</td></tr><tr><td data-label="Incoming signal"><code>CUSTOMER.DISPUTE.RESOLVED</code></td><td data-label="What it tells you">PayPal resolved the dispute.</td><td data-label="Evidence to retrieve">Read the outcome and disputed transactions. Match balance-affecting entries to seller references.</td></tr><tr><td data-label="Incoming signal"><code>PAYMENT.CAPTURE.REVERSED</code></td><td data-label="What it tells you">PayPal reversed a capture.</td><td data-label="Evidence to retrieve">Inspect the affected capture and financial activity. Do not infer a seller reimbursement.</td></tr></tbody></table>
+<p>Maintain separate records for the case timeline, provider movements and local postings. Keep response deadlines active while financial reconciliation runs. A missing credit must never delay evidence submission on another open case.</p></section>
+<section id="normalize"><h2><span class="num" aria-hidden="true">02</span>Normalize each provider’s balance evidence</h2>
+<h3>Stripe balance transactions</h3>
+<p>Retrieve the dispute’s <code>balance_transactions</code>. For each entry, store its ID, account, currency, amount, fee, net, status and availability date. In Stripe balance units, <strong>net = amount − fee</strong>. If you post the net change, subtracting the fee a second time understates your balance. If you split principal and fee into components, prove their sum equals net. Check separately reported fee adjustments independently.</p>
+<h3>PayPal activity reports</h3>
+<p>Match the seller’s transaction references to the dispute and examine the actual credit or debit direction. T1110 and T1111 denote a dispute hold and its cancellation. T1201 describes a chargeback, T1202 a chargeback reversal and T1205 a reimbursement. Releasing a hold affects availability. It does not by itself prove a second recovery of principal.</p>
+<p>Use the report’s documented row identity and balance impact. Preserve the transaction reference, event code, currency, direction and source-row provenance. If the feed cannot uniquely distinguish two lines, quarantine the match. Neither a case ID alone nor a newly generated import row number is safe for cross-file deduplication.</p></section>
+<section id="arithmetic"><h2><span class="num" aria-hidden="true">03</span>Rebuild the $55 difference</h2>
+<p>This synthetic USD example starts at the dispute withdrawal. It excludes the original sale and payout. A $100 principal debit and a $15 fee are followed by a $60 credit. The fee is illustrative. Actual fee amounts and refunds depend on the underlying entries. The case update has no monetary row.</p>
+<p>Run the Python 3 script on its own. Inputs are normalized decimal strings for USD only. It checks the signed movement against the reported net, ignores an exact redelivery and rejects a conflicting revision of the same movement.</p><figure class="lab"><figcaption><span><b>Python 3</b> Signed balance changes</span><button type="button" aria-label="Copy Signed balance changes" data-copy="balance-test"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Signed balance changes"><code id="balance-test" class="language-python" data-lang="python"><span class="kn">from</span><span class="w"> </span><span class="nn">decimal</span><span class="w"> </span><span class="kn">import</span> <span class="n">Decimal</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">re</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">usd</span><span class="p">(</span><span class="n">value</span><span class="p">):</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">re</span><span class="o">.</span><span class="n">fullmatch</span><span class="p">(</span><span class="sa">r</span><span class="s2">"-?[0-9]+[.][0-9]</span><span class="si">{2}</span><span class="s2">"</span><span class="p">,</span> <span class="n">value</span><span class="p">):</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"invalid USD amount"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="nb">int</span><span class="p">(</span><span class="n">Decimal</span><span class="p">(</span><span class="n">value</span><span class="p">)</span> <span class="o">*</span> <span class="mi">100</span><span class="p">)</span>
+
+<span class="n">seen</span> <span class="o">=</span> <span class="p">{}</span>
+<span class="k">def</span><span class="w"> </span><span class="nf">ingest</span><span class="p">(</span><span class="n">ref</span><span class="p">,</span> <span class="n">principal</span><span class="p">,</span> <span class="n">fee</span><span class="p">,</span> <span class="n">net</span><span class="p">):</span>
+    <span class="n">row</span> <span class="o">=</span> <span class="nb">tuple</span><span class="p">(</span><span class="nb">map</span><span class="p">(</span><span class="n">usd</span><span class="p">,</span> <span class="p">(</span><span class="n">principal</span><span class="p">,</span> <span class="n">fee</span><span class="p">,</span> <span class="n">net</span><span class="p">)))</span>
+    <span class="k">if</span> <span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">row</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">!=</span> <span class="n">row</span><span class="p">[</span><span class="mi">2</span><span class="p">]:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"net mismatch"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">ref</span> <span class="ow">in</span> <span class="n">seen</span> <span class="ow">and</span> <span class="n">seen</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">!=</span> <span class="n">row</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span><span class="s2">"conflicting movement"</span><span class="p">)</span>
+    <span class="n">seen</span><span class="p">[</span><span class="n">ref</span><span class="p">]</span> <span class="o">=</span> <span class="n">row</span>
+
+<span class="n">ingest</span><span class="p">(</span><span class="s2">"debit"</span><span class="p">,</span> <span class="s2">"-100.00"</span><span class="p">,</span> <span class="s2">"15.00"</span><span class="p">,</span> <span class="s2">"-115.00"</span><span class="p">)</span>
+<span class="n">ingest</span><span class="p">(</span><span class="s2">"credit"</span><span class="p">,</span> <span class="s2">"60.00"</span><span class="p">,</span> <span class="s2">"0.00"</span><span class="p">,</span> <span class="s2">"60.00"</span><span class="p">)</span>
+<span class="n">ingest</span><span class="p">(</span><span class="s2">"credit"</span><span class="p">,</span> <span class="s2">"60.00"</span><span class="p">,</span> <span class="s2">"0.00"</span><span class="p">,</span> <span class="s2">"60.00"</span><span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">ingest</span><span class="p">(</span><span class="s2">"credit"</span><span class="p">,</span> <span class="s2">"100.00"</span><span class="p">,</span> <span class="s2">"0.00"</span><span class="p">,</span> <span class="s2">"100.00"</span><span class="p">)</span>
+<span class="k">except</span> <span class="ne">ValueError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+    <span class="k">assert</span> <span class="nb">str</span><span class="p">(</span><span class="n">exc</span><span class="p">)</span> <span class="o">==</span> <span class="s2">"conflicting movement"</span>
+<span class="k">else</span><span class="p">:</span>
+    <span class="k">raise</span> <span class="ne">AssertionError</span><span class="p">(</span><span class="s2">"accepted a changed movement"</span><span class="p">)</span>
+
+<span class="n">principal</span><span class="p">,</span> <span class="n">fees</span><span class="p">,</span> <span class="n">net</span> <span class="o">=</span> <span class="nb">map</span><span class="p">(</span><span class="nb">sum</span><span class="p">,</span> <span class="nb">zip</span><span class="p">(</span><span class="o">*</span><span class="n">seen</span><span class="o">.</span><span class="n">values</span><span class="p">()))</span>
+<span class="k">assert</span> <span class="p">(</span><span class="n">principal</span><span class="p">,</span> <span class="n">fees</span><span class="p">,</span> <span class="n">net</span><span class="p">)</span> <span class="o">==</span> <span class="p">(</span><span class="o">-</span><span class="mi">4000</span><span class="p">,</span> <span class="mi">1500</span><span class="p">,</span> <span class="o">-</span><span class="mi">5500</span><span class="p">)</span>
+<span class="nb">print</span><span class="p">(</span><span class="sa">f</span><span class="s2">"USD cents: principal=</span><span class="si">{</span><span class="n">principal</span><span class="si">}</span><span class="s2"> fees=</span><span class="si">{</span><span class="n">fees</span><span class="si">}</span><span class="s2"> net=</span><span class="si">{</span><span class="n">net</span><span class="si">}</span><span class="s2">"</span><span class="p">)</span></code></pre>
+<div class="result"><b>Expected output</b><samp>USD cents: principal=-4000 fees=1500 net=-5500</samp></div></figure>
+<p>For a provider amount already expressed in minor units, skip the decimal conversion. For other currencies use the provider’s currency rules, and keep conversion rows in their own currency. The example assumes one account, currency and environment. Include all three plus provider and movement identity in persistent keys.</p></section>
+<section id="exceptions"><h2><span class="num" aria-hidden="true">04</span>Find errors a matching total would hide</h2>
+<p>Consider another import in one account and currency. Two $60 credits are expected against different cases. The local ledger posted one twice and missed the other. The aggregate still matches. The check below also includes a wrong sign and an unsupported local entry to exercise both directions of the join.</p>
+<p>Run this whole block in an empty SQLite database. Both inputs represent one net balance line per movement. For a split journal, aggregate the provider clearing account by movement first and count distinct journal identities. Counting both sides of a double-entry journal as duplicates would create a false alarm.</p><figure class="lab"><figcaption><span><b>SQLite</b> Movement exceptions</span><button type="button" aria-label="Copy Movement exceptions" data-copy="posting-test"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Movement exceptions"><code id="posting-test" class="language-sql" data-lang="sql"><span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">statement_line</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">ref</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="p">,</span><span class="w"> </span><span class="n">cents</span><span class="w"> </span><span class="nb">INTEGER</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span>
+<span class="p">);</span>
+<span class="k">CREATE</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">journal_line</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="n">journal</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="p">,</span><span class="w"> </span><span class="k">ref</span><span class="w"> </span><span class="nb">TEXT</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span><span class="p">,</span><span class="w"> </span><span class="n">cents</span><span class="w"> </span><span class="nb">INTEGER</span><span class="w"> </span><span class="k">NOT</span><span class="w"> </span><span class="k">NULL</span>
+<span class="p">);</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">statement_line</span><span class="w"> </span><span class="k">VALUES</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'A'</span><span class="p">,</span><span class="o">-</span><span class="mi">11500</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'B'</span><span class="p">,</span><span class="mi">6000</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'C'</span><span class="p">,</span><span class="mi">6000</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'D'</span><span class="p">,</span><span class="o">-</span><span class="mi">500</span><span class="p">);</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">journal_line</span><span class="w"> </span><span class="k">VALUES</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'j1'</span><span class="p">,</span><span class="s1">'A'</span><span class="p">,</span><span class="o">-</span><span class="mi">11500</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'j2'</span><span class="p">,</span><span class="s1">'B'</span><span class="p">,</span><span class="mi">6000</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'j3'</span><span class="p">,</span><span class="s1">'B'</span><span class="p">,</span><span class="mi">6000</span><span class="p">),</span>
+<span class="w">  </span><span class="p">(</span><span class="s1">'j4'</span><span class="p">,</span><span class="s1">'D'</span><span class="p">,</span><span class="mi">500</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="s1">'j5'</span><span class="p">,</span><span class="s1">'E'</span><span class="p">,</span><span class="o">-</span><span class="mi">1000</span><span class="p">);</span>
+
+<span class="k">SELECT</span><span class="w"> </span><span class="s1">'totals'</span><span class="p">,</span><span class="w"> </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="k">sum</span><span class="p">(</span><span class="n">cents</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">statement_line</span><span class="p">),</span>
+<span class="w">                 </span><span class="p">(</span><span class="k">SELECT</span><span class="w"> </span><span class="k">sum</span><span class="p">(</span><span class="n">cents</span><span class="p">)</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">journal_line</span><span class="p">);</span>
+<span class="k">WITH</span><span class="w"> </span><span class="n">refs</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ref</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">statement_line</span><span class="w"> </span><span class="k">UNION</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ref</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">journal_line</span>
+<span class="p">),</span><span class="w"> </span><span class="n">booked</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="k">ref</span><span class="p">,</span><span class="w"> </span><span class="k">count</span><span class="p">(</span><span class="o">*</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">n</span><span class="p">,</span><span class="w"> </span><span class="k">sum</span><span class="p">(</span><span class="n">cents</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">total</span>
+<span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="n">journal_line</span><span class="w"> </span><span class="k">GROUP</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="k">ref</span>
+<span class="p">),</span><span class="w"> </span><span class="n">checks</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span>
+<span class="w">  </span><span class="k">SELECT</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="k">ref</span><span class="p">,</span><span class="w"> </span><span class="k">CASE</span>
+<span class="w">    </span><span class="k">WHEN</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="k">ref</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="s1">'extra'</span>
+<span class="w">    </span><span class="k">WHEN</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="k">ref</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="s1">'missing'</span>
+<span class="w">    </span><span class="k">WHEN</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">n</span><span class="w"> </span><span class="o">&gt;</span><span class="w"> </span><span class="mi">1</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="s1">'duplicate'</span>
+<span class="w">    </span><span class="k">WHEN</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="n">total</span><span class="w"> </span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="n">cents</span><span class="w"> </span><span class="k">THEN</span><span class="w"> </span><span class="s1">'wrong amount'</span>
+<span class="w">    </span><span class="k">ELSE</span><span class="w"> </span><span class="s1">'ok'</span><span class="w"> </span><span class="k">END</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="n">reason</span>
+<span class="w">  </span><span class="k">FROM</span><span class="w"> </span><span class="n">refs</span><span class="w"> </span><span class="n">r</span>
+<span class="w">  </span><span class="k">LEFT</span><span class="w"> </span><span class="k">JOIN</span><span class="w"> </span><span class="n">statement_line</span><span class="w"> </span><span class="n">s</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">s</span><span class="p">.</span><span class="k">ref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="k">ref</span>
+<span class="w">  </span><span class="k">LEFT</span><span class="w"> </span><span class="k">JOIN</span><span class="w"> </span><span class="n">booked</span><span class="w"> </span><span class="n">b</span><span class="w"> </span><span class="k">ON</span><span class="w"> </span><span class="n">b</span><span class="p">.</span><span class="k">ref</span><span class="w"> </span><span class="o">=</span><span class="w"> </span><span class="n">r</span><span class="p">.</span><span class="k">ref</span>
+<span class="p">)</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="k">ref</span><span class="p">,</span><span class="w"> </span><span class="n">reason</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">checks</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">reason</span><span class="w"> </span><span class="o">&lt;&gt;</span><span class="w"> </span><span class="s1">'ok'</span><span class="w"> </span><span class="k">ORDER</span><span class="w"> </span><span class="k">BY</span><span class="w"> </span><span class="k">ref</span><span class="p">;</span></code></pre>
+<div class="result"><b>Expected output</b><samp>totals|0|0
+B|duplicate
+C|missing
+D|wrong amount
+E|extra</samp></div></figure>
+<p>Both totals equal zero cents. B and C offset one another. D overstates the balance by 1,000 cents and E cancels that error. The query assigns the first applicable reason per reference. Rerun after each correction to uncover any second defect.</p></section>
+<section id="repair"><h2><span class="num" aria-hidden="true">05</span>Correct the journal and prove the repair</h2>
+<ol><li><strong>Bound the statement.</strong> Match the same account, time zone, cutoff, currency and balance basis. Include all report pages and check pending versus available entries. Re-import an overlapping window after settlement lag. Keep unmatched cases open until evidence arrives.</li>
+<li><strong>Confirm each exception.</strong> Check source coverage and prior adjustments before posting. For the example, reverse the redundant B journal and add C once. For D, reverse the incorrect positive entry and post the negative one. Investigate E’s origin before reversing it.</li>
+<li><strong>Append corrections.</strong> Link each balanced correction to its original journal and evidence. Use a unique correction reference and record approval. Keep the original rows. Build an effective view pairing reversed entries with their corrections before rerunning the one-line check.</li>
+<li><strong>Verify independently.</strong> Require no unexplained movement differences. Tie the opening balance plus <em>all</em> signed activity to the closing balance on the same basis, including unrelated payouts and adjustments. Repeat the same import and require zero new postings.</li></ol>
+<p>A journal correction changes your records. It does not move money at the provider. Never send a customer refund merely to make a reconciliation query return zero rows.</p></section>
+<section id="faq"><h2><span class="num" aria-hidden="true">06</span>Frequently asked questions</h2><details><summary>Does a won dispute mean the full original debit should be credited?</summary><p>Use the actual signed balance entries. Principal, partial recoveries and fees can have different amounts and dates. A case outcome alone cannot determine the net credit.</p></details><details><summary>Can I use the dispute ID as the only journal key?</summary><p>No. A withdrawal and one or more credits can share the same case. Use the individual financial movement identity within the relevant provider and account scope.</p></details><details><summary>Why does the bank deposit differ from the dispute report?</summary><p>A payout combines many available balance movements. Reconcile the dispute to the provider balance first, then tie the payout composition to the bank deposit using its own settlement date and currency.</p></details></section>
+<section id="references"><h2><span class="num" aria-hidden="true">07</span>Provider documentation</h2><div class="links"><a href="https://docs.stripe.com/api/disputes/object">Stripe · Dispute status and balance transactions</a><a href="https://docs.stripe.com/api/balance_transactions/object">Stripe · Net, fee and balance availability</a><a href="https://docs.stripe.com/api/events/types">Stripe · Dispute event types</a><a href="https://developer.paypal.com/api/disputes/">PayPal · Dispute lifecycle and response actions</a><a href="https://developer.paypal.com/api/rest/webhooks/event-names/">PayPal · Capture and dispute webhook events</a><a href="https://developer.paypal.com/docs/transaction-search/transaction-event-codes/">PayPal · Chargeback and hold event codes</a></div></section>
+<section id="tools"><h2><span class="num" aria-hidden="true">08</span>Tools and downloads</h2><div class="tools"><p>All exercises run locally with synthetic data. The following tools and Gumroad products are optional.</p><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-c&amp;utm_term=mskxvc">View the payment ledger and webhook starter kit</a><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-c&amp;utm_term=stackcheck">Explore StackCheck browser diagnostics</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-c&amp;utm_term=wahvap">Browse the agent handoff and memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-c&amp;utm_term=xrsiz">Browse the short-video export kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=stripe_webhook_reliability_p01&amp;utm_content=stripe-webhook-reliability-p01-c&amp;utm_term=ayazln">Explore the ShortForge video QA CLI</a></div></section>
+</article>
+<aside><div class="rail"><nav class="toc" aria-label="On this page"><h2>On this page</h2><a href="#classify"><span>01</span>Classify the signal</a><a href="#normalize"><span>02</span>Map the money</a><a href="#arithmetic"><span>03</span>Partial credit test</a><a href="#exceptions"><span>04</span>SQLite exception report</a><a href="#repair"><span>05</span>Close the break</a><a href="#faq"><span>06</span>FAQ</a><a href="#references"><span>07</span>Official references</a><a href="#tools"><span>08</span>Tools and downloads</a></nav><nav class="related" aria-label="Other guides"><h2>In this series</h2><a href="stripe-webhook-reliability-p01-a.html"><span>A</span>Webhook ordering</a><a href="stripe-webhook-reliability-p01-b.html"><span>B</span>Idempotency keys</a></nav></div></aside></main>
+<footer><div class="wrap"><span>StackCheck &nbsp; / &nbsp; Payment engineering</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const label = button.querySelector('span');
+  let reset;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const value = code.textContent;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      const tmp = document.createElement('textarea');
+      tmp.value = value;
+      tmp.style.cssText = 'position:fixed;left:-9999px;top:0';
+      document.body.append(tmp);
+      tmp.select();
+      try { ok = document.execCommand('copy'); } catch {}
+      tmp.remove();
+      button.focus({preventScroll:true});
+      if (!ok) {
+        const range = document.createRange();
+        range.selectNodeContents(code);
+        const selection = getSelection();
+        selection.removeAllRanges();
+        selection.addRange(range);
+      }
+    }
+    label.textContent = ok ? 'Copied' : 'Selected';
+    button.setAttribute('aria-label', ok ? 'Copied' : 'Selected. Use your copy shortcut');
+    clearTimeout(reset);
+    reset = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.setAttribute('aria-label','Copy ' + code.parentElement.getAttribute('aria-label'));
+    }, 2100);
+  });
+}
+const points = document.querySelectorAll('.track button');
+for (const point of points) {
+  point.addEventListener('click', () => {
+    for (const other of points) other.setAttribute('aria-pressed', String(other === point));
+    document.querySelector('.note').textContent = point.dataset.detail;
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function updateSection() {
+  const active = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 125).pop() || links[0];
+  for (const link of links) {
+    if (link === active) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll', updateSection, {passive:true});
+updateSection();
+</script></body></html>
