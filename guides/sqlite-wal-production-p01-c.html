@@ -1,0 +1,257 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why SQLite ignores your busy timeout</title>
+<meta name="description" content="Reproduce SQLITE_BUSY and SQLITE_BUSY_SNAPSHOT with two connections, then choose between a guarded update and a bounded transaction retry.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-c.html">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgd2lkdGg9IjMwIiBoZWlnaHQ9IjMwIiBhcmlhLWhpZGRlbj0idHJ1ZSI+PHBhdGggZmlsbD0iIzY0ZTJjMSIgZD0iTTEgOSAxNiAxIDMxIDkgMTYgMTdaIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjRlMmMxIiBzdHJva2Utd2lkdGg9IjMiIGQ9Im0yIDE2IDE0IDcgMTQtN00yIDIzbDE0IDcgMTQtNyIvPjwvc3ZnPg==">
+<meta name="theme-color" content="#101722">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-c.html#article", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-c.html", "headline": "Why SQLite ignores your busy timeout", "description": "Reproduce SQLITE_BUSY and SQLITE_BUSY_SNAPSHOT with two connections, then choose between a guarded update and a bounded transaction retry.", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "SQLite operations", "proficiencyLevel": "Expert", "citation": ["https://sqlite.org/isolation.html", "https://sqlite.org/rescode.html", "https://sqlite.org/c3ref/busy_handler.html", "https://sqlite.org/lang_transaction.html", "https://docs.python.org/3/library/sqlite3.html"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-c.html#faq", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Does WAL allow multiple writers at once?", "acceptedAnswer": {"@type": "Answer", "text": "WAL permits readers alongside a writer. Only one write transaction can hold the writer slot for a given database at a time."}}, {"@type": "Question", "name": "Should every transaction start with BEGIN IMMEDIATE?", "acceptedAnswer": {"@type": "Answer", "text": "Reserve it for short operations that need to write after reading. An ordinary read can otherwise occupy the only writer slot unnecessarily."}}, {"@type": "Question", "name": "Can I retry only the failed UPDATE?", "acceptedAnswer": {"@type": "Answer", "text": "A stale snapshot requires rollback and a fresh decision. A standalone guarded update can be retried after a confirmed busy failure if its effects are safe to repeat."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#101722;--panel:#151f2d;--edge:#2b394a;--text:#c1cedd;--high:#f1f6fb;--mute:#9eafc4;--mint:#64e2c1;--gold:#ffc476;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:2rem}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+button{cursor:pointer;font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.skip{position:absolute;top:-100px;background:var(--bg);padding:8px;z-index:2}
+.skip:focus{top:4px}
+.wrap{width:min(1140px,90%);margin:auto}
+.bar,.brand,.bar nav,.meta,.switch,.cap,.copy,.foot,.index a,.more a,.store a{display:flex;align-items:center}
+.bar,.foot,.cap,.more a,.store a{justify-content:space-between}
+header,footer{background:#0d141e}
+header,.hero{border-bottom:1px solid var(--edge)}
+.bar{min-height:76px;gap:14px}
+.brand{font-size:19px;letter-spacing:-.6px;gap:10px;color:white;font-weight:700}
+.brand span{font-weight:400;color:var(--mute);font-size:14px;border-left:1px solid #42516a;padding-left:14px;margin-left:5px;letter-spacing:0}
+.bar nav{gap:6px}
+.bar a,.index a,.more a,.store a,.foot a{text-decoration:none}
+.bar nav a{font-size:14px;font-weight:550;padding:6px 13px;border-radius:6px;color:var(--mute)}
+.bar nav a[aria-current],.switch button[aria-pressed=true]{color:var(--mint);background:#183733}
+.bar nav a:hover,.index a:hover,.copy:hover,.switch button:hover{color:white;background:#203144}
+.hero{background:linear-gradient(112deg,#152231 0%,#111b29 63%,#12212d)}
+.intro{display:grid;grid-template-columns:1.42fr 1fr;align-items:center;gap:6%;padding:60px 0 57px}
+.kicker,.label,.num,.cap,.meta,.foot,.switch,.stamp,.figlabel{font:600 12px/1.5 var(--mono)}
+.kicker,.label,.num,.figlabel{text-transform:uppercase;letter-spacing:1.4px;color:var(--mint)}
+.kicker:before{content:"";display:inline-block;background:currentColor;width:22px;height:2px;vertical-align:middle;margin-right:10px}
+h1,h2,h3,summary,strong{color:var(--high)}
+h1{font-size:clamp(40px,4.15vw,59px);line-height:1.08;letter-spacing:-.044em;text-wrap:balance;margin:19px 0 20px}
+.lede{font-size:clamp(17px,1.45vw,20px);line-height:1.55;margin:0;max-width:60ch}
+.meta{gap:10px 22px;flex-wrap:wrap;margin-top:26px;color:var(--mute);font-weight:450}
+.meta span:first-child{color:var(--mint)}
+.meta span:first-child:before{content:"✓";margin-right:6px}
+.interactive{background:#0e1723;border:1px solid #33475a;border-radius:13px;box-shadow:0 17px 50px #060d1633;overflow:hidden;min-width:0}
+.figlabel{color:var(--mute);padding:17px 20px 0;font-size:11px}
+.visual{background-image:radial-gradient(#2d4256 .8px,transparent .9px);background-size:15px 15px;background-position:center}
+.visual svg{display:block;width:100%;height:auto;font:500 13px var(--mono)}
+.switch{gap:5px;border-top:1px solid var(--edge);padding:9px 12px}
+.switch button{border:none;border-radius:6px;padding:9px 4px;flex:1;background:none;color:var(--mute)}
+.layout{display:grid;grid-template-columns:240px minmax(0,760px);gap:8%;padding:50px 0 88px}
+.index{position:sticky;top:36px;align-self:start}
+.index .label{color:var(--mute);font-size:11px;margin:0 0 16px}
+.index a{color:var(--text);font-size:14px;line-height:1.4;gap:13px;padding:10px 8px 10px 14px;border-left:1px solid #344357}
+.index a[aria-current]{color:var(--mint);border-color:var(--mint);background:linear-gradient(90deg,#18333766,transparent)}
+.index span{font:12px var(--mono);color:var(--mute)}
+#guide{min-width:0}
+section+section{margin-top:42px;padding-top:38px;border-top:1px solid var(--edge)}
+h2{font-size:clamp(26px,2.4vw,33px);line-height:1.23;letter-spacing:-.03em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:21px;letter-spacing:-.02em;line-height:1.3;margin:30px 0 10px}
+p,ol,ul{margin:0 0 18px}
+ol,ul{padding-left:1.4em}
+li{padding-left:4px;margin-bottom:9px}
+li::marker{color:var(--mint)}
+.note{padding:17px 21px;margin:25px 0 0;border-left:3px solid var(--gold);background:#26272b;font-size:16px;border-radius:0 8px 8px 0}
+.note strong{color:var(--gold)}
+code,samp{font: .87em/1.5 var(--mono)}
+:not(pre)>code{color:#b9ddff;background:#203044;border-radius:4px;padding:.12em .3em}
+figure{margin:25px 0}
+.snip{background:#0b121c;overflow:hidden;border-radius:11px;border:1px solid #324256}
+.cap{gap:8px;color:#c0d1e2;padding:10px 16px;background:#192534;border-bottom:1px solid var(--edge)}
+.cap b{color:var(--mint);margin-right:12px;text-transform:uppercase}
+.copy{border:1px solid #435468;background:#202e40;border-radius:6px;gap:7px;padding:6px 10px;color:#e1e9f2;flex-shrink:0}
+pre{margin:0;padding:20px;overflow:auto;overscroll-behavior-inline:contain;tab-size:4}
+pre code{font:14px/1.65 var(--mono);color:#e1ebf7;display:block;width:max-content}
+.k,.kn,.kc,.kd,.ow,.kt{color:#c4afff}.s,.s1,.s2,.sa,.sd{color:#a2dfbf}.c1,.cm{color:#98adbf}.nb,.nf,.bp{color:#87cdfc}.mi,.mf,.mh{color:#ffca88}.o{color:#8bd4df}
+.result{background:#101e27;border-top:1px solid var(--edge);padding:15px 20px}
+.stamp{color:var(--mint);display:block;margin-bottom:7px;letter-spacing:1px;font-size:11px}
+samp{white-space:pre-wrap;color:#d1e9e8;display:block;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15.5px;line-height:1.55;margin:23px 0}
+th,td{padding:13px 15px;text-align:left;border:1px solid var(--edge);vertical-align:top}
+th{background:#1a2737;color:var(--high);font-weight:600}
+td:first-child{width:32%;color:#e6edf7;font-weight:550}
+details{border-bottom:1px solid var(--edge)}
+summary{cursor:pointer;font-weight:600;padding:15px 0}
+summary::marker{color:var(--mint)}
+details p{font-size:16px}
+.refs{font-size:15px}
+.more,.store{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more a,.store a{font-size:15px;padding:15px 17px;line-height:1.45;border-radius:8px;gap:12px;border:1px solid var(--edge);background:var(--panel)}
+.store a{color:#d5e1ed;font-size:14px}
+.store a:hover,.more a:hover{border-color:var(--mint)}
+.store a:first-child{grid-column:1/-1;background:#15312f;color:var(--mint)}
+.store a:after{content:"↗";color:var(--mint)}
+.more a:after{content:"→"}
+.foot{padding:26px 0;color:var(--mute);font-weight:400}
+@media(max-width:960px){.layout{grid-template-columns:185px minmax(0,1fr);gap:5%}.intro{gap:4%;grid-template-columns:1.15fr 1fr}.brand span{display:none}.meta{column-gap:12px}}
+@media(max-width:780px){.intro,.layout{display:block}.intro{padding:35px 0 30px}.interactive{max-width:470px;margin:28px auto 0}.layout{padding:24px 0 50px}.index{position:static;margin-bottom:32px}.index nav{display:grid;grid-template-columns:1fr 1fr}.index a{font-size:13px;padding:8px;gap:7px}.index .label{margin-bottom:10px}.bar{min-height:64px}.bar nav{gap:2px}.bar nav a{padding:6px 8px;font-size:13px}#guide{font-size:16px}h1{font-size:clamp(35px,7.7vw,44px)}.meta{margin-top:18px}.visual svg{max-height:180px}.cap{padding:8px 10px}.cap b{display:block}.more,.store{grid-template-columns:1fr}.foot{font-size:11px}td,th{padding:9px;font-size:14px}pre{padding:14px}pre code{font-size:13px}.figlabel{padding:12px 14px 0}.switch{padding:6px}.switch button{min-height:38px}}
+@media(max-width:540px){.bar{display:block;padding:14px 0 9px}.brand span{display:inline}.bar nav{margin-top:10px;justify-content:space-between}.bar nav a{flex:1;text-align:center}.kicker{font-size:11px}.index a{align-items:baseline}.switch{font-size:11px}.meta{font-size:11px}.foot{gap:16px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#64e2c1" d="M1 9 16 1 31 9 16 17Z"/><path fill="none" stroke="#64e2c1" stroke-width="3" d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav aria-label="SQLite series"><a href="sqlite-wal-production-p01-a.html">WAL growth</a><a href="sqlite-wal-production-p01-b.html">Litestream</a><a href="sqlite-wal-production-p01-c.html" aria-current="page">Busy timeout</a></nav></div></header>
+<main><article><div class="hero"><div class="wrap intro">
+<div><div class="kicker">SQLite operations &nbsp; / &nbsp; 03 of 03</div>
+<h1>Why SQLite ignores your busy timeout</h1><p class="lede">Reproduce SQLITE_BUSY and SQLITE_BUSY_SNAPSHOT with two connections, then choose between a guarded update and a bounded transaction retry.</p>
+<div class="meta"><span>Lab tested</span><span>Python 3.12</span><span>SQLite 3.53.4</span></div></div>
+<div class="interactive"><div class="figlabel">Fig. 03 &nbsp;/&nbsp; Lock diagnosis</div><div class="visual"><svg viewBox="0 0 410 185" role="img" aria-label="A takes the writer slot and B returns busy"><text x="22" y="32" fill="#a6bbcf" text-anchor="start" font-size="13">Connection A</text><text x="388" y="32" fill="#a6bbcf" text-anchor="end" font-size="13">Connection B</text><rect x="22" y="48" width="166" height="36" rx="5" stroke="#64e2c1" fill="#122232"/><text x="105" y="71" fill="#64e2c1" text-anchor="middle" font-size="14">A holds writer</text><rect x="222" y="48" width="166" height="36" rx="5" stroke="#ffc476" fill="#122232"/><text x="305" y="71" fill="#ffc476" text-anchor="middle" font-size="14">B requests lock</text><path d="M188 66 L222 66" stroke="#a6bbcf" stroke-width="2"/><path d="M222 66 L216 61" stroke="#a6bbcf" stroke-width="2"/><path d="M222 66 L216 71" stroke="#a6bbcf" stroke-width="2"/><text x="22" y="121" fill="#ffc476" text-anchor="start" font-size="17">5  SQLITE_BUSY</text><text x="22" y="157" fill="#dfebf5" text-anchor="start" font-size="14">Bound the wait for A to finish</text></svg></div><div class="visual" hidden><svg viewBox="0 0 410 185" role="img" aria-label="B reads before A commits and B cannot upgrade its old view"><text x="22" y="32" fill="#a6bbcf" text-anchor="start" font-size="13">Connection A</text><text x="388" y="32" fill="#a6bbcf" text-anchor="end" font-size="13">Connection B</text><rect x="22" y="48" width="166" height="36" rx="5" stroke="#64e2c1" fill="#122232"/><text x="105" y="71" fill="#64e2c1" text-anchor="middle" font-size="14">A commits v1</text><rect x="222" y="48" width="166" height="36" rx="5" stroke="#ffc476" fill="#122232"/><text x="305" y="71" fill="#ffc476" text-anchor="middle" font-size="14">B reads v0</text><path d="M222 66 L188 66" stroke="#a6bbcf" stroke-width="2"/><path d="M188 66 L194 61" stroke="#a6bbcf" stroke-width="2"/><path d="M188 66 L194 71" stroke="#a6bbcf" stroke-width="2"/><text x="22" y="121" fill="#ffc476" text-anchor="start" font-size="17">517  SQLITE_BUSY_SNAPSHOT</text><text x="22" y="157" fill="#dfebf5" text-anchor="start" font-size="14">Restart B from a fresh read</text></svg></div><div class="switch" role="group" aria-label="Change diagram state"><button type="button" aria-pressed="true">Writer active</button><button type="button" aria-pressed="false">Stale snapshot</button></div></div></div></div>
+<div class="wrap layout"><aside class="index"><div class="label">On this page</div><nav aria-label="On this page"><a href="#triage"><span>01</span>Classify the failure</a><a href="#lab"><span>02</span>Reproduce 5 and 517</a><a href="#atomic"><span>03</span>Guard one update</a><a href="#retry"><span>04</span>Bound retries</a><a href="#faq"><span>05</span>Questions</a><a href="#sources"><span>06</span>References</a><a href="#next"><span>07</span>Related guides</a></nav></aside>
+<div id="guide"><section id="triage"><h2>Did the request wait in the right place?</h2><p>Two workers log “database is locked.” One spends about 50 ms trying to start a transaction. The other fails as soon as it updates a job it just read. Raising both timeouts ties up the first worker longer and leaves the second failure intact.</p><p>Log the <strong>extended result code</strong>, failing operation, transaction age, pool checkout time and remaining request budget separately. A connection can wait in the pool before SQLite sees any SQL. Python exposes <code>sqlite_errorcode</code> and <code>sqlite_errorname</code> on SQLite exceptions starting in 3.11.</p><table><thead><tr><th scope="col">Failure signal</th><th scope="col">Decision</th></tr></thead><tbody><tr><td>5 · SQLITE_BUSY at writer entry</td><td>Another connection may hold the writer slot. Bound the wait or queue the operation. Measure how long the current writer holds its transaction.</td></tr><tr><td>517 · SQLITE_BUSY_SNAPSHOT on upgrade</td><td>Another writer committed after this reader took its snapshot. Roll back, read again and recompute the decision.</td></tr><tr><td>6 · SQLITE_LOCKED or a related extended code</td><td>Inspect unfinished statements on the same connection and shared-cache table locks. Finalize the conflicting work before retrying.</td></tr><tr><td>No SQLite error code</td><td>Inspect pool exhaustion, cancellation and driver-level deadlines. Do not classify a message substring as a retryable lock.</td></tr></tbody></table><aside class="note"><strong>Check the units.</strong> Python’s connect timeout uses seconds. SQLite’s busy timeout pragma uses milliseconds and is per connection. Setting a new busy handler replaces the old one. Check initialization and checkout hooks in the actual pool.</aside></section>
+<section id="lab"><h2>Trigger both errors without a timing race</h2><p>Run this on a local filesystem with Python 3.11 or newer. The two connections share a file in WAL mode. The script orders the operations explicitly, so the result does not depend on thread scheduling. Both connections use the same 50 ms timeout.</p><figure class="snip"><figcaption class="cap"><span><b>python</b>Writer and snapshot conflicts</span>
+<button type="button" class="copy" aria-label="Copy Writer and snapshot conflicts"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Writer and snapshot conflicts"><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">attempt</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">statement</span><span class="p">):</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">statement</span><span class="p">)</span>
+    <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">OperationalError</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">exc</span><span class="o">.</span><span class="n">sqlite_errorname</span><span class="p">,</span> <span class="n">exc</span><span class="o">.</span><span class="n">sqlite_errorcode</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">AssertionError</span><span class="p">(</span><span class="s2">"Expected contention"</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="k">if</span> <span class="n">db</span><span class="o">.</span><span class="n">in_transaction</span><span class="p">:</span>
+            <span class="n">db</span><span class="o">.</span><span class="n">rollback</span><span class="p">()</span>
+
+<span class="k">with</span> <span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">tmp</span> <span class="o">+</span> <span class="s2">"/jobs.db"</span>
+    <span class="n">a</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
+    <span class="n">b</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mf">0.05</span><span class="p">)</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA journal_mode=WAL"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE jobs(n INTEGER)"</span><span class="p">)</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO jobs VALUES(0)"</span><span class="p">)</span>
+
+    <span class="n">a</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+    <span class="n">attempt</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">rollback</span><span class="p">()</span>
+
+    <span class="n">b</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"read"</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT n FROM jobs"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE jobs SET n=n+1"</span><span class="p">)</span>
+    <span class="n">attempt</span><span class="p">(</span><span class="n">b</span><span class="p">,</span> <span class="s2">"UPDATE jobs SET n=n+1"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"fresh"</span><span class="p">,</span> <span class="n">b</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT n FROM jobs"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">a</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="n">b</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>SQLITE_BUSY 5
+read 0
+SQLITE_BUSY_SNAPSHOT 517
+fresh 1</samp></div></figure><p>In the first case A deliberately holds the writer slot until B returns. In the second, B reads zero and A commits one. A has already finished by the time B tries to write. Waiting cannot turn B’s historical snapshot into the latest state. After rollback, B can see one.</p><p>SQLite may also skip a busy handler to avoid a deadlock. Treat the timeout as a waiting policy for eligible lock attempts. It provides neither a minimum wait nor a deadline covering the entire request.</p></section>
+<section id="atomic"><h2>Remove the read-to-write upgrade</h2><p>For a worker claiming a known job, put the eligibility test inside the write. The following temporary table models two competing requests in commit order. Run it on a fresh CLI connection in autocommit mode. The earlier Python experiment covers actual connection contention.</p><figure class="snip"><figcaption class="cap"><span><b>sql</b>One winner per job</span>
+<button type="button" class="copy" aria-label="Copy One winner per job"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="One winner per job"><code class="language-sql"><span class="k">CREATE</span><span class="w"> </span><span class="n">TEMP</span><span class="w"> </span><span class="k">TABLE</span><span class="w"> </span><span class="n">queue</span><span class="p">(</span><span class="n">id</span><span class="w"> </span><span class="nb">INTEGER</span><span class="w"> </span><span class="k">PRIMARY</span><span class="w"> </span><span class="k">KEY</span><span class="p">,</span><span class="w"> </span><span class="k">owner</span><span class="w"> </span><span class="nb">TEXT</span><span class="p">);</span>
+<span class="k">INSERT</span><span class="w"> </span><span class="k">INTO</span><span class="w"> </span><span class="n">queue</span><span class="w"> </span><span class="k">VALUES</span><span class="p">(</span><span class="mi">7</span><span class="p">,</span><span class="w"> </span><span class="k">NULL</span><span class="p">);</span>
+
+<span class="k">UPDATE</span><span class="w"> </span><span class="n">queue</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="k">owner</span><span class="o">=</span><span class="s1">'alpha'</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="o">=</span><span class="mi">7</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="k">owner</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="p">;</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="s1">'alpha'</span><span class="p">,</span><span class="w"> </span><span class="n">changes</span><span class="p">();</span>
+<span class="k">UPDATE</span><span class="w"> </span><span class="n">queue</span><span class="w"> </span><span class="k">SET</span><span class="w"> </span><span class="k">owner</span><span class="o">=</span><span class="s1">'beta'</span><span class="w"> </span><span class="k">WHERE</span><span class="w"> </span><span class="n">id</span><span class="o">=</span><span class="mi">7</span><span class="w"> </span><span class="k">AND</span><span class="w"> </span><span class="k">owner</span><span class="w"> </span><span class="k">IS</span><span class="w"> </span><span class="k">NULL</span><span class="p">;</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="s1">'beta'</span><span class="p">,</span><span class="w"> </span><span class="n">changes</span><span class="p">();</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="n">id</span><span class="p">,</span><span class="w"> </span><span class="k">owner</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">queue</span><span class="p">;</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>alpha|1
+beta|0
+7|alpha</samp></div></figure><p>Only alpha changed a row. Read <code>changes()</code> immediately on the same exclusively checked-out connection. Zero can mean that a job is absent or already claimed. Do not start the job in either case. A busy exception is a different outcome and must be handled separately.</p><p>If a client lost its response after commit, a replay that changes zero rows cannot tell it who won. Persist a stable claim token and look up the prior outcome. For long-running jobs, use a lease with a fencing token so an expired worker cannot publish over a newer one.</p></section>
+<section id="retry"><h2>Retry the complete decision within a budget</h2><p>When the worker must choose the next eligible job, acquire the writer slot with <code>BEGIN IMMEDIATE</code> before reading. Use a dedicated, idle connection. This example sets the driver timeout to zero so application backoff owns the wait. The example budget is 150 ms with at most five attempts.</p><figure class="snip"><figcaption class="cap"><span><b>python</b>Bounded job claim</span>
+<button type="button" class="copy" aria-label="Copy Bounded job claim"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Bounded job claim"><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">random</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">time</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">claim</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="n">owner</span><span class="p">,</span> <span class="n">budget</span><span class="o">=</span><span class="mf">0.15</span><span class="p">):</span>
+    <span class="n">end</span> <span class="o">=</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">+</span> <span class="n">budget</span>
+    <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">5</span><span class="p">):</span>
+        <span class="k">if</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">end</span><span class="p">:</span>
+            <span class="k">break</span>
+        <span class="k">try</span><span class="p">:</span>
+            <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+            <span class="n">row</span> <span class="o">=</span> <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span>
+                <span class="s2">"SELECT id FROM jobs WHERE owner IS NULL ORDER BY id LIMIT 1"</span>
+            <span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">row</span><span class="p">:</span>
+                <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE jobs SET owner=? WHERE id=?"</span><span class="p">,</span> <span class="p">(</span><span class="n">owner</span><span class="p">,</span> <span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]))</span>
+            <span class="n">db</span><span class="o">.</span><span class="n">commit</span><span class="p">()</span>
+            <span class="k">return</span> <span class="n">row</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">if</span> <span class="n">row</span> <span class="k">else</span> <span class="kc">None</span>
+        <span class="k">except</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">Error</span> <span class="k">as</span> <span class="n">exc</span><span class="p">:</span>
+            <span class="k">if</span> <span class="n">db</span><span class="o">.</span><span class="n">in_transaction</span><span class="p">:</span>
+                <span class="n">db</span><span class="o">.</span><span class="n">rollback</span><span class="p">()</span>
+            <span class="k">if</span> <span class="p">(</span><span class="nb">getattr</span><span class="p">(</span><span class="n">exc</span><span class="p">,</span> <span class="s2">"sqlite_errorcode"</span><span class="p">,</span> <span class="mi">0</span><span class="p">)</span> <span class="o">&amp;</span> <span class="mi">255</span><span class="p">)</span> <span class="o">!=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">SQLITE_BUSY</span><span class="p">:</span>
+                <span class="k">raise</span>
+            <span class="n">left</span> <span class="o">=</span> <span class="n">end</span> <span class="o">-</span> <span class="n">time</span><span class="o">.</span><span class="n">monotonic</span><span class="p">()</span>
+            <span class="k">if</span> <span class="n">n</span> <span class="o">==</span> <span class="mi">4</span> <span class="ow">or</span> <span class="n">left</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+                <span class="k">break</span>
+            <span class="n">time</span><span class="o">.</span><span class="n">sleep</span><span class="p">(</span><span class="n">random</span><span class="o">.</span><span class="n">uniform</span><span class="p">(</span><span class="mi">0</span><span class="p">,</span> <span class="nb">min</span><span class="p">(</span><span class="n">left</span><span class="p">,</span> <span class="mf">0.005</span> <span class="o">*</span> <span class="mi">2</span><span class="o">**</span><span class="n">n</span><span class="p">)))</span>
+    <span class="k">raise</span> <span class="ne">TimeoutError</span><span class="p">(</span><span class="s2">"Writer budget exhausted"</span><span class="p">)</span>
+
+<span class="k">with</span> <span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">tmp</span><span class="p">:</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">tmp</span> <span class="o">+</span> <span class="s2">"/work.db"</span>
+    <span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">0</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA journal_mode=WAL"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE jobs(id INTEGER PRIMARY KEY, owner TEXT)"</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO jobs VALUES(7, NULL)"</span><span class="p">)</span>
+    <span class="n">other</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">other</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN IMMEDIATE"</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">claim</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="s2">"blocked"</span><span class="p">)</span>
+    <span class="k">except</span> <span class="ne">TimeoutError</span><span class="p">:</span>
+        <span class="nb">print</span><span class="p">(</span><span class="s2">"deferred"</span><span class="p">,</span> <span class="n">db</span><span class="o">.</span><span class="n">in_transaction</span><span class="p">)</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">other</span><span class="o">.</span><span class="n">rollback</span><span class="p">()</span>
+        <span class="n">other</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"alpha"</span><span class="p">,</span> <span class="n">claim</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="s2">"alpha"</span><span class="p">))</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"beta"</span><span class="p">,</span> <span class="n">claim</span><span class="p">(</span><span class="n">db</span><span class="p">,</span> <span class="s2">"beta"</span><span class="p">))</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>deferred False
+alpha 7
+beta None</samp></div></figure><p>The first call exhausts its attempts while another connection holds the slot. False confirms no transaction remains open. After release, alpha claims 7 and beta finds an empty queue. The code masks the low eight bits to classify the BUSY family only after rollback. Keep the original extended code in production telemetry.</p><p>The monotonic deadline limits new attempts and sleep time. It cannot interrupt a running statement or a slow filesystem sync. Keep network calls outside the transaction. Only retry a unit whose previous attempt is known to have rolled back or failed before it started. If commit acknowledgement is ambiguous, reconcile by idempotency key first.</p><h3>When to stop adding retries</h3><p>At a mean writer hold time of 8 ms, a single serialized writer has a theoretical ceiling of about 125 transactions per second before other costs. At 150 incoming writes per second, the queue grows even without retries. Track attempts per success, p95 writer hold time, queue depth and rejected work. Bound admission, shorten writes and test a single writer queue. If sustained demand still exceeds capacity, split independent workloads or move the write path.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Does WAL allow multiple writers at once?</summary><p>WAL permits readers alongside a writer. Only one write transaction can hold the writer slot for a given database at a time.</p></details><details><summary>Should every transaction start with BEGIN IMMEDIATE?</summary><p>Reserve it for short operations that need to write after reading. An ordinary read can otherwise occupy the only writer slot unnecessarily.</p></details><details><summary>Can I retry only the failed UPDATE?</summary><p>A stale snapshot requires rollback and a fresh decision. A standalone guarded update can be retried after a confirmed busy failure if its effects are safe to repeat.</p></details></section>
+<section id="sources"><h2>Technical references</h2><ul class="refs"><li><a href="https://sqlite.org/isolation.html">SQLite · Snapshot isolation and write upgrades</a></li><li><a href="https://sqlite.org/rescode.html">SQLite · Extended result codes</a></li><li><a href="https://sqlite.org/c3ref/busy_handler.html">SQLite · When a busy handler may be skipped</a></li><li><a href="https://sqlite.org/lang_transaction.html">SQLite · Transaction modes and commit behavior</a></li><li><a href="https://docs.python.org/3/library/sqlite3.html">Python · Connection timeout and SQLite exceptions</a></li></ul></section>
+<section id="next"><h2>Continue troubleshooting</h2><div class="more"><a href="sqlite-wal-production-p01-a.html">Why your SQLite WAL keeps growing</a><a href="sqlite-wal-production-p01-b.html">How to catch a stale Litestream backup</a></div><h3>More from StackCheck</h3><p>The browser tools are free. The four optional kits below are sold on Gumroad and are separate from these SQLite labs.</p><div class="store"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-c&amp;utm_content=tools">Open StackCheck browser tools</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-c&amp;utm_content=mskxvc">Payment ledger &amp; idempotency kit</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-c&amp;utm_content=wahvap">Multi-agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-c&amp;utm_content=xrsiz">FFmpeg clean-export kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-c&amp;utm_content=ayazln">ShortForge video QA CLI</a></div></section></div></div></article></main>
+<footer><div class="wrap foot"><span>StackCheck &nbsp; / &nbsp; SQLite operations</span><a href="#top">Back to top ↑</a></div></footer>
+<script>const states = document.querySelectorAll('.switch button');
+states.forEach((btn,i)=>btn.addEventListener('click',()=>{
+  states.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
+  document.querySelectorAll('.visual').forEach((panel,n)=>panel.hidden=n!==i);
+}));
+document.querySelectorAll('.copy').forEach(btn=>{
+  let timer;
+  btn.addEventListener('click',async()=>{
+    const node=btn.closest('figure').querySelector('code');
+    const label=btn.querySelector('span');
+    clearTimeout(timer);
+    try{
+      await navigator.clipboard.writeText(node.textContent);
+      label.textContent='Copied!';
+    }catch{
+      const range=document.createRange(), sel=window.getSelection();
+      range.selectNodeContents(node);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      let ok=false;
+      try{ok=document.execCommand('copy')}catch{}
+      if(ok)sel.removeAllRanges();
+      label.textContent=ok?'Copied!':'Selected · Ctrl/Cmd+C';
+    }
+    timer=setTimeout(()=>label.textContent='Copy',2300);
+  });
+});
+const links=Array.from(document.querySelectorAll('.index a'));
+function mark(){
+  let active=links[0];
+  for(const a of links)if(document.querySelector(a.hash).getBoundingClientRect().top<130)active=a;
+  if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)active=links.at(-1);
+  for(const a of links)if(a===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');
+}
+window.addEventListener('scroll',mark,{passive:true});
+mark();
+</script></body></html>

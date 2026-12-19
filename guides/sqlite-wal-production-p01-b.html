@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to catch a stale Litestream backup</title>
+<meta name="description" content="Restore from the same Litestream replica before and after a sync. Use independent receipts to catch a missing commit even when both files pass integrity checks.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-b.html">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgd2lkdGg9IjMwIiBoZWlnaHQ9IjMwIiBhcmlhLWhpZGRlbj0idHJ1ZSI+PHBhdGggZmlsbD0iIzY0ZTJjMSIgZD0iTTEgOSAxNiAxIDMxIDkgMTYgMTdaIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjRlMmMxIiBzdHJva2Utd2lkdGg9IjMiIGQ9Im0yIDE2IDE0IDcgMTQtN00yIDIzbDE0IDcgMTQtNyIvPjwvc3ZnPg==">
+<meta name="theme-color" content="#101722">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-b.html#article", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-b.html", "headline": "How to catch a stale Litestream backup", "description": "Restore from the same Litestream replica before and after a sync. Use independent receipts to catch a missing commit even when both files pass integrity checks.", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "SQLite operations", "proficiencyLevel": "Expert", "citation": ["https://litestream.io/reference/replicate/", "https://litestream.io/reference/restore/", "https://litestream.io/how-it-works/", "https://sqlite.org/pragma.html#pragma_integrity_check"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-b.html#faq", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Does a successful sync guarantee zero data loss?", "acceptedAnswer": {"@type": "Answer", "text": "No. Acknowledged writes can follow the last uploaded state. Verify recovery using records that are independent of the source database."}}, {"@type": "Question", "name": "Should I restore directly over the production file?", "acceptedAnswer": {"@type": "Answer", "text": "Use a fresh path on an isolated volume. Preserve the original database and sidecars, verify the candidate, then perform a controlled cutover."}}, {"@type": "Question", "name": "Can I use a Litestream transaction ID as an order number?", "acceptedAnswer": {"@type": "Answer", "text": "No. Replication positions and application identifiers have different meanings. Use an application receipt or watermark to validate the selected recovery point."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#101722;--panel:#151f2d;--edge:#2b394a;--text:#c1cedd;--high:#f1f6fb;--mute:#9eafc4;--mint:#64e2c1;--gold:#ffc476;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:2rem}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+button{cursor:pointer;font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.skip{position:absolute;top:-100px;background:var(--bg);padding:8px;z-index:2}
+.skip:focus{top:4px}
+.wrap{width:min(1140px,90%);margin:auto}
+.bar,.brand,.bar nav,.meta,.switch,.cap,.copy,.foot,.index a,.more a,.store a{display:flex;align-items:center}
+.bar,.foot,.cap,.more a,.store a{justify-content:space-between}
+header,footer{background:#0d141e}
+header,.hero{border-bottom:1px solid var(--edge)}
+.bar{min-height:76px;gap:14px}
+.brand{font-size:19px;letter-spacing:-.6px;gap:10px;color:white;font-weight:700}
+.brand span{font-weight:400;color:var(--mute);font-size:14px;border-left:1px solid #42516a;padding-left:14px;margin-left:5px;letter-spacing:0}
+.bar nav{gap:6px}
+.bar a,.index a,.more a,.store a,.foot a{text-decoration:none}
+.bar nav a{font-size:14px;font-weight:550;padding:6px 13px;border-radius:6px;color:var(--mute)}
+.bar nav a[aria-current],.switch button[aria-pressed=true]{color:var(--mint);background:#183733}
+.bar nav a:hover,.index a:hover,.copy:hover,.switch button:hover{color:white;background:#203144}
+.hero{background:linear-gradient(112deg,#152231 0%,#111b29 63%,#12212d)}
+.intro{display:grid;grid-template-columns:1.42fr 1fr;align-items:center;gap:6%;padding:60px 0 57px}
+.kicker,.label,.num,.cap,.meta,.foot,.switch,.stamp,.figlabel{font:600 12px/1.5 var(--mono)}
+.kicker,.label,.num,.figlabel{text-transform:uppercase;letter-spacing:1.4px;color:var(--mint)}
+.kicker:before{content:"";display:inline-block;background:currentColor;width:22px;height:2px;vertical-align:middle;margin-right:10px}
+h1,h2,h3,summary,strong{color:var(--high)}
+h1{font-size:clamp(40px,4.15vw,59px);line-height:1.08;letter-spacing:-.044em;text-wrap:balance;margin:19px 0 20px}
+.lede{font-size:clamp(17px,1.45vw,20px);line-height:1.55;margin:0;max-width:60ch}
+.meta{gap:10px 22px;flex-wrap:wrap;margin-top:26px;color:var(--mute);font-weight:450}
+.meta span:first-child{color:var(--mint)}
+.meta span:first-child:before{content:"✓";margin-right:6px}
+.interactive{background:#0e1723;border:1px solid #33475a;border-radius:13px;box-shadow:0 17px 50px #060d1633;overflow:hidden;min-width:0}
+.figlabel{color:var(--mute);padding:17px 20px 0;font-size:11px}
+.visual{background-image:radial-gradient(#2d4256 .8px,transparent .9px);background-size:15px 15px;background-position:center}
+.visual svg{display:block;width:100%;height:auto;font:500 13px var(--mono)}
+.switch{gap:5px;border-top:1px solid var(--edge);padding:9px 12px}
+.switch button{border:none;border-radius:6px;padding:9px 4px;flex:1;background:none;color:var(--mute)}
+.layout{display:grid;grid-template-columns:240px minmax(0,760px);gap:8%;padding:50px 0 88px}
+.index{position:sticky;top:36px;align-self:start}
+.index .label{color:var(--mute);font-size:11px;margin:0 0 16px}
+.index a{color:var(--text);font-size:14px;line-height:1.4;gap:13px;padding:10px 8px 10px 14px;border-left:1px solid #344357}
+.index a[aria-current]{color:var(--mint);border-color:var(--mint);background:linear-gradient(90deg,#18333766,transparent)}
+.index span{font:12px var(--mono);color:var(--mute)}
+#guide{min-width:0}
+section+section{margin-top:42px;padding-top:38px;border-top:1px solid var(--edge)}
+h2{font-size:clamp(26px,2.4vw,33px);line-height:1.23;letter-spacing:-.03em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:21px;letter-spacing:-.02em;line-height:1.3;margin:30px 0 10px}
+p,ol,ul{margin:0 0 18px}
+ol,ul{padding-left:1.4em}
+li{padding-left:4px;margin-bottom:9px}
+li::marker{color:var(--mint)}
+.note{padding:17px 21px;margin:25px 0 0;border-left:3px solid var(--gold);background:#26272b;font-size:16px;border-radius:0 8px 8px 0}
+.note strong{color:var(--gold)}
+code,samp{font: .87em/1.5 var(--mono)}
+:not(pre)>code{color:#b9ddff;background:#203044;border-radius:4px;padding:.12em .3em}
+figure{margin:25px 0}
+.snip{background:#0b121c;overflow:hidden;border-radius:11px;border:1px solid #324256}
+.cap{gap:8px;color:#c0d1e2;padding:10px 16px;background:#192534;border-bottom:1px solid var(--edge)}
+.cap b{color:var(--mint);margin-right:12px;text-transform:uppercase}
+.copy{border:1px solid #435468;background:#202e40;border-radius:6px;gap:7px;padding:6px 10px;color:#e1e9f2;flex-shrink:0}
+pre{margin:0;padding:20px;overflow:auto;overscroll-behavior-inline:contain;tab-size:4}
+pre code{font:14px/1.65 var(--mono);color:#e1ebf7;display:block;width:max-content}
+.k,.kn,.kc,.kd,.ow,.kt{color:#c4afff}.s,.s1,.s2,.sa,.sd{color:#a2dfbf}.c1,.cm{color:#98adbf}.nb,.nf,.bp{color:#87cdfc}.mi,.mf,.mh{color:#ffca88}.o{color:#8bd4df}
+.result{background:#101e27;border-top:1px solid var(--edge);padding:15px 20px}
+.stamp{color:var(--mint);display:block;margin-bottom:7px;letter-spacing:1px;font-size:11px}
+samp{white-space:pre-wrap;color:#d1e9e8;display:block;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15.5px;line-height:1.55;margin:23px 0}
+th,td{padding:13px 15px;text-align:left;border:1px solid var(--edge);vertical-align:top}
+th{background:#1a2737;color:var(--high);font-weight:600}
+td:first-child{width:32%;color:#e6edf7;font-weight:550}
+details{border-bottom:1px solid var(--edge)}
+summary{cursor:pointer;font-weight:600;padding:15px 0}
+summary::marker{color:var(--mint)}
+details p{font-size:16px}
+.refs{font-size:15px}
+.more,.store{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more a,.store a{font-size:15px;padding:15px 17px;line-height:1.45;border-radius:8px;gap:12px;border:1px solid var(--edge);background:var(--panel)}
+.store a{color:#d5e1ed;font-size:14px}
+.store a:hover,.more a:hover{border-color:var(--mint)}
+.store a:first-child{grid-column:1/-1;background:#15312f;color:var(--mint)}
+.store a:after{content:"↗";color:var(--mint)}
+.more a:after{content:"→"}
+.foot{padding:26px 0;color:var(--mute);font-weight:400}
+@media(max-width:960px){.layout{grid-template-columns:185px minmax(0,1fr);gap:5%}.intro{gap:4%;grid-template-columns:1.15fr 1fr}.brand span{display:none}.meta{column-gap:12px}}
+@media(max-width:780px){.intro,.layout{display:block}.intro{padding:35px 0 30px}.interactive{max-width:470px;margin:28px auto 0}.layout{padding:24px 0 50px}.index{position:static;margin-bottom:32px}.index nav{display:grid;grid-template-columns:1fr 1fr}.index a{font-size:13px;padding:8px;gap:7px}.index .label{margin-bottom:10px}.bar{min-height:64px}.bar nav{gap:2px}.bar nav a{padding:6px 8px;font-size:13px}#guide{font-size:16px}h1{font-size:clamp(35px,7.7vw,44px)}.meta{margin-top:18px}.visual svg{max-height:180px}.cap{padding:8px 10px}.cap b{display:block}.more,.store{grid-template-columns:1fr}.foot{font-size:11px}td,th{padding:9px;font-size:14px}pre{padding:14px}pre code{font-size:13px}.figlabel{padding:12px 14px 0}.switch{padding:6px}.switch button{min-height:38px}}
+@media(max-width:540px){.bar{display:block;padding:14px 0 9px}.brand span{display:inline}.bar nav{margin-top:10px;justify-content:space-between}.bar nav a{flex:1;text-align:center}.kicker{font-size:11px}.index a{align-items:baseline}.switch{font-size:11px}.meta{font-size:11px}.foot{gap:16px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#64e2c1" d="M1 9 16 1 31 9 16 17Z"/><path fill="none" stroke="#64e2c1" stroke-width="3" d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav aria-label="SQLite series"><a href="sqlite-wal-production-p01-a.html">WAL growth</a><a href="sqlite-wal-production-p01-b.html" aria-current="page">Litestream</a><a href="sqlite-wal-production-p01-c.html">Busy timeout</a></nav></div></header>
+<main><article><div class="hero"><div class="wrap intro">
+<div><div class="kicker">SQLite operations &nbsp; / &nbsp; 02 of 03</div>
+<h1>How to catch a stale Litestream backup</h1><p class="lede">Restore from the same Litestream replica before and after a sync. Use independent receipts to catch a missing commit even when both files pass integrity checks.</p>
+<div class="meta"><span>Lab tested</span><span>Python 3.12</span><span>Litestream 0.5.21</span></div></div>
+<div class="interactive"><div class="figlabel">Fig. 02 &nbsp;/&nbsp; Restore comparison</div><div class="visual"><svg viewBox="0 0 410 185" role="img" aria-label="Receipt 42 is missing even though integrity passes"><text x="22" y="34" fill="#dfebf5" text-anchor="start" font-size="13">Acknowledged</text><text x="22" y="101" fill="#dfebf5" text-anchor="start" font-size="13">Restored</text><rect x="174" y="13" width="99" height="32" rx="5" stroke="#588dab" fill="#122232"/><text x="223" y="34" fill="#dfebf5" text-anchor="middle" font-size="14">#41</text><path d="M223 45 L223 79" stroke="#64e2c1" stroke-width="2"/><rect x="174" y="80" width="99" height="32" rx="5" stroke="#64e2c1" fill="#14322f"/><text x="223" y="101" fill="#64e2c1" text-anchor="middle" font-size="14">#41</text><rect x="287" y="13" width="99" height="32" rx="5" stroke="#588dab" fill="#122232"/><text x="336" y="34" fill="#dfebf5" text-anchor="middle" font-size="14">#42</text><path d="M336 45 L336 79" stroke="#ffc476" stroke-width="2"/><rect x="287" y="80" width="99" height="32" rx="5" stroke="#ffc476" fill="#382d25"/><text x="336" y="101" fill="#ffc476" text-anchor="middle" font-size="14">missing</text><path d="M22 131 L386 131" stroke="#304459" stroke-width="2"/><text x="22" y="159" fill="#64e2c1" text-anchor="start" font-size="14">Integrity  ✓</text><text x="386" y="159" fill="#ffc476" text-anchor="end" font-size="14">1 of 2 matched</text></svg></div><div class="visual" hidden><svg viewBox="0 0 410 185" role="img" aria-label="Both receipts have a matching row"><text x="22" y="34" fill="#dfebf5" text-anchor="start" font-size="13">Acknowledged</text><text x="22" y="101" fill="#dfebf5" text-anchor="start" font-size="13">Restored</text><rect x="174" y="13" width="99" height="32" rx="5" stroke="#588dab" fill="#122232"/><text x="223" y="34" fill="#dfebf5" text-anchor="middle" font-size="14">#41</text><path d="M223 45 L223 79" stroke="#64e2c1" stroke-width="2"/><rect x="174" y="80" width="99" height="32" rx="5" stroke="#64e2c1" fill="#14322f"/><text x="223" y="101" fill="#64e2c1" text-anchor="middle" font-size="14">#41</text><rect x="287" y="13" width="99" height="32" rx="5" stroke="#588dab" fill="#122232"/><text x="336" y="34" fill="#dfebf5" text-anchor="middle" font-size="14">#42</text><path d="M336 45 L336 79" stroke="#64e2c1" stroke-width="2"/><rect x="287" y="80" width="99" height="32" rx="5" stroke="#64e2c1" fill="#14322f"/><text x="336" y="101" fill="#64e2c1" text-anchor="middle" font-size="14">#42</text><path d="M22 131 L386 131" stroke="#304459" stroke-width="2"/><text x="22" y="159" fill="#64e2c1" text-anchor="start" font-size="14">Integrity  ✓</text><text x="386" y="159" fill="#64e2c1" text-anchor="end" font-size="14">2 of 2 matched</text></svg></div><div class="switch" role="group" aria-label="Change diagram state"><button type="button" aria-pressed="true">First sync</button><button type="button" aria-pressed="false">Second sync</button></div></div></div></div>
+<div class="wrap layout"><aside class="index"><div class="label">On this page</div><nav aria-label="On this page"><a href="#boundary"><span>01</span>Recovery target</a><a href="#restore"><span>02</span>Two restores</a><a href="#audit"><span>03</span>Receipt audit</a><a href="#cutover"><span>04</span>Promotion gates</a><a href="#faq"><span>05</span>Questions</a><a href="#sources"><span>06</span>References</a><a href="#next"><span>07</span>Related guides</a></nav></aside>
+<div id="guide"><section id="boundary"><h2>Which acknowledged writes survived?</h2><p>Your restored store opens cleanly. The last order in the file is 41, yet a customer has a receipt for 42. An integrity check can prove that the B-trees are consistent while saying nothing about that missing order. Keep the restored store isolated until you can account for the gap.</p><p>Litestream replicates changes asynchronously. A successful local transaction and a recoverable remote transaction are separate events. Get a reference point outside the database, such as a durable receipt stream keyed by request ID. Record the replica location, expected database identity, migration version, incident time in UTC and last known good receipt before selecting a restore point.</p><table><thead><tr><th scope="col">Failure</th><th scope="col">Recovery target</th></tr></thead><tbody><tr><td>Lost host or volume</td><td>Use the latest complete restore from the correct replica. Compare with acknowledged work through the time writes stopped.</td></tr><tr><td>Bad migration or delete</td><td>Recover to a point before the first harmful commit. Check for the bad change explicitly and plan to replay later good events.</td></tr><tr><td>Replica appears empty</td><td>Check the bucket, prefix, identity, permissions and retained history. Fail startup closed until the missing data is explained.</td></tr></tbody></table><aside class="note"><strong>Fence the old primary.</strong> Stop writes, background jobs and competing replication processes before a real promotion. Keep the old volume and replica history available for investigation. Never start two writers against the same replica prefix.</aside></section>
+<section id="restore"><h2>Restore twice from a real file replica</h2><p>Use Python 3.12, the <a href="https://litestream.io/install/">Litestream CLI</a> version 0.5.21 on PATH and an empty working directory. This creates <code>restore-lab</code> and refuses to reuse it. The one-shot sync gives us a precise boundary. The writer stays open and commits order 42 after that first sync. The second sync should close the gap.</p><figure class="snip"><figcaption class="cap"><span><b>python</b>Two recovery points</span>
+<button type="button" class="copy" aria-label="Copy Two recovery points"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Two recovery points"><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">subprocess</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+
+<span class="n">root</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="s2">"restore-lab"</span><span class="p">)</span><span class="o">.</span><span class="n">resolve</span><span class="p">()</span>
+<span class="n">root</span><span class="o">.</span><span class="n">mkdir</span><span class="p">()</span>  <span class="c1"># Refuse to reuse a previous drill.</span>
+<span class="n">src</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="s2">"primary.db"</span>
+<span class="n">replica</span> <span class="o">=</span> <span class="p">(</span><span class="n">root</span> <span class="o">/</span> <span class="s2">"replica"</span><span class="p">)</span><span class="o">.</span><span class="n">as_uri</span><span class="p">()</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">run</span><span class="p">(</span><span class="o">*</span><span class="n">args</span><span class="p">):</span>
+    <span class="n">subprocess</span><span class="o">.</span><span class="n">run</span><span class="p">([</span><span class="s2">"litestream"</span><span class="p">,</span> <span class="o">*</span><span class="n">args</span><span class="p">],</span> <span class="n">check</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+                   <span class="n">stdout</span><span class="o">=</span><span class="n">subprocess</span><span class="o">.</span><span class="n">DEVNULL</span><span class="p">,</span> <span class="n">timeout</span><span class="o">=</span><span class="mi">30</span><span class="p">)</span>
+
+<span class="k">def</span><span class="w"> </span><span class="nf">recover</span><span class="p">(</span><span class="n">label</span><span class="p">):</span>
+    <span class="n">dst</span> <span class="o">=</span> <span class="n">root</span> <span class="o">/</span> <span class="p">(</span><span class="n">label</span> <span class="o">+</span> <span class="s2">".db"</span><span class="p">)</span>
+    <span class="n">run</span><span class="p">(</span><span class="s2">"restore"</span><span class="p">,</span> <span class="s2">"-o"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">dst</span><span class="p">),</span> <span class="n">replica</span><span class="p">)</span>
+    <span class="n">copy</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">dst</span><span class="o">.</span><span class="n">as_uri</span><span class="p">()</span> <span class="o">+</span> <span class="s2">"?mode=ro"</span><span class="p">,</span> <span class="n">uri</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+    <span class="k">try</span><span class="p">:</span>
+        <span class="n">check</span><span class="p">,</span> <span class="o">=</span> <span class="n">copy</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA integrity_check"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchall</span><span class="p">()</span>
+        <span class="n">ids</span> <span class="o">=</span> <span class="p">[</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">copy</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT id FROM orders ORDER BY id"</span><span class="p">)]</span>
+        <span class="nb">print</span><span class="p">(</span><span class="n">label</span><span class="p">,</span> <span class="n">check</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">ids</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">check</span> <span class="o">==</span> <span class="p">(</span><span class="s2">"ok"</span><span class="p">,)</span> <span class="ow">and</span> <span class="n">ids</span> <span class="o">==</span> <span class="p">[</span><span class="mi">41</span><span class="p">,</span> <span class="mi">42</span><span class="p">]</span>
+    <span class="k">finally</span><span class="p">:</span>
+        <span class="n">copy</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+
+<span class="n">db</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">src</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+<span class="k">try</span><span class="p">:</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA journal_mode=WAL"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE orders(id INTEGER PRIMARY KEY)"</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO orders VALUES(41)"</span><span class="p">)</span>
+    <span class="n">run</span><span class="p">(</span><span class="s2">"replicate"</span><span class="p">,</span> <span class="s2">"-once"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">src</span><span class="p">),</span> <span class="n">replica</span><span class="p">)</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO orders VALUES(42)"</span><span class="p">)</span>
+    <span class="n">stale</span> <span class="o">=</span> <span class="n">recover</span><span class="p">(</span><span class="s2">"before"</span><span class="p">)</span>
+    <span class="n">run</span><span class="p">(</span><span class="s2">"replicate"</span><span class="p">,</span> <span class="s2">"-once"</span><span class="p">,</span> <span class="nb">str</span><span class="p">(</span><span class="n">src</span><span class="p">),</span> <span class="n">replica</span><span class="p">)</span>
+    <span class="n">fresh</span> <span class="o">=</span> <span class="n">recover</span><span class="p">(</span><span class="s2">"after"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">stale</span> <span class="ow">or</span> <span class="ow">not</span> <span class="n">fresh</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="s2">"Unexpected recovery boundary"</span><span class="p">)</span>
+<span class="k">finally</span><span class="p">:</span>
+    <span class="n">db</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>before ok [41]
+after ok [41, 42]</samp></div></figure><p>Both restores read a local file replica into new destinations. No step copies the primary database file. Each restore must produce a readable database. The before image passes structural checks but fails the receipt comparison. The after image contains both receipts. If execution stops, retain the directory for diagnosis and rerun in a new empty location.</p><p>This drill exercises the executable, replication format and restore path on one disk. It cannot measure object-store lag, credentials, network throughput or survivability after losing that disk. Run a separate drill from a replacement host using the actual remote prefix and a read-only recovery identity.</p></section>
+<section id="audit"><h2>Audit the restored copy independently</h2><p>Open <code>restore-lab/before.db</code> read-only in the SQLite CLI and run the block below in list mode. Then repeat on <code>restore-lab/after.db</code>. The values in <code>receipts</code> stand in for evidence retained outside the failed database. Keep the transaction on the isolated copy while doing the comparison.</p><figure class="snip"><figcaption class="cap"><span><b>sql</b>Before image audit</span>
+<button type="button" class="copy" aria-label="Copy Before image audit"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Before image audit"><code class="language-sql"><span class="k">BEGIN</span><span class="p">;</span>
+<span class="n">PRAGMA</span><span class="w"> </span><span class="n">integrity_check</span><span class="p">;</span>
+<span class="n">PRAGMA</span><span class="w"> </span><span class="n">foreign_key_check</span><span class="p">;</span>
+<span class="k">WITH</span><span class="w"> </span><span class="n">receipts</span><span class="p">(</span><span class="n">id</span><span class="p">)</span><span class="w"> </span><span class="k">AS</span><span class="w"> </span><span class="p">(</span><span class="k">VALUES</span><span class="w"> </span><span class="p">(</span><span class="mi">41</span><span class="p">),</span><span class="w"> </span><span class="p">(</span><span class="mi">42</span><span class="p">))</span>
+<span class="k">SELECT</span><span class="w"> </span><span class="s1">'missing'</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">receipts</span>
+<span class="k">EXCEPT</span><span class="w"> </span><span class="k">SELECT</span><span class="w"> </span><span class="s1">'missing'</span><span class="p">,</span><span class="w"> </span><span class="n">id</span><span class="w"> </span><span class="k">FROM</span><span class="w"> </span><span class="n">orders</span><span class="p">;</span>
+<span class="k">COMMIT</span><span class="p">;</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>ok
+missing|42</samp></div></figure><p>On the after image, the only output is <strong>ok</strong>. The foreign-key check returns no violation rows. This small fixture has no foreign keys, so repeat that check on your application schema. SQLite’s integrity check does not cover foreign-key violations.</p><p>For a real reconciliation, compare the full set of unique event IDs for the affected window in both directions. Check payload hashes or amounts for matching IDs. A maximum ID of 42 can hide a missing 41, and allocated numbers may have gaps by design. Classify any extra records before replaying events to avoid a duplicate charge.</p><aside class="note"><strong>Keep the checks strict.</strong> A restore that skipped an existing destination or allowed an absent replica can exit successfully without producing a fresh copy. Use a unique path and require the expected schema, identity and business evidence.</aside></section>
+<section id="cutover"><h2>Decide whether the copy can take writes</h2><p>Measure the recovery point objective (RPO) against your allowable loss window. Suppose receipts arrive every ten seconds, writes stop at 10:00:40 UTC and the last contiguous recovered receipt is from 10:00:10. The observed gap is 30 seconds. A 15-second target fails. If the application was idle, use a committed heartbeat with an independent timestamp to bound uncertainty.</p><ol><li><strong>Record the recovery timeline.</strong> Start the recovery time objective (RTO) clock at service interruption. Include access provisioning, download, reconstruction, audit, application startup and routing. A fast restore alone does not establish the RTO.</li><li><strong>Rehearse without side effects.</strong> Use a disposable clone to test application reads and a reversible write with queues, email and payment delivery disabled. Confirm migrations will not run unexpectedly.</li><li><strong>Resolve missing work.</strong> Reconcile receipts or obtain an explicit loss decision. For point-in-time recovery, preserve the old history and establish a fresh replica destination for the recovered timeline.</li><li><strong>Promote one primary.</strong> Start replication, confirm a new canary can be restored in isolation, then reopen traffic gradually. If validation fails, hold writes. After new writes begin, switching back requires reconciling those writes first.</li></ol><p>Use continuous replication in production and alert on the age of the last remotely recoverable marker. Test retention against the longest realistic detection delay. A recent backup can contain the same accidental deletion as the primary.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Does a successful sync guarantee zero data loss?</summary><p>No. Acknowledged writes can follow the last uploaded state. Verify recovery using records that are independent of the source database.</p></details><details><summary>Should I restore directly over the production file?</summary><p>Use a fresh path on an isolated volume. Preserve the original database and sidecars, verify the candidate, then perform a controlled cutover.</p></details><details><summary>Can I use a Litestream transaction ID as an order number?</summary><p>No. Replication positions and application identifiers have different meanings. Use an application receipt or watermark to validate the selected recovery point.</p></details></section>
+<section id="sources"><h2>Technical references</h2><ul class="refs"><li><a href="https://litestream.io/reference/replicate/">Litestream · Replication and one-shot sync</a></li><li><a href="https://litestream.io/reference/restore/">Litestream · Restore targets, output paths and flags</a></li><li><a href="https://litestream.io/how-it-works/">Litestream · Replication architecture</a></li><li><a href="https://sqlite.org/pragma.html#pragma_integrity_check">SQLite · Integrity check scope and limitations</a></li></ul></section>
+<section id="next"><h2>Continue troubleshooting</h2><div class="more"><a href="sqlite-wal-production-p01-a.html">Why your SQLite WAL keeps growing</a><a href="sqlite-wal-production-p01-c.html">Why SQLite ignores your busy timeout</a></div><h3>More from StackCheck</h3><p>The browser tools are free. The four optional kits below are sold on Gumroad and are separate from these SQLite labs.</p><div class="store"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-b&amp;utm_content=tools">Open StackCheck browser tools</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-b&amp;utm_content=mskxvc">Payment ledger &amp; idempotency kit</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-b&amp;utm_content=wahvap">Multi-agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-b&amp;utm_content=xrsiz">FFmpeg clean-export kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-b&amp;utm_content=ayazln">ShortForge video QA CLI</a></div></section></div></div></article></main>
+<footer><div class="wrap foot"><span>StackCheck &nbsp; / &nbsp; SQLite operations</span><a href="#top">Back to top ↑</a></div></footer>
+<script>const states = document.querySelectorAll('.switch button');
+states.forEach((btn,i)=>btn.addEventListener('click',()=>{
+  states.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
+  document.querySelectorAll('.visual').forEach((panel,n)=>panel.hidden=n!==i);
+}));
+document.querySelectorAll('.copy').forEach(btn=>{
+  let timer;
+  btn.addEventListener('click',async()=>{
+    const node=btn.closest('figure').querySelector('code');
+    const label=btn.querySelector('span');
+    clearTimeout(timer);
+    try{
+      await navigator.clipboard.writeText(node.textContent);
+      label.textContent='Copied!';
+    }catch{
+      const range=document.createRange(), sel=window.getSelection();
+      range.selectNodeContents(node);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      let ok=false;
+      try{ok=document.execCommand('copy')}catch{}
+      if(ok)sel.removeAllRanges();
+      label.textContent=ok?'Copied!':'Selected · Ctrl/Cmd+C';
+    }
+    timer=setTimeout(()=>label.textContent='Copy',2300);
+  });
+});
+const links=Array.from(document.querySelectorAll('.index a'));
+function mark(){
+  let active=links[0];
+  for(const a of links)if(document.querySelector(a.hash).getBoundingClientRect().top<130)active=a;
+  if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)active=links.at(-1);
+  for(const a of links)if(a===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');
+}
+window.addEventListener('scroll',mark,{passive:true});
+mark();
+</script></body></html>

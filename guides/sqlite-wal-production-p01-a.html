@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why your SQLite WAL keeps growing</title>
+<meta name="description" content="Measure checkpoint progress while a reader holds a snapshot, then choose a WAL checkpoint policy that keeps write latency and disk use within budget.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-a.html">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAzMiAzMiIgd2lkdGg9IjMwIiBoZWlnaHQ9IjMwIiBhcmlhLWhpZGRlbj0idHJ1ZSI+PHBhdGggZmlsbD0iIzY0ZTJjMSIgZD0iTTEgOSAxNiAxIDMxIDkgMTYgMTdaIi8+PHBhdGggZmlsbD0ibm9uZSIgc3Ryb2tlPSIjNjRlMmMxIiBzdHJva2Utd2lkdGg9IjMiIGQ9Im0yIDE2IDE0IDcgMTQtN00yIDIzbDE0IDcgMTQtNyIvPjwvc3ZnPg==">
+<meta name="theme-color" content="#101722">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-a.html#article", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-a.html", "headline": "Why your SQLite WAL keeps growing", "description": "Measure checkpoint progress while a reader holds a snapshot, then choose a WAL checkpoint policy that keeps write latency and disk use within budget.", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "SQLite operations", "proficiencyLevel": "Expert", "citation": ["https://sqlite.org/wal.html", "https://sqlite.org/c3ref/wal_checkpoint_v2.html", "https://sqlite.org/pragma.html#pragma_wal_checkpoint", "https://sqlite.org/fileformat2.html#walformat"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-a.html#faq", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Does a 1,000-page threshold limit the WAL to 4 MiB?", "acceptedAnswer": {"@type": "Answer", "text": "No. Page size varies, frames include headers, and readers or large transactions can delay reuse past the threshold."}}, {"@type": "Question", "name": "Why does the file stay large after a successful checkpoint?", "acceptedAnswer": {"@type": "Answer", "text": "SQLite normally recycles space. Compare valid frame counts and watch the next write cycle before treating the allocated size as a fault."}}, {"@type": "Question", "name": "Will a longer busy timeout make PASSIVE finish?", "acceptedAnswer": {"@type": "Answer", "text": "No. A passive checkpoint never calls the busy handler. End the blocking snapshot or investigate competing I/O and checkpoint ownership."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#101722;--panel:#151f2d;--edge:#2b394a;--text:#c1cedd;--high:#f1f6fb;--mute:#9eafc4;--mint:#64e2c1;--gold:#ffc476;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:2rem}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+button{cursor:pointer;font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--gold);outline-offset:4px}
+.skip{position:absolute;top:-100px;background:var(--bg);padding:8px;z-index:2}
+.skip:focus{top:4px}
+.wrap{width:min(1140px,90%);margin:auto}
+.bar,.brand,.bar nav,.meta,.switch,.cap,.copy,.foot,.index a,.more a,.store a{display:flex;align-items:center}
+.bar,.foot,.cap,.more a,.store a{justify-content:space-between}
+header,footer{background:#0d141e}
+header,.hero{border-bottom:1px solid var(--edge)}
+.bar{min-height:76px;gap:14px}
+.brand{font-size:19px;letter-spacing:-.6px;gap:10px;color:white;font-weight:700}
+.brand span{font-weight:400;color:var(--mute);font-size:14px;border-left:1px solid #42516a;padding-left:14px;margin-left:5px;letter-spacing:0}
+.bar nav{gap:6px}
+.bar a,.index a,.more a,.store a,.foot a{text-decoration:none}
+.bar nav a{font-size:14px;font-weight:550;padding:6px 13px;border-radius:6px;color:var(--mute)}
+.bar nav a[aria-current],.switch button[aria-pressed=true]{color:var(--mint);background:#183733}
+.bar nav a:hover,.index a:hover,.copy:hover,.switch button:hover{color:white;background:#203144}
+.hero{background:linear-gradient(112deg,#152231 0%,#111b29 63%,#12212d)}
+.intro{display:grid;grid-template-columns:1.42fr 1fr;align-items:center;gap:6%;padding:60px 0 57px}
+.kicker,.label,.num,.cap,.meta,.foot,.switch,.stamp,.figlabel{font:600 12px/1.5 var(--mono)}
+.kicker,.label,.num,.figlabel{text-transform:uppercase;letter-spacing:1.4px;color:var(--mint)}
+.kicker:before{content:"";display:inline-block;background:currentColor;width:22px;height:2px;vertical-align:middle;margin-right:10px}
+h1,h2,h3,summary,strong{color:var(--high)}
+h1{font-size:clamp(40px,4.15vw,59px);line-height:1.08;letter-spacing:-.044em;text-wrap:balance;margin:19px 0 20px}
+.lede{font-size:clamp(17px,1.45vw,20px);line-height:1.55;margin:0;max-width:60ch}
+.meta{gap:10px 22px;flex-wrap:wrap;margin-top:26px;color:var(--mute);font-weight:450}
+.meta span:first-child{color:var(--mint)}
+.meta span:first-child:before{content:"✓";margin-right:6px}
+.interactive{background:#0e1723;border:1px solid #33475a;border-radius:13px;box-shadow:0 17px 50px #060d1633;overflow:hidden;min-width:0}
+.figlabel{color:var(--mute);padding:17px 20px 0;font-size:11px}
+.visual{background-image:radial-gradient(#2d4256 .8px,transparent .9px);background-size:15px 15px;background-position:center}
+.visual svg{display:block;width:100%;height:auto;font:500 13px var(--mono)}
+.switch{gap:5px;border-top:1px solid var(--edge);padding:9px 12px}
+.switch button{border:none;border-radius:6px;padding:9px 4px;flex:1;background:none;color:var(--mute)}
+.layout{display:grid;grid-template-columns:240px minmax(0,760px);gap:8%;padding:50px 0 88px}
+.index{position:sticky;top:36px;align-self:start}
+.index .label{color:var(--mute);font-size:11px;margin:0 0 16px}
+.index a{color:var(--text);font-size:14px;line-height:1.4;gap:13px;padding:10px 8px 10px 14px;border-left:1px solid #344357}
+.index a[aria-current]{color:var(--mint);border-color:var(--mint);background:linear-gradient(90deg,#18333766,transparent)}
+.index span{font:12px var(--mono);color:var(--mute)}
+#guide{min-width:0}
+section+section{margin-top:42px;padding-top:38px;border-top:1px solid var(--edge)}
+h2{font-size:clamp(26px,2.4vw,33px);line-height:1.23;letter-spacing:-.03em;margin:0 0 18px;text-wrap:balance}
+h3{font-size:21px;letter-spacing:-.02em;line-height:1.3;margin:30px 0 10px}
+p,ol,ul{margin:0 0 18px}
+ol,ul{padding-left:1.4em}
+li{padding-left:4px;margin-bottom:9px}
+li::marker{color:var(--mint)}
+.note{padding:17px 21px;margin:25px 0 0;border-left:3px solid var(--gold);background:#26272b;font-size:16px;border-radius:0 8px 8px 0}
+.note strong{color:var(--gold)}
+code,samp{font: .87em/1.5 var(--mono)}
+:not(pre)>code{color:#b9ddff;background:#203044;border-radius:4px;padding:.12em .3em}
+figure{margin:25px 0}
+.snip{background:#0b121c;overflow:hidden;border-radius:11px;border:1px solid #324256}
+.cap{gap:8px;color:#c0d1e2;padding:10px 16px;background:#192534;border-bottom:1px solid var(--edge)}
+.cap b{color:var(--mint);margin-right:12px;text-transform:uppercase}
+.copy{border:1px solid #435468;background:#202e40;border-radius:6px;gap:7px;padding:6px 10px;color:#e1e9f2;flex-shrink:0}
+pre{margin:0;padding:20px;overflow:auto;overscroll-behavior-inline:contain;tab-size:4}
+pre code{font:14px/1.65 var(--mono);color:#e1ebf7;display:block;width:max-content}
+.k,.kn,.kc,.kd,.ow,.kt{color:#c4afff}.s,.s1,.s2,.sa,.sd{color:#a2dfbf}.c1,.cm{color:#98adbf}.nb,.nf,.bp{color:#87cdfc}.mi,.mf,.mh{color:#ffca88}.o{color:#8bd4df}
+.result{background:#101e27;border-top:1px solid var(--edge);padding:15px 20px}
+.stamp{color:var(--mint);display:block;margin-bottom:7px;letter-spacing:1px;font-size:11px}
+samp{white-space:pre-wrap;color:#d1e9e8;display:block;font-size:14px}
+table{width:100%;border-collapse:collapse;font-size:15.5px;line-height:1.55;margin:23px 0}
+th,td{padding:13px 15px;text-align:left;border:1px solid var(--edge);vertical-align:top}
+th{background:#1a2737;color:var(--high);font-weight:600}
+td:first-child{width:32%;color:#e6edf7;font-weight:550}
+details{border-bottom:1px solid var(--edge)}
+summary{cursor:pointer;font-weight:600;padding:15px 0}
+summary::marker{color:var(--mint)}
+details p{font-size:16px}
+.refs{font-size:15px}
+.more,.store{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.more a,.store a{font-size:15px;padding:15px 17px;line-height:1.45;border-radius:8px;gap:12px;border:1px solid var(--edge);background:var(--panel)}
+.store a{color:#d5e1ed;font-size:14px}
+.store a:hover,.more a:hover{border-color:var(--mint)}
+.store a:first-child{grid-column:1/-1;background:#15312f;color:var(--mint)}
+.store a:after{content:"↗";color:var(--mint)}
+.more a:after{content:"→"}
+.foot{padding:26px 0;color:var(--mute);font-weight:400}
+@media(max-width:960px){.layout{grid-template-columns:185px minmax(0,1fr);gap:5%}.intro{gap:4%;grid-template-columns:1.15fr 1fr}.brand span{display:none}.meta{column-gap:12px}}
+@media(max-width:780px){.intro,.layout{display:block}.intro{padding:35px 0 30px}.interactive{max-width:470px;margin:28px auto 0}.layout{padding:24px 0 50px}.index{position:static;margin-bottom:32px}.index nav{display:grid;grid-template-columns:1fr 1fr}.index a{font-size:13px;padding:8px;gap:7px}.index .label{margin-bottom:10px}.bar{min-height:64px}.bar nav{gap:2px}.bar nav a{padding:6px 8px;font-size:13px}#guide{font-size:16px}h1{font-size:clamp(35px,7.7vw,44px)}.meta{margin-top:18px}.visual svg{max-height:180px}.cap{padding:8px 10px}.cap b{display:block}.more,.store{grid-template-columns:1fr}.foot{font-size:11px}td,th{padding:9px;font-size:14px}pre{padding:14px}pre code{font-size:13px}.figlabel{padding:12px 14px 0}.switch{padding:6px}.switch button{min-height:38px}}
+@media(max-width:540px){.bar{display:block;padding:14px 0 9px}.brand span{display:inline}.bar nav{margin-top:10px;justify-content:space-between}.bar nav a{flex:1;text-align:center}.kicker{font-size:11px}.index a{align-items:baseline}.switch{font-size:11px}.meta{font-size:11px}.foot{gap:16px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true"><path fill="#64e2c1" d="M1 9 16 1 31 9 16 17Z"/><path fill="none" stroke="#64e2c1" stroke-width="3" d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav aria-label="SQLite series"><a href="sqlite-wal-production-p01-a.html" aria-current="page">WAL growth</a><a href="sqlite-wal-production-p01-b.html">Litestream</a><a href="sqlite-wal-production-p01-c.html">Busy timeout</a></nav></div></header>
+<main><article><div class="hero"><div class="wrap intro">
+<div><div class="kicker">SQLite operations &nbsp; / &nbsp; 01 of 03</div>
+<h1>Why your SQLite WAL keeps growing</h1><p class="lede">Measure checkpoint progress while a reader holds a snapshot, then choose a WAL checkpoint policy that keeps write latency and disk use within budget.</p>
+<div class="meta"><span>Lab tested</span><span>Python 3.12</span><span>SQLite 3.53.4</span></div></div>
+<div class="interactive"><div class="figlabel">Fig. 01 &nbsp;/&nbsp; Checkpoint progress</div><div class="visual"><svg viewBox="0 0 410 185" role="img" aria-label="No frames copied while the reader holds its snapshot"><text x="22" y="35" fill="#dfebf5" text-anchor="start" font-size="14">WAL frames</text><text x="388" y="35" fill="#a6bbcf" text-anchor="end" font-size="13">12 committed</text><rect x="22" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="34" y="69" fill="#ffc476" text-anchor="middle" font-size="11">1</text><rect x="53" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="65" y="69" fill="#ffc476" text-anchor="middle" font-size="11">2</text><rect x="84" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="96" y="69" fill="#ffc476" text-anchor="middle" font-size="11">3</text><rect x="115" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="127" y="69" fill="#ffc476" text-anchor="middle" font-size="11">4</text><rect x="146" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="158" y="69" fill="#ffc476" text-anchor="middle" font-size="11">5</text><rect x="177" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="189" y="69" fill="#ffc476" text-anchor="middle" font-size="11">6</text><rect x="208" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="220" y="69" fill="#ffc476" text-anchor="middle" font-size="11">7</text><rect x="239" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="251" y="69" fill="#ffc476" text-anchor="middle" font-size="11">8</text><rect x="270" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="282" y="69" fill="#ffc476" text-anchor="middle" font-size="11">9</text><rect x="301" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="313" y="69" fill="#ffc476" text-anchor="middle" font-size="11">10</text><rect x="332" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="344" y="69" fill="#ffc476" text-anchor="middle" font-size="11">11</text><rect x="363" y="49" width="24" height="32" rx="3" stroke="#ffc476" fill="#403328"/><text x="375" y="69" fill="#ffc476" text-anchor="middle" font-size="11">12</text><path d="M22 95 L387 95" stroke="#374d60" stroke-width="2"/><path d="M22 86 L22 104" stroke="#ffc476" stroke-width="2"/><text x="22" y="134" fill="#a6bbcf" text-anchor="start" font-size="13">Backfilled</text><text x="388" y="135" fill="#ffc476" text-anchor="end" font-size="21">0 / 12</text><text x="22" y="165" fill="#ffc476" text-anchor="start" font-size="13">Snapshot pinned at frame 0</text></svg></div><div class="visual" hidden><svg viewBox="0 0 410 185" role="img" aria-label="All twelve frames copied after release"><text x="22" y="35" fill="#dfebf5" text-anchor="start" font-size="14">WAL frames</text><text x="388" y="35" fill="#a6bbcf" text-anchor="end" font-size="13">12 committed</text><rect x="22" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="34" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">1</text><rect x="53" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="65" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">2</text><rect x="84" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="96" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">3</text><rect x="115" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="127" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">4</text><rect x="146" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="158" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">5</text><rect x="177" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="189" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">6</text><rect x="208" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="220" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">7</text><rect x="239" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="251" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">8</text><rect x="270" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="282" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">9</text><rect x="301" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="313" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">10</text><rect x="332" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="344" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">11</text><rect x="363" y="49" width="24" height="32" rx="3" stroke="#64e2c1" fill="#19443f"/><text x="375" y="69" fill="#64e2c1" text-anchor="middle" font-size="11">12</text><path d="M22 95 L387 95" stroke="#374d60" stroke-width="2"/><path d="M387 86 L387 104" stroke="#64e2c1" stroke-width="2"/><text x="22" y="134" fill="#a6bbcf" text-anchor="start" font-size="13">Backfilled</text><text x="388" y="135" fill="#64e2c1" text-anchor="end" font-size="21">12 / 12</text><text x="22" y="165" fill="#64e2c1" text-anchor="start" font-size="13">Checkpoint complete</text></svg></div><div class="switch" role="group" aria-label="Change diagram state"><button type="button" aria-pressed="true">Reader held</button><button type="button" aria-pressed="false">Reader released</button></div></div></div></div>
+<div class="wrap layout"><aside class="index"><div class="label">On this page</div><nav aria-label="On this page"><a href="#diagnose"><span>01</span>Read the counters</a><a href="#lab"><span>02</span>Pin a snapshot</a><a href="#tune"><span>03</span>Tune checkpoints</a><a href="#recover"><span>04</span>Disk pressure</a><a href="#faq"><span>05</span>Questions</a><a href="#sources"><span>06</span>References</a><a href="#next"><span>07</span>Related guides</a></nav></aside>
+<div id="guide"><section id="diagnose"><h2>Is the WAL falling behind?</h2><p>A report starts at noon. Writes still succeed, but the <code>-wal</code> file grows with every batch. After the report ends, the file stays large. Before scheduling a truncate, check how many frames SQLite still needs to copy into the database.</p><p>A WAL frame holds a version of one database page. A writer can append twelve versions of the same page. A reader keeps the view it started with, so the checkpoint must stop before it would overwrite data needed by an older view. Once copying catches up, SQLite can often reuse the allocated space.</p><p>Run this probe from a dedicated connection to an existing WAL database outside a transaction. The last line <strong>performs checkpoint work</strong> and can generate substantial I/O. Sample at a controlled rate. The example uses a 4 KiB lab database with one new frame and the SQLite 3.54.0 CLI in list mode.</p><figure class="snip"><figcaption class="cap"><span><b>sql</b>Checkpoint probe</span>
+<button type="button" class="copy" aria-label="Copy Checkpoint probe"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Checkpoint probe"><code class="language-sql"><span class="n">PRAGMA</span><span class="w"> </span><span class="n">main</span><span class="p">.</span><span class="n">journal_mode</span><span class="p">;</span>
+<span class="n">PRAGMA</span><span class="w"> </span><span class="n">main</span><span class="p">.</span><span class="n">page_size</span><span class="p">;</span>
+<span class="n">PRAGMA</span><span class="w"> </span><span class="n">wal_autocheckpoint</span><span class="p">;</span>
+<span class="n">PRAGMA</span><span class="w"> </span><span class="n">main</span><span class="p">.</span><span class="n">wal_checkpoint</span><span class="p">(</span><span class="n">PASSIVE</span><span class="p">);</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>wal
+4096
+1000
+0|1|1</samp></div></figure><p>Read the last row as <strong>status | log frames | checkpointed frames</strong>. In this sample the gap is zero. A zero status alone does not prove completion. PASSIVE skips the busy handler and can finish with work outstanding. Negative frame counts mean the counts are unavailable. Check the journal mode and connection before computing a gap.</p><table><thead><tr><th scope="col">Observation</th><th scope="col">What to check next</th></tr></thead><tbody><tr><td>Large file, equal counts</td><td>Check for reuse across another write cycle. A plateau in allocated bytes with repeated catch-up is normal.</td></tr><tr><td>Log grows, copied count stalls</td><td>Correlate with the oldest read transaction, an open cursor or a streaming response. Repeat after that reader ends.</td></tr><tr><td>Both counts advance, gap widens</td><td>Compare frame production with checkpoint throughput. Look for storage latency or a bulk import before blaming a reader.</td></tr><tr><td>Counts drop between samples</td><td>A WAL restart may have begun a new cycle. Avoid subtracting counters across resets.</td></tr></tbody></table><aside class="note"><strong>Version check.</strong> For concurrent writers and checkpoints, verify the SQLite library inside each process. SQLite documents a rare WAL-reset race fixed in 3.51.3, with backports in 3.50.7 and 3.44.6. Confirm vendor patches separately.</aside></section>
+<section id="lab"><h2>Hold one reader across twelve commits</h2><p>The experiment keeps two connections open on a disposable local file. The first read establishes the snapshot. Explicit autocommit on the writer makes each update a separate commit. Disabling automatic checkpoints here isolates the two samples. The initial truncate only clears the setup frames in this empty lab.</p><figure class="snip"><figcaption class="cap"><span><b>python</b>Pinned reader experiment</span>
+<button type="button" class="copy" aria-label="Copy Pinned reader experiment"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M4 13H3V3H13V4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Pinned reader experiment"><code class="language-python"><span class="kn">import</span><span class="w"> </span><span class="nn">sqlite3</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">pathlib</span><span class="w"> </span><span class="kn">import</span> <span class="n">Path</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">tempfile</span><span class="w"> </span><span class="kn">import</span> <span class="n">TemporaryDirectory</span>
+
+<span class="k">with</span> <span class="n">TemporaryDirectory</span><span class="p">()</span> <span class="k">as</span> <span class="n">folder</span><span class="p">:</span>
+    <span class="n">path</span> <span class="o">=</span> <span class="n">Path</span><span class="p">(</span><span class="n">folder</span><span class="p">)</span> <span class="o">/</span> <span class="s2">"probe.db"</span>
+    <span class="n">w</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">r</span> <span class="o">=</span> <span class="n">sqlite3</span><span class="o">.</span><span class="n">connect</span><span class="p">(</span><span class="n">path</span><span class="p">,</span> <span class="n">isolation_level</span><span class="o">=</span><span class="kc">None</span><span class="p">)</span>
+    <span class="n">mode</span><span class="p">,</span> <span class="o">=</span> <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA journal_mode=WAL"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+    <span class="k">if</span> <span class="n">mode</span> <span class="o">!=</span> <span class="s2">"wal"</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">RuntimeError</span><span class="p">(</span><span class="n">mode</span><span class="p">)</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA wal_autocheckpoint=0"</span><span class="p">)</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"CREATE TABLE meter(n INTEGER)"</span><span class="p">)</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"INSERT INTO meter VALUES(0)"</span><span class="p">)</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"PRAGMA wal_checkpoint(TRUNCATE)"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()</span>
+
+    <span class="n">r</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"BEGIN"</span><span class="p">)</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"reader"</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT n FROM meter"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="k">for</span> <span class="n">_</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="mi">12</span><span class="p">):</span>
+        <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"UPDATE meter SET n=n+1"</span><span class="p">)</span>
+
+    <span class="n">probe</span> <span class="o">=</span> <span class="s2">"PRAGMA wal_checkpoint(PASSIVE)"</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"held"</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">())</span>
+    <span class="n">r</span><span class="o">.</span><span class="n">rollback</span><span class="p">()</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"released"</span><span class="p">,</span> <span class="n">w</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="n">probe</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">())</span>
+    <span class="nb">print</span><span class="p">(</span><span class="s2">"latest"</span><span class="p">,</span> <span class="n">r</span><span class="o">.</span><span class="n">execute</span><span class="p">(</span><span class="s2">"SELECT n FROM meter"</span><span class="p">)</span><span class="o">.</span><span class="n">fetchone</span><span class="p">()[</span><span class="mi">0</span><span class="p">])</span>
+    <span class="n">r</span><span class="o">.</span><span class="n">close</span><span class="p">()</span>
+    <span class="n">w</span><span class="o">.</span><span class="n">close</span><span class="p">()</span></code></pre>
+<div class="result"><span class="stamp">OBSERVED OUTPUT</span><samp>reader 0
+held (0, 12, 0)
+released (0, 12, 12)
+latest 12</samp></div></figure><p>The first probe returns success with all twelve frames pending. Rolling back the read transaction changes no application rows. It releases the snapshot, allowing the next checkpoint to finish. A fresh read now sees 12. At 4,096 bytes per page, these frames occupy 32 + 12 × (4,096 + 24) = <strong>49,472 bytes</strong> of logical WAL including headers. The allocated file can be larger.</p><p>To locate the equivalent reader in a service, record when each connection starts reading, when the last cursor finishes, and when the surrounding transaction ends. Group by operation name and pool slot. A query timer that ends when the first row arrives misses the rest of a slow export.</p></section>
+<section id="tune"><h2>Move checkpoint work off the slow path</h2><p>The usual automatic threshold is 1,000 pages. The commit that crosses it may pay for checkpoint work on its own thread. This can produce a periodic p99 spike with little change in median latency. The threshold is per connection and does not cap file size. A separate CLI reports its own setting.</p><ol><li><strong>Shorten reads first.</strong> Materialize a bounded batch, close the cursor and end the transaction before network I/O. Keyset pagination across transactions changes snapshot semantics. Use a consistent offline copy for a point-in-time report.</li><li><strong>Compare like workloads.</strong> Replay the same peak write mix with the same durability setting. Record p50 and p99 commit time, read latency, gap, free disk and oldest reader age. Try one smaller threshold and one larger threshold on all writer connections.</li><li><strong>Choose one owner.</strong> If checkpoint spikes dominate, test a dedicated local worker doing periodic PASSIVE work. Disable automatic checkpoints on writers only after monitoring the worker and proving a fallback. Coordinate with any replication service that manages checkpoints.</li><li><strong>Set a rollback rule.</strong> Restore the previous connection settings if p99 exceeds your service objective or the backlog fails to drain after readers release. Confirm recycled pool connections pick up the rollback.</li></ol><p>For a capacity estimate, 2,000 frames per second at a 4 KiB page size add about 7.86 MiB/s without reuse. A 90-second reader could require another 707 MiB. Estimate with measured frame rates and leave room for the main file, temporary work and a response window.</p></section>
+<section id="recover"><h2>Recover headroom without losing commits</h2><p>When available space approaches your response budget, throttle imports, pause optional exports and identify the owner of the oldest snapshot. Let it finish or cancel it through the application, then confirm the transaction ended. Check that the next passive sample catches up.</p><p>If you must return space to the filesystem, schedule a quiet window. FULL may wait for a writer and for readers to reach the latest snapshot. RESTART also waits for readers to finish using the WAL so a later writer can start over. TRUNCATE adds physical shrinkage on success. Use a bounded wait and inspect the returned status before declaring success.</p><aside class="note"><strong>Keep the sidecars intact.</strong> Deleting or moving the live WAL can discard committed data. Keep WAL clients on one host with reliable shared memory and file locks. Changing synchronous from FULL to NORMAL can sacrifice recent commits on power loss and cannot release a pinned reader.</aside></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Does a 1,000-page threshold limit the WAL to 4 MiB?</summary><p>No. Page size varies, frames include headers, and readers or large transactions can delay reuse past the threshold.</p></details><details><summary>Why does the file stay large after a successful checkpoint?</summary><p>SQLite normally recycles space. Compare valid frame counts and watch the next write cycle before treating the allocated size as a fault.</p></details><details><summary>Will a longer busy timeout make PASSIVE finish?</summary><p>No. A passive checkpoint never calls the busy handler. End the blocking snapshot or investigate competing I/O and checkpoint ownership.</p></details></section>
+<section id="sources"><h2>Technical references</h2><ul class="refs"><li><a href="https://sqlite.org/wal.html">SQLite · WAL concurrency, automatic checkpoints and the reset bug</a></li><li><a href="https://sqlite.org/c3ref/wal_checkpoint_v2.html">SQLite · Checkpoint modes and busy handling</a></li><li><a href="https://sqlite.org/pragma.html#pragma_wal_checkpoint">SQLite · Interpreting the checkpoint result row</a></li><li><a href="https://sqlite.org/fileformat2.html#walformat">SQLite · WAL headers and frame layout</a></li></ul></section>
+<section id="next"><h2>Continue troubleshooting</h2><div class="more"><a href="sqlite-wal-production-p01-b.html">How to catch a stale Litestream backup</a><a href="sqlite-wal-production-p01-c.html">Why SQLite ignores your busy timeout</a></div><h3>More from StackCheck</h3><p>The browser tools are free. The four optional kits below are sold on Gumroad and are separate from these SQLite labs.</p><div class="store"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-a&amp;utm_content=tools">Open StackCheck browser tools</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-a&amp;utm_content=mskxvc">Payment ledger &amp; idempotency kit</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-a&amp;utm_content=wahvap">Multi-agent memory kit</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-a&amp;utm_content=xrsiz">FFmpeg clean-export kit</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=sqlite-wal-production-p01-a&amp;utm_content=ayazln">ShortForge video QA CLI</a></div></section></div></div></article></main>
+<footer><div class="wrap foot"><span>StackCheck &nbsp; / &nbsp; SQLite operations</span><a href="#top">Back to top ↑</a></div></footer>
+<script>const states = document.querySelectorAll('.switch button');
+states.forEach((btn,i)=>btn.addEventListener('click',()=>{
+  states.forEach((b,n)=>b.setAttribute('aria-pressed',String(i===n)));
+  document.querySelectorAll('.visual').forEach((panel,n)=>panel.hidden=n!==i);
+}));
+document.querySelectorAll('.copy').forEach(btn=>{
+  let timer;
+  btn.addEventListener('click',async()=>{
+    const node=btn.closest('figure').querySelector('code');
+    const label=btn.querySelector('span');
+    clearTimeout(timer);
+    try{
+      await navigator.clipboard.writeText(node.textContent);
+      label.textContent='Copied!';
+    }catch{
+      const range=document.createRange(), sel=window.getSelection();
+      range.selectNodeContents(node);
+      sel.removeAllRanges();
+      sel.addRange(range);
+      let ok=false;
+      try{ok=document.execCommand('copy')}catch{}
+      if(ok)sel.removeAllRanges();
+      label.textContent=ok?'Copied!':'Selected · Ctrl/Cmd+C';
+    }
+    timer=setTimeout(()=>label.textContent='Copy',2300);
+  });
+});
+const links=Array.from(document.querySelectorAll('.index a'));
+function mark(){
+  let active=links[0];
+  for(const a of links)if(document.querySelector(a.hash).getBoundingClientRect().top<130)active=a;
+  if(window.innerHeight+window.scrollY>=document.documentElement.scrollHeight-4)active=links.at(-1);
+  for(const a of links)if(a===active)a.setAttribute('aria-current','location');else a.removeAttribute('aria-current');
+}
+window.addEventListener('scroll',mark,{passive:true});
+mark();
+</script></body></html>
