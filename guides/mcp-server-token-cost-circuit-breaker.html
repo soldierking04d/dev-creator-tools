@@ -1,0 +1,142 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Build a token budget for noisy MCP tools | StackCheck</title>
+<meta name="description" content="Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.html">
+<link rel="alternate" type="text/markdown" href="mcp-server-token-cost-circuit-breaker.md">
+<meta property="og:title" content="Build a token budget for noisy MCP tools">
+<meta property="og:description" content="Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Build a token budget for noisy MCP tools",
+  "description": "Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "AI coding & agent architecture",
+  "citation": [
+    "https://modelcontextprotocol.io/specification/2025-06-18/server/tools",
+    "https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/cancellation"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is this a dollar-denominated cap?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It bounds newly admitted search text under the supplied counter. A financial cap needs provider usage, applicable pricing, generated output and all other billable work, including requests that resend earlier results."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should errors consume the call allowance?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Usually yes for a bounded search loop. The example charges an attempt before fetching. If transient failures deserve a retry, implement a small explicit retry policy with a deadline and include those attempts in operational metrics."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I truncate a large JSON response?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Cutting arbitrary bytes may create invalid data or remove a qualifier that changes the answer. Parse within a safe size limit, select complete authorized fields, and tell the caller which portion was omitted and how to retrieve it."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
+<h1>Build a token budget for noisy MCP tools</h1><p class="lead">Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.</p>
+<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<h2>Follow one search through the host</h2>
+<p>An assistant looking for the owner of a release flag calls a documentation search tool. The server returns forty long snippets, including copies of the same archived manual. The assistant asks for another page, receives the first page again and asks once more. The search endpoint reports a small number of successful requests. The model sees several copies of a large document.</p>
+<p>Trace what actually crosses the boundary into the model request. An MCP tool result can carry text and structured content. A host may render one representation, both representations or a transformed summary. Counting only the number of documents on the server can miss duplication introduced by the adapter. Capture lengths and identifiers at each stage using a synthetic query that contains no sensitive data.</p>
+<p>A useful first safeguard is a budget for the text returned by one tool during one task. It limits a specific source of context growth. The model also receives instructions, tool definitions, conversation history and other results. Those inputs and the generated response require their own accounting if the goal is to control total spend.</p>
+<h2>Decide when a search should stop</h2>
+<p>The Python wrapper below allows four distinct calls and a combined allowance of 2,400 result tokens. These figures are illustrative. Supply the tokenizer appropriate for the model-facing text and a fetch adapter that validates the server response. Create one wrapper per task and reuse it for every search in that task. Each call receives the original query and a page identifier.</p>
+<p>A repeated query and page opens the circuit before the network request. An oversized response opens it after the request but before the result is handed to the model. The wrapper remembers the stop reason, so switching to a new query cannot quietly reset an exhausted budget. The caller should catch BudgetExceeded and return a short status through a separately bounded control path.</p>
+<p>The example runs sequentially. For a host with concurrent tools, reserve capacity atomically before dispatch and reconcile it after each response. Two workers reading the same remaining allowance can otherwise admit more text than the task permits.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">class BudgetExceeded(RuntimeError):
+    pass
+
+class SearchBudget:
+    def __init__(self, count_tokens, calls=4, tokens=2400):
+        self.count = count_tokens
+        self.calls = calls
+        self.remaining = tokens
+        self.seen = set()
+        self.reason = None
+
+    def search(self, fetch, query, page):
+        key = (query, page)
+        if self.reason or self.calls &lt;= 0 or key in self.seen:
+            self.reason = self.reason or &quot;repeat or call limit&quot;
+            raise BudgetExceeded(self.reason)
+        self.calls -= 1
+        self.seen.add(key)
+        text = fetch(query, page)  # adapter returns validated model-facing text
+        used = self.count(text)
+        if used &gt; self.remaining:
+            self.reason = &quot;result exceeds remaining token budget&quot;
+            raise BudgetExceeded(self.reason)
+        self.remaining -= used
+        return text</code></pre></div>
+<h2>Test with predictable results</h2>
+<p>For a small unit test, pass len as the counter and use simple ASCII strings from a fake fetch function. You are testing arithmetic in character units for this exercise. With an allowance of ten, return six characters for page one and four for page two. Both should pass. A further nonempty result should be rejected and subsequent attempts should stop before calling the fake server.</p>
+<p>Start another instance and request the same page twice. Record the number of fetch invocations. Expect a single invocation and a clear duplicate reason. Then simulate a server returning identical text under two different page identifiers. The example admits both because it compares request keys. If this reflects real traffic, add a check for repeated document identifiers or normalized result fingerprints in the adapter.</p>
+<p>Finally, replace the fake counter with the actual tokenizer and compare the admitted result totals with observed model request usage. Expect differences from message framing and repeated history. A host may send an earlier result again on later turns, so a one-time admission counter cannot stand in for a billing ledger.</p>
+<h2>Reduce the payload at its source</h2>
+<p>Ask the server for document identifiers, titles and a short matching excerpt. Fetch the body of a selected document only when needed. Return a stable continuation cursor and make an exhausted search explicit. If the model needs one setting from an archived manual, a tool that retrieves a named section can avoid transferring every chapter.</p>
+<p>Handle timeouts and malformed responses separately from oversized results. Apply transport size limits before parsing huge bodies, and put deadlines around slow calls. MCP supports cancellation notifications, but a late notification can arrive after the work has finished. A local timeout alone cannot prove that a remote operation stopped.</p>
+<p>When the circuit opens, report which tool stopped, how much allowance remains and what evidence is already available. A useful partial answer might identify the two likely manuals and say that ownership remains unconfirmed. Keep the original search text out of routine logs when it might contain private material. Review counts and stop reasons before increasing any threshold.</p>
+<h2>Verification checklist</h2><ul>
+<li>Verify that a repeated request is blocked before the fetch adapter runs a second time.</li>
+<li>Send a result that exactly fills the allowance and another that exceeds it by one measured unit.</li>
+<li>Compare model-facing text with the original tool result to detect duplicate structured and text representations.</li>
+<li>Confirm that restarting a single tool call cannot accidentally recreate the entire task budget.</li>
+</ul>
+<aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=mcp-server-token-cost-circuit-breaker">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Is this a dollar-denominated cap?</h3><p>No. It bounds newly admitted search text under the supplied counter. A financial cap needs provider usage, applicable pricing, generated output and all other billable work, including requests that resend earlier results.</p>
+<h3>Should errors consume the call allowance?</h3><p>Usually yes for a bounded search loop. The example charges an attempt before fetching. If transient failures deserve a retry, implement a small explicit retry policy with a deadline and include those attempts in operational metrics.</p>
+<h3>Can I truncate a large JSON response?</h3><p>Cutting arbitrary bytes may create invalid data or remove a qualifier that changes the answer. Parse within a safe size limit, select complete authorized fields, and tell the caller which portion was omitted and how to retrieve it.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://modelcontextprotocol.io/specification/2025-06-18/server/tools">MCP tool results and error handling</a></li>
+<li><a href="https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/cancellation">MCP cancellation semantics</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="stop-llm-context-rot-3kb-budget.html">Use a 3 KB handoff to reduce context drift</a></li>
+<li><a href="ai-agent-pre-completion-test-gate.html">A pre-completion test gate for coding agents</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

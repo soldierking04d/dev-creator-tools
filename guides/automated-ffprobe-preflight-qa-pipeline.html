@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Build an automated ffprobe preflight for short-video exports | StackCheck</title>
+<meta name="description" content="Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.html">
+<link rel="alternate" type="text/markdown" href="automated-ffprobe-preflight-qa-pipeline.md">
+<meta property="og:title" content="Build an automated ffprobe preflight for short-video exports">
+<meta property="og:description" content="Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Build an automated ffprobe preflight for short-video exports",
+  "description": "Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffprobe.html",
+    "https://ffmpeg.org/ffmpeg.html",
+    "https://ffmpeg.org/ffmpeg-filters.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why run FFmpeg after ffprobe succeeds?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A readable container can describe a damaged stream. Decoding the selected tracks exercises much more of the file and can reveal failures near the end."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I process hundreds of lessons in parallel?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Measure disk throughput and decoding cost with a small batch first. Use a bounded worker pool and watch for timeouts under load before increasing concurrency."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does an empty issue list guarantee the narration is audible?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The audio stream may contain silence, the wrong language or an unusable mix. Add an appropriate signal check and retain a listening pass for meaning and pronunciation."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Build an automated ffprobe preflight for short-video exports</h1><p class="lead">Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>Write a delivery brief a script can test</h2>
+<p>An editor delivers a folder of narrated language lessons every Friday. Last week one lesson arrived without narration, another had a square cover image where the picture should have been, and a third froze just before the answer. All three filenames ended in MP4. A helpful preflight needs to detect different kinds of failure and tell the editor which file needs attention.</p>
+<p>For this example the team accepts one ordinary H.264 video stream, one AAC audio stream and a positive container duration no longer than sixty seconds. It requires a stored portrait raster with square pixels and no rotation. Attached artwork does not count as the lesson video. The team handles subtitles in a separate review. These rules belong to this particular handoff. A bilingual archive with multiple soundtracks needs a different brief.</p>
+<p>Decide what the script should say when information is missing. Here, an unknown duration or unspecified pixel aspect ratio sends the lesson to review. A successful result means the file passed these technical checks. It still needs a human to listen to the language and confirm the answer.</p>
+<h2>Inspect the container and decode the program</h2>
+<p>ffprobe can describe streams and container fields without playing every frame. Its JSON output is easier to handle than a formatted terminal listing. In the example, the program separates audio and video streams, excludes attached pictures from the picture count and checks the display rotation when present. It looks at stored width and height only after establishing that the delivery expects an upright raster.</p>
+<p>A second process asks FFmpeg to decode the selected picture and audio into a null output. This reads the program without creating another media file. The error policy stops the run on reported errors, and a timeout prevents one stuck file from holding the entire batch indefinitely. Some damaged files can still decode through error concealment, so keep a visual review of the ending.</p>
+<p>Save the example as preflight.py and run it with Python 3 and one or more trusted local filenames as arguments. Install both command-line programs first. Use a folder of completed exports. A partially written file can produce a misleading failure while the editor is still rendering.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">import json, math, subprocess, sys
+from pathlib import Path
+
+def run(args):
+    return subprocess.run(args, capture_output=True, check=True,
+                          text=True, timeout=120)
+
+def inspect(path):
+    stage = &quot;probe&quot;
+    try:
+        data = json.loads(run([&quot;ffprobe&quot;, &quot;-v&quot;, &quot;error&quot;, &quot;-show_streams&quot;,
+                               &quot;-show_format&quot;, &quot;-of&quot;, &quot;json&quot;, str(path)]).stdout)
+        streams = data.get(&quot;streams&quot;, [])
+        video = [s for s in streams if s.get(&quot;codec_type&quot;) == &quot;video&quot;
+                 and not s.get(&quot;disposition&quot;, {}).get(&quot;attached_pic&quot;)]
+        audio = [s for s in streams if s.get(&quot;codec_type&quot;) == &quot;audio&quot;]
+        issues = []
+        if len(video) != 1:
+            issues.append(&quot;video_count&quot;)
+        if len(audio) != 1:
+            issues.append(&quot;audio_count&quot;)
+        if issues:
+            return issues
+        v, a = video[0], audio[0]
+        if v.get(&quot;codec_name&quot;) != &quot;h264&quot; or a.get(&quot;codec_name&quot;) != &quot;aac&quot;:
+            issues.append(&quot;codec&quot;)
+        if not 0 &lt; v.get(&quot;width&quot;, 0) &lt; v.get(&quot;height&quot;, 0):
+            issues.append(&quot;portrait&quot;)
+        if v.get(&quot;sample_aspect_ratio&quot;) != &quot;1:1&quot;:
+            issues.append(&quot;pixel_aspect&quot;)
+        rotations = [v.get(&quot;tags&quot;, {}).get(&quot;rotate&quot;, 0)]
+        rotations += [s.get(&quot;rotation&quot;, 0) for s in v.get(&quot;side_data_list&quot;, [])]
+        if any(float(r) % 360 for r in rotations):
+            issues.append(&quot;rotation&quot;)
+        duration = float(data.get(&quot;format&quot;, {}).get(&quot;duration&quot;, &quot;nan&quot;))
+        if not math.isfinite(duration) or not 0 &lt; duration &lt;= 60:
+            issues.append(&quot;duration&quot;)
+        stage = &quot;decode&quot;
+        run([&quot;ffmpeg&quot;, &quot;-nostdin&quot;, &quot;-v&quot;, &quot;error&quot;, &quot;-xerror&quot;, &quot;-i&quot;, str(path),
+             &quot;-map&quot;, f&quot;0:{v[&#x27;index&#x27;]}&quot;, &quot;-map&quot;, f&quot;0:{a[&#x27;index&#x27;]}&quot;, &quot;-f&quot;, &quot;null&quot;, &quot;-&quot;])
+        return issues
+    except subprocess.TimeoutExpired:
+        return [stage + &quot;_timeout&quot;]
+    except subprocess.CalledProcessError:
+        return [stage + &quot;_error&quot;]
+    except OSError:
+        return [stage + &quot;_tool_error&quot;]
+    except (ValueError, KeyError, TypeError):
+        return [&quot;invalid_metadata&quot;]
+
+if len(sys.argv) &lt; 2:
+    sys.exit(&quot;Usage: python3 preflight.py lesson.mp4 [more files]&quot;)
+failed = False
+for arg in sys.argv[1:]:
+    path = Path(arg).absolute()
+    issues = inspect(path) if path.is_file() else [&quot;missing_file&quot;]
+    print(json.dumps({&quot;file&quot;: path.name, &quot;issues&quot;: issues}))
+    failed |= bool(issues)
+sys.exit(int(failed))</code></pre></div>
+<h2>Read each result as an assignment</h2>
+<p>Suppose the batch contains greeting.mp4, numbers.mp4 and directions.mp4. The first returns an empty issue list. The second reports an audio count problem, so the editor checks whether the narration bus was routed to the master. The third passes stream inspection but fails during decoding. Play the last few seconds of the original timeline and compare the delivered file with the export at the source. A truncated transfer and a broken source clip require different repairs.</p>
+<p>The script deliberately prints the basename and short reason codes. Full probe reports can contain working titles, comments and other material inappropriate for a shared log. If two folders contain files with identical names, assign unique job identifiers before collecting the reports centrally. Keep detailed diagnostics in a restricted workspace and run the failed command interactively there when you need the exact decoder message.</p>
+<p>The process exits with a nonzero status if any file needs attention. A scheduler can use that result to hold the batch for review. The script never replaces, deletes or publishes a file. A corrected version should go through the same checks as the original.</p>
+<h2>Test the checker with deliberate failures</h2>
+<p>Keep a small collection of fixtures with known outcomes. Start with a good portrait lesson. Make a separate copy containing only its video track and expect an audio count issue. Supply a plain text file with an MP4 extension and expect a probe error. Include a landscape clip carrying rotation information to verify that the stored-raster rule catches it even if a phone displays it upright.</p>
+<p>A file with silent AAC audio should pass the stream count test. That result exposes the limits of the policy. If silent lessons are a recurring problem, add a separately calibrated loudness or silence analysis step. A language lesson might intentionally leave five seconds for the learner to answer. Flagging every pause would quickly train the editor to ignore the warnings.</p>
+<p>Test tool availability and time limits as well. A missing executable is an environment problem. A timeout might indicate a slow storage device or an unreasonable processing budget. Keep those outcomes distinguishable from a media file that FFmpeg explicitly rejected.</p>
+<h2>Close the gap between decoding and delivery</h2>
+<p>After the batch passes, have a reviewer play the opening instruction, a mid-lesson question and the final answer on the intended device. Check subtitle timing, visible accents and whether the narration actually matches the on-screen vocabulary. Verify that the opening thumbnail and the selected lesson agree. A fully decodable export of yesterday’s lesson can satisfy every technical rule above.</p>
+<p>When the team changes the delivery specification, version the rules and rerun the fixture collection. Document which previously acceptable files should now fail and why. Keep a small sample of passed lessons in the human review queue so you can discover blind spots before they reach a classroom. The most useful new check often comes from a concrete mistake that escaped the previous version.</p>
+<h2>Verification checklist</h2><ul>
+<li>Confirm the stream, display and duration rules against the actual delivery brief.</li>
+<li>Run a known good clip, a missing-audio sample and an unreadable file before enabling batch checks.</li>
+<li>Review the words, subtitles and final answer on the playback device even after a clean decode.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=automated-ffprobe-preflight-qa-pipeline">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Why run FFmpeg after ffprobe succeeds?</h3><p>A readable container can describe a damaged stream. Decoding the selected tracks exercises much more of the file and can reveal failures near the end.</p>
+<h3>Can I process hundreds of lessons in parallel?</h3><p>Measure disk throughput and decoding cost with a small batch first. Use a bounded worker pool and watch for timeouts under load before increasing concurrency.</p>
+<h3>Does an empty issue list guarantee the narration is audible?</h3><p>The audio stream may contain silence, the wrong language or an unusable mix. Add an appropriate signal check and retain a listening pass for meaning and pronunciation.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffprobe.html">ffprobe options and output formats</a></li>
+<li><a href="https://ffmpeg.org/ffmpeg.html">FFmpeg stream selection, metadata and error handling</a></li>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg filter reference</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="ai-drama-commerce-pacing-cut-density-audit.html">Audit cut density in an AI-assisted product story</a></li>
+<li><a href="tiktok-200-view-jail-technical-diagnosis.html">Why your TikTok stalled near 200 views</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

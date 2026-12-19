@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Handle out-of-order Stripe webhooks without rolling back access | StackCheck</title>
+<meta name="description" content="Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.html">
+<link rel="alternate" type="text/markdown" href="handle-out-of-order-stripe-webhooks.md">
+<meta property="og:title" content="Handle out-of-order Stripe webhooks without rolling back access">
+<meta property="og:description" content="Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Handle out-of-order Stripe webhooks without rolling back access",
+  "description": "Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://docs.stripe.com/webhooks",
+    "https://docs.stripe.com/billing/subscriptions/webhooks",
+    "https://www.postgresql.org/docs/current/transaction-iso.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why not assign a permanent rank to each status?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A subscription can move from overdue back to active and later become overdue again. A fixed ordering of status names prevents legitimate recovery or hides a later failure."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Do all webhooks require another API request?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Historical records can often be stored from verified snapshots. Refresh the resources that determine current decisions, and combine closely spaced requests when the business tolerates a short delay."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What should happen when two invoices overlap?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep payment history and reminder policy per invoice. Evaluate workspace access using the subscription and contract terms, including the relevant service period, instead of treating whichever invoice arrived last as authoritative."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Handle out-of-order Stripe webhooks without rolling back access</h1><p class="lead">Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>How a paid renewal became overdue again</h2>
+<p>At 09:00 a subscription renewal attempt fails. The customer updates a card and pays at 09:04. The application processes the successful payment first and restores access. Five minutes later an older failure notification arrives. A handler copies the old invoice status into the customer record and sends a collection message to someone who has already paid.</p>
+<p>Check the event IDs before assuming duplicate delivery. Both events are legitimate and each may have arrived exactly once. The problem is the meaning assigned to an old snapshot. It tells you what Stripe observed when the event was created. It cannot establish that the same condition still holds when a worker finally runs.</p>
+<p>Sorting the messages by creation time introduces another failure. Distinct Stripe snapshot events can share a creation second, and an application cannot know whether an older delivery is still in transit. Event IDs distinguish receipts but do not provide a documented sequence for sorting changes. Preserve the historical facts and refresh the current access decision separately.</p>
+<h2>Make each new receipt request a refresh</h2>
+<p>Choose the object that owns the decision. Here a subscription controls access to one workspace. Resolve invoice and subscription notifications to the same subscription key using the verified account context and the relevant API version. A customer with several subscriptions must never lose every workspace because one renewal failed.</p>
+<p>The queue below stores a requested generation and the last applied generation. A verified, previously unseen receipt increments the requested value in the same transaction as receipt persistence. A worker reads that value, releases the database connection and retrieves the current subscription and any necessary invoice details from Stripe. It then attempts a conditional update using the generation it originally read.</p>
+<p>The script simulates two notifications and two responses arriving in reverse order. The first worker holds generation one. The second worker applies generation two before the older worker finishes. The final update affects zero rows. The stored decision remains active. These numbers track local refresh requests and have no relationship to Stripe event timestamps.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">CREATE TABLE access_refresh (
+  scope text, subscription text,
+  requested bigint NOT NULL DEFAULT 1,
+  applied bigint NOT NULL DEFAULT 0,
+  decision text,
+  PRIMARY KEY (scope, subscription),
+  CHECK (applied BETWEEN 0 AND requested)
+);
+-- First receipt. Worker A reads generation 1.
+INSERT INTO access_refresh(scope, subscription)
+VALUES (&#x27;shop_test&#x27;,&#x27;sub_42&#x27;)
+ON CONFLICT (scope, subscription) DO UPDATE
+SET requested = access_refresh.requested + 1
+RETURNING requested;
+
+-- A second distinct receipt arrives while A is fetching.
+UPDATE access_refresh SET requested = requested + 1
+WHERE scope = &#x27;shop_test&#x27; AND subscription = &#x27;sub_42&#x27;
+RETURNING requested;
+
+-- Worker B commits its refresh first.
+UPDATE access_refresh SET decision = &#x27;active&#x27;, applied = 2
+WHERE scope = &#x27;shop_test&#x27; AND subscription = &#x27;sub_42&#x27;
+  AND requested = 2 AND applied &lt; 2
+RETURNING decision;
+
+-- Worker A&#x27;s stale response must affect zero rows.
+UPDATE access_refresh SET decision = &#x27;overdue&#x27;, applied = 1
+WHERE scope = &#x27;shop_test&#x27; AND subscription = &#x27;sub_42&#x27;
+  AND requested = 1 AND applied &lt; 1
+RETURNING decision;
+
+SELECT * FROM access_refresh WHERE requested &gt; applied;</code></pre></div>
+<h2>Handle races that the generation cannot see</h2>
+<p>An update affecting zero rows can mean another worker already completed the generation or that a newer receipt arrived during the API call. Read the row again. When requested exceeds applied, arrange another refresh. A periodic scan of outstanding rows makes the system recoverable if a queue notification disappears after the database commit.</p>
+<p>A generation check cannot establish that a remote read reflects a change you have yet to hear about. Stripe can change the subscription after a worker retrieves it and before the local write. A later notification normally requests another refresh. Run a reconciliation sweep over recently changed subscriptions and a slower sweep over the rest to detect missed deliveries.</p>
+<p>Multiple workers may fetch the same generation. The condition allowing only one successful write prevents repeated updates but does not guarantee that the freshest of those responses wins. Coalesce concurrent reads with a short worker lease if duplicate requests become common. Record the retrieval time and source identifiers so suspicious decisions can be reproduced.</p>
+<h2>Separate customer messages from access changes</h2>
+<p>A payment failure can merit a useful message even when the subscription still has a grace period. Store the failed attempt as history. Before dispatching an overdue reminder, confirm that the relevant invoice still requires payment and that its subscription belongs to the expected workspace. Give each reminder a unique key containing the invoice and the reminder stage.</p>
+<p>Handle lookup failures explicitly. A timeout should leave the refresh outstanding with a retry schedule. An unexpected missing resource may mean an account mapping error, a test event routed into production or a legitimately removed object. Check verified deletion evidence and account scope before interpreting absence as cancellation. Document how long existing access can continue while a lookup remains unresolved.</p>
+<p>Finally, test an invoice payment that arrives before any local subscription record exists. Create a pending association from trusted references, fetch the missing dependencies and attach the workspace only after validating ownership. Alert on associations that remain unresolved past the support target. Losing the first notification during signup is especially painful because the customer has paid and has never been able to use the product.</p>
+<h2>Verification checklist</h2><ul>
+<li>Replay a failure after a successful payment and verify the customer retains access when the current subscription still qualifies.</li>
+<li>Delay the first API response until the second worker commits. Assert that the first worker produces neither an overwrite nor a reminder.</li>
+<li>Simulate a worker crash after incrementing the requested generation. Confirm that the outstanding row can be discovered and completed without another event.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=handle-out-of-order-stripe-webhooks">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Why not assign a permanent rank to each status?</h3><p>A subscription can move from overdue back to active and later become overdue again. A fixed ordering of status names prevents legitimate recovery or hides a later failure.</p>
+<h3>Do all webhooks require another API request?</h3><p>Historical records can often be stored from verified snapshots. Refresh the resources that determine current decisions, and combine closely spaced requests when the business tolerates a short delay.</p>
+<h3>What should happen when two invoices overlap?</h3><p>Keep payment history and reminder policy per invoice. Evaluate workspace access using the subscription and contract terms, including the relevant service period, instead of treating whichever invoice arrived last as authoritative.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.stripe.com/webhooks">Stripe event ordering and delivery</a></li>
+<li><a href="https://docs.stripe.com/billing/subscriptions/webhooks">Stripe subscription webhook events</a></li>
+<li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL transaction isolation</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="reconcile-stripe-payout-csv-with-orders-sql.html">Reconcile a Stripe payout CSV with orders using SQL</a></li>
+<li><a href="usage-based-ai-token-billing-database-design.html">Database design for usage-based AI token billing</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

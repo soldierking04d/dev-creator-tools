@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Audit cut density in an AI-assisted product story | StackCheck</title>
+<meta name="description" content="Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.html">
+<link rel="alternate" type="text/markdown" href="ai-drama-commerce-pacing-cut-density-audit.md">
+<meta property="og:title" content="Audit cut density in an AI-assisted product story">
+<meta property="og:description" content="Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Audit cut density in an AI-assisted product story",
+  "description": "Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service",
+    "https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content",
+    "https://ffmpeg.org/ffmpeg-filters.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What is the ideal number of cuts per minute?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The useful density depends on the information in each shot. Compare similar sequences and test whether a new viewer can describe the action accurately."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can automated scene detection replace the timing pass?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Lighting flashes can trigger false boundaries and similar angles can conceal actual cuts. Use detection to propose timestamps, then confirm them against the exported sequence."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I shorten the disclosure to keep the ending fast?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Preserve the required disclosure and make it readable. Recover time from repeated reactions or decorative transitions before shortening information viewers need to understand the promotion."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Audit cut density in an AI-assisted product story</h1><p class="lead">Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>Ask what the audience needs to see</h2>
+<p>A twenty-four-second vertical ad follows a stagehand trying to find a missing costume button. The story uses generated establishing shots and a filmed demonstration of a compartment organizer. In the rough cut, a fast sequence of drawers and worried faces gives way to a close-up of the product. The client likes the energy but cannot explain how the organizer kept the buttons separate.</p>
+<p>Start with three questions for a first-time viewer. What went wrong backstage? Which action solved it? What did the camera actually show about the product? These questions give each shot a purpose. A reaction can make the deadline feel urgent. A continuous view of the latch can show how a compartment opens. A third angle of a hand moving toward the same drawer may contribute very little.</p>
+<p>Separate fictional context from evidence about the actual item. If a generated insert shows a divider bending or a latch closing in a way the real product cannot reproduce, replace the insert with a genuine demonstration. A faster cut will only make the discrepancy harder to inspect.</p>
+<h2>Count boundaries consistently</h2>
+<p>Watch the exported file once at normal speed. On a second pass mark the start of every new shot in seconds. Count a hard cut as one boundary and choose a consistent point, such as the midpoint, for each dissolve. Do not count the first frame as a cut. An animated caption over a continuous take deserves a separate annotation because it can compete for attention without changing the shot.</p>
+<p>With thirteen shots in a twenty-four-second clip, twelve internal boundaries produce thirty cuts per minute. Mean shot length is twenty-four divided by thirteen, or about 1.85 seconds. The denominators differ because the video starts with a shot already on screen. Neither statistic tells you whether the important action received enough time.</p>
+<p>The example groups boundaries into three eight-second windows using a half-open interval. A cut exactly at eight seconds belongs to the middle window. Replace the numbers with your own shot starts and set the duration to the end of the final shot.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">from statistics import mean, median
+
+duration = 24.0
+starts = [0, 3.1, 5.8, 8, 8.7, 9.2, 9.7, 10.8, 12.4, 14.9, 16, 19, 21.5]
+if not starts or starts[0] != 0 or starts != sorted(set(starts)) or starts[-1] &gt;= duration:
+    raise ValueError(&quot;Use increasing shot starts from zero to before the end&quot;)
+lengths = [b - a for a, b in zip(starts, starts[1:] + [duration])]
+cuts = starts[1:]
+print(&quot;Cuts/min&quot;, round(60 * len(cuts) / duration, 2))
+print(&quot;Mean / median shot (s)&quot;, round(mean(lengths), 2), round(median(lengths), 2))
+left = 0
+while left &lt; duration:
+    right = min(left + 8, duration)
+    print(left, right, &quot;cuts&quot;, sum(left &lt;= t &lt; right for t in cuts))
+    left = right</code></pre></div>
+<h2>Find the overloaded interval</h2>
+<p>The sample produces two cuts in the opening window, seven in the middle and three in the last. The middle section is where the stagehand opens the organizer, selects a button and closes the compartment. A single average would hide the fact that the audience has the most visual work to do precisely when it needs to inspect the mechanism.</p>
+<p>Look at the half-second interval from 9.2 to 9.7 seconds. On the first pass the thumb covers the latch. The next angle starts after the lid is open. The missing information is the moment pressure releases the catch. Extending either obstructed shot adds time without revealing the mechanism. Replace both with an uninterrupted take that begins before contact and ends once the compartment is visibly open.</p>
+<p>Keep an eye on the surrounding action. In the previous shot the stagehand holds a blue button in the left hand. In a generated reaction insert the button turns silver and moves to the right. That change can lead viewers to infer a second missing item. A reaction framed above the hands may preserve emotional continuity while the live demonstration carries the object through the scene.</p>
+<h2>Audit the sound and text on separate passes</h2>
+<p>Listen without looking. Mark the word that names the latch and the audible click. Then play the clip silently and mark the first frame showing the lid moving. If the click precedes visible contact, viewers may associate it with a different action. Move it into sync with the filmed event. Keep a genuine mechanical sound where a dramatic effect could overstate the product’s construction.</p>
+<p>Turn on the final captions and preview them at phone size. The middle section may now ask someone to read a product name, follow a finger and notice a tiny moving tab simultaneously. Move the product name earlier or delay secondary text until the selected button is visible. Retain clear commercial disclosures and any required AI labels. TikTok provides separate guidance for commercial relationships and AI-generated media. Check both when the same post involves both.</p>
+<h2>Compare revisions by comprehension</h2>
+<p>Prepare a second cut with the same runtime. Borrow time from a redundant drawer search and give it to the continuous latch demonstration. Keep the music, offer and final card stable. Show each version to different people unfamiliar with the edit, then ask them to describe the mechanism without suggesting the answer. Record incorrect explanations alongside correct ones.</p>
+<p>A viewer who describes a spring-loaded release when the real mechanism is a sliding catch has given you a useful revision note. Review the angle, the sound effect and the narration before adjusting the overall pace. If viewers describe the product correctly but lose track of the backstage problem, restore a brief view of the unfastened costume before the demonstration.</p>
+<p>Save the shot timings and the answers with each cut. Use them to explain the editorial decision to the client. The defensible result is a clearer depiction of the action. Any claim about purchases needs separate evidence from actual audience behavior.</p>
+<h2>Verification checklist</h2><ul>
+<li>Mark real shot changes separately from overlays, camera motion and generated continuity errors.</li>
+<li>Check whether the physical cause and effect are visible in a continuous product demonstration.</li>
+<li>Review the final audio, captions, commercial disclosures and AI labels on a phone.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=ai-drama-commerce-pacing-cut-density-audit">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>What is the ideal number of cuts per minute?</h3><p>The useful density depends on the information in each shot. Compare similar sequences and test whether a new viewer can describe the action accurately.</p>
+<h3>Can automated scene detection replace the timing pass?</h3><p>Lighting flashes can trigger false boundaries and similar angles can conceal actual cuts. Use detection to propose timestamps, then confirm them against the exported sequence.</p>
+<h3>Should I shorten the disclosure to keep the ending fast?</h3><p>Preserve the required disclosure and make it readable. Recover time from repeated reactions or decorative transitions before shortening information viewers need to understand the promotion.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service">TikTok commercial content disclosures</a></li>
+<li><a href="https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content">TikTok guidance on AI-generated content</a></li>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg filter reference</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="desktop-vpn-zero-views-tiktok-sandbox-fix.html">TikTok shows zero views after a desktop upload. What can you verify?</a></li>
+<li><a href="automated-ffprobe-preflight-qa-pipeline.html">Build an automated ffprobe preflight for short-video exports</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Prevent AI credit wallet race conditions with SQL | StackCheck</title>
+<meta name="description" content="Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html">
+<link rel="alternate" type="text/markdown" href="prevent-ai-credit-wallet-race-conditions-sql.md">
+<meta property="og:title" content="Prevent AI credit wallet race conditions with SQL">
+<meta property="og:description" content="Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Prevent AI credit wallet race conditions with SQL",
+  "description": "Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://www.postgresql.org/docs/current/transaction-iso.html",
+    "https://www.postgresql.org/docs/current/explicit-locking.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What should the API return for insufficient credits?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Map the known reservation failure to a clear business response with a refreshed available balance. Keep lock timeouts and connectivity errors distinguishable so clients can retry uncertain operations with their original identifiers."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a Redis lock replace the conditional update?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A lock can reduce contention, but a lease may expire during a pause. Keep the durable balance check wherever the money is committed so a delayed worker cannot bypass the budget."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should rejected requests keep their identifiers?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "This example rolls them back, which permits a later retry after a top up. Products promising permanent replay of the original rejection need a separate durable request outcome and an explicit retry policy."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Prevent AI credit wallet race conditions with SQL</h1><p class="lead">Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>Reproduce the overspend with two browser tabs</h2>
+<p>An illustration service offers a team 100 rendering credits. Two designers submit different jobs costing up to 70 credits each. Both API workers read 100 available, approve their jobs and send work to the renderer. A minute later the service has promised 140 credits and only collected enough for 100.</p>
+<p>Look at the balance after both handlers finish. A value of 30 suggests that each handler wrote its independently calculated answer over the previous one. A value of negative 40 suggests that both deductions were applied after a separate availability check. These symptoms have different arithmetic but the same cause. The decision to admit a job happened outside the operation that secured its budget.</p>
+<p>Reproduce the issue with a barrier between reading the balance and submitting work. Give the jobs distinct request identifiers so duplicate suppression cannot accidentally hide the race. Record both admission results and the number of renderer submissions. A dashboard showing a plausible balance can conceal a second expensive job already running.</p>
+<h2>Turn admission into a conditional debit</h2>
+<p>Represent available credits as a nonnegative integer. Each accepted job owns a reservation for its maximum authorized cost. A single conditional update deducts that amount only if enough credits remain. At PostgreSQL Read Committed isolation, a conflicting updater waits and checks the condition again against the committed row. After the first reservation leaves 30 available, the second request for 70 affects no rows.</p>
+<p>The example also handles retries. It inserts the reservation key first, so two copies of the same request cannot both deduct credits. A failed balance check raises an exception and rolls back the new reservation. A matching retry returns the existing state. Reusing a key with a different amount raises an error because the caller has changed the operation.</p>
+<p>Use a stable job identifier owned by the authenticated team. Bind it to a request fingerprint as well when model selection, output dimensions or other options can change without changing the quoted price. Only a newly accepted reservation should produce a dispatch record.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">CREATE TABLE wallet (
+  team text PRIMARY KEY,
+  available bigint NOT NULL CHECK (available &gt;= 0)
+);
+CREATE TABLE render_hold (
+  team text REFERENCES wallet, job text,
+  ceiling bigint NOT NULL CHECK (ceiling &gt; 0),
+  state text NOT NULL DEFAULT &#x27;held&#x27;,
+  PRIMARY KEY (team, job)
+);
+CREATE FUNCTION reserve_render(t text, j text, n bigint)
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE prior render_hold%ROWTYPE;
+BEGIN
+  INSERT INTO render_hold(team, job, ceiling) VALUES (t, j, n)
+  ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN
+    SELECT * INTO STRICT prior FROM render_hold
+      WHERE team = t AND job = j;
+    IF prior.ceiling IS DISTINCT FROM n THEN
+      RAISE EXCEPTION &#x27;Changed quote for existing job&#x27;;
+    END IF;
+    RETURN &#x27;existing: &#x27; || prior.state;
+  END IF;
+  UPDATE wallet SET available = available - n
+    WHERE team = t AND available &gt;= n;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION &#x27;Insufficient credits&#x27;;
+  END IF;
+  RETURN &#x27;new reservation&#x27;;
+END;
+$$;
+INSERT INTO wallet VALUES (&#x27;design&#x27;, 100);
+SELECT reserve_render(&#x27;design&#x27;, &#x27;landscape&#x27;, 70);
+SELECT reserve_render(&#x27;design&#x27;, &#x27;landscape&#x27;, 70);
+SELECT available FROM wallet WHERE team = &#x27;design&#x27;;</code></pre></div>
+<h2>Settle the hold exactly once</h2>
+<p>Suppose the accepted render actually uses 46 credits. The reservation already removed 70 from availability. In one transaction, change the reservation from held to settled, store the final consumption and return the unused 24 to the wallet. The team now has 54 credits available. Deducting another 46 at completion would charge some usage twice.</p>
+<p>Guard the transition with a condition on the current state and return the changed row. Only a successful transition may release the difference. A duplicate completion should find the recorded result and leave the wallet alone. A second completion claiming 51 credits deserves investigation against the provider record. Save enough information to reconstruct the original quote and settlement.</p>
+<p>A maximum quote protects the system only when execution respects it. Enforce model output limits, account for additional tools and stop or obtain a new reservation before exceeding the authorized budget. Decide in advance who absorbs any cost the provider can impose beyond the limit. The balance constraint cannot recover money already spent upstream.</p>
+<h2>Recover from dispatch and cancellation failures</h2>
+<p>Write an outbox item in the admission transaction and dispatch it after commit. If the worker crashes before sending anything, another worker can safely find pending work. If it crashes after sending but before recording the provider response, determine whether the provider accepted the job before resubmitting it. A local reservation protects customer credits while a repeated remote submission can still increase infrastructure costs.</p>
+<p>Treat an expired hold as a request to investigate. A long render may continue after an HTTP timeout. Releasing all expired holds immediately gives the team a chance to spend credits still backing live work. Query the provider using a durable job reference, record confirmed cancellation or completion, and route ambiguous cases to a bounded review queue.</p>
+<p>For high traffic teams, measure lock wait time separately from inference latency. Keep each transaction short, acquire multiple wallet locks in a consistent order and retry complete transactions on serialization failures. Never hold a database lock while generating the image. A slow provider should consume reservation time without monopolizing the wallet row.</p>
+<h2>Verification checklist</h2><ul>
+<li>Pause a transaction after its first reservation and submit a different job from another connection. Commit the first transaction and verify the second request fails.</li>
+<li>Roll back the first transaction in a separate run. Verify the waiting job succeeds and the abandoned reservation disappears.</li>
+<li>Submit simultaneous cancellation and completion callbacks. Confirm only one transition from held succeeds and reconcile its credit movement to the final wallet.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=prevent-ai-credit-wallet-race-conditions-sql">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>What should the API return for insufficient credits?</h3><p>Map the known reservation failure to a clear business response with a refreshed available balance. Keep lock timeouts and connectivity errors distinguishable so clients can retry uncertain operations with their original identifiers.</p>
+<h3>Can a Redis lock replace the conditional update?</h3><p>A lock can reduce contention, but a lease may expire during a pause. Keep the durable balance check wherever the money is committed so a delayed worker cannot bypass the budget.</p>
+<h3>Should rejected requests keep their identifiers?</h3><p>This example rolls them back, which permits a later retry after a top up. Products promising permanent replay of the original rejection need a separate durable request outcome and an explicit retry policy.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL Read Committed behavior</a></li>
+<li><a href="https://www.postgresql.org/docs/current/explicit-locking.html">PostgreSQL row locks and deadlocks</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="double-entry-ledger-schema-postgresql.html">A double-entry ledger schema for PostgreSQL</a></li>
+<li><a href="reconcile-stripe-payout-csv-with-orders-sql.html">Reconcile a Stripe payout CSV with orders using SQL</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

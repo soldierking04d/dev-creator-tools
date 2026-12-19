@@ -1,0 +1,454 @@
+[
+  {
+    "slug": "claude-md-anti-slop-rules",
+    "title": "CLAUDE.md rules that catch plausible but wrong code",
+    "description": "Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.",
+    "sections": [
+      [
+        "Start with the row that went missing",
+        "A warehouse clerk imports a three-row stock adjustment. The middle quantity is blank. A generated patch makes the crash disappear, and the command now reports three accepted rows. At first glance the change looks considerate. It adds a helper, handles an exception and includes a comment about resilience. A closer look shows that a blank quantity has become zero. The clerk has just recorded an inventory count that nobody made.\n\nThis is a useful definition of low-quality generated code for this repository. The program silently changes the meaning of input while appearing to work. A generic request for clean, maintainable code gives an assistant little guidance about which values matter. Write down the distinction that a reviewer would insist on preserving. Here, zero is a measurement and a blank is a missing measurement.\n\nFind two pieces of evidence before editing the instructions. Read the command help to see what the operator was promised. Then find the code that counts rejected rows. If both already describe partial success, the repair has a clear target. If they disagree, resolve that product question before treating either implementation as the rule."
+      ],
+      [
+        "Put decisions where they can change a patch",
+        "Use a short section in the repository’s CLAUDE.md for decisions that apply across importer changes. The example assumes a Python project with an existing RowError type and a public import command. Substitute real names from your project. Inventing a helper in the instructions can encourage the very extra abstraction you are trying to avoid.\n\nNotice the narrow exception rule. Catching every exception around the entire loop would also swallow a failed write to storage. That failure means the importer cannot stand behind its acceptance count. A conversion failure belongs to the row. A storage failure belongs to the operation. Naming that boundary gives a coding assistant a reason to leave unexpected exceptions visible.\n\nKeep one-off details in the task. The exact filename of the broken shipment and the date somebody noticed it will rarely help with another change. A durable instruction earns its place when it would alter a future implementation or its verification."
+      ],
+      [
+        "Review the first patch as an operator",
+        "Create a small fixture with quantities 4, blank and 0 in that order. Give each row a distinct item identifier. Run the documented command with an empty test store and inspect both its output and the stored records. Expect two accepted items and one rejection. Confirm that the last item actually exists with a quantity of zero. A total of two alone could hide a swap between the blank and zero rows.\n\nNext, repeat with spaces in the middle cell. Decide explicitly whether surrounding whitespace is stripped before validation. A common implementation checks for an empty string before trimming, then hands whitespace to a numeric converter. That can yield a different diagnostic for the same practical mistake. If the contract groups those cases together, assert the same field name and error category for both.\n\nFinally, force the storage adapter to fail on a valid row in a controlled test. Look for a failed operation and an honest summary. The application may support transactions or documented partial writes. Pin the expected behavior that actually belongs to your system. Do not promise rollback in a message if earlier records remain committed."
+      ],
+      [
+        "Diagnose why a rule had no effect",
+        "When a fresh patch still converts blanks to zero, inspect the loaded instructions with Claude Code’s /memory view. Check the directory you launched from and look for another rule that asks every import to succeed. Resolve the conflict at its source. Duplicating the new line in several places makes the next change harder to reason about.\n\nIf the instruction was visible, inspect the fixture. A test that calls only the helper can miss an earlier normalization step in the command. Move the assertion outward until it observes the value crossing the real boundary. If the test now fails before the repair and passes afterward, keep it as the permanent guard.\n\nRevisit the instructions after a few reviews. Delete advice that merely paraphrases a formatter. Keep explanations of domain choices that cannot be inferred from syntax. Put executable guarantees in the test suite so they also protect changes made without an assistant."
+      ]
+    ],
+    "language": "markdown",
+    "code": "# Importer changes\n\n- Trace the public import command through parse_row before editing.\n- Reuse RowError for malformed input. Keep its row number and field name.\n- Preserve valid zero quantities. Reject an absent quantity or a blank cell.\n- Catch conversion failures only where the conversion happens.\n- Never include the raw row in a diagnostic.\n- Add a public-command fixture with good rows on both sides of a bad row.\n- Run python -m pytest -q tests/imports and report the outcome.\n- If existing callers disagree on invalid rows, identify them before changing policy.",
+    "checks": [
+      "Compare the documented rejection policy with what the command actually writes to a clean test store.",
+      "Check that the diagnostic identifies the field and source row without printing the whole record.",
+      "Inspect the failure path for a write error and verify that its message cannot be confused with invalid input.",
+      "Read the final diff for a second parser or an extra abstraction that duplicates an existing conversion function."
+    ],
+    "faq": [
+      [
+        "Should I ban new helper functions?",
+        "A blanket ban can leave a genuinely complex parser tangled. Ask what distinct responsibility the helper owns and whether another caller or boundary benefits. A name that merely conceals a fallback deserves closer review."
+      ],
+      [
+        "How can I tell whether the new instruction helped?",
+        "Give two fresh sessions the same small repair task against equivalent starting states. Compare how they handle zero, missing input and write failures. Treat the comparison as evidence about this task, then repeat it on a different importer before generalizing."
+      ],
+      [
+        "What if bad rows must abort the entire file?",
+        "Change the rule and fixture together. Require an unsuccessful operation, check that no item was persisted, and verify an actionable diagnostic. The example’s partial-success policy is a business decision that should never migrate silently into a different importer."
+      ]
+    ],
+    "sources": [
+      [
+        "Claude Code project memory",
+        "https://code.claude.com/docs/en/memory"
+      ],
+      [
+        "pytest exit codes",
+        "https://docs.pytest.org/en/stable/reference/exit-codes.html"
+      ]
+    ]
+  },
+  {
+    "slug": "cursor-rules-minimal-diff-discipline",
+    "title": "Cursor rules for smaller, easier-to-review diffs",
+    "description": "Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.",
+    "sections": [
+      [
+        "What belongs in a one-line fix?",
+        "A catalog shows twenty items per page. With forty matching items, the second page offers a Next button that opens an empty third page. A generated change repairs the button but also alphabetizes several exports, rewrites quotes throughout the component and updates snapshots for the entire search screen. A reviewer now has to distinguish a boundary error from a possible redesign.\n\nBegin by reproducing the exact multiple. If the code sets hasNext whenever a page is full, it cannot tell forty results from forty-one. Check what information the caller already has. An authoritative total lets a one-based page compare the number of items covered with the total. A service that returns only a list might need to fetch one extra item instead. Those are different repairs with very different review surfaces.\n\nWrite the intended behavior in the task before opening the editor. For page two, thirty-nine and forty results should both hide Next. Forty-one should show it. Existing behavior for an invalid page number must remain unchanged. These examples provide a better boundary for the patch than a maximum number of lines."
+      ],
+      [
+        "Attach a project rule to the relevant code",
+        "Save the following example as .cursor/rules/catalog-pagination.mdc in a project that uses Cursor-style MDC rules. Adjust the glob to match the real catalog module. A pattern for TypeScript files may miss a component written in TSX. Verify that a representative file activates the rule in the editor you actually use.\n\nThe rule asks for a baseline because an existing checkout can contain work from more than one author. Imagine the customer has already edited the sort dropdown in the same component. A clean-looking patch created by restoring the entire file could erase that work. Record the existing hunks, make a surgical edit and compare the result with the original working copy.\n\nKeep this guidance close to the module while it describes a catalog contract. A database migration or a generated client update may require a broader set of files. Applying the same restrictions to every task would reward an assistant for leaving dependent changes incomplete."
+      ],
+      [
+        "Read the diff in three passes",
+        "Start with the file list. Compare git status --short with the baseline and account for newly created files. Ordinary git diff does not display the contents of an untracked test file. Open it directly. Check git diff --cached separately because a staged change can be invisible in the default unstaged view. Use git diff HEAD when you need the combined tracked change against the current commit.\n\nThen read the behavioral hunks. For a one-based page and a trusted total, the comparison page * pageSize < total handles the exact multiple. Verify how the caller numbers pages. A zero-based index of one represents the second page and needs different arithmetic. Read the test data for the same mistake, especially if the assistant wrote both the implementation and the assertions.\n\nFinally, inspect mechanical changes. Compare the ordinary diff with git diff --ignore-space-change to locate formatting noise. Always return to the ordinary view before approving. Whitespace can affect templates and string literals. If an entire file changed line endings, check the repository attributes and editor settings before attempting another save."
+      ],
+      [
+        "When the smallest correct change grows",
+        "Suppose the endpoint reports an estimated total while the UI presents it as exact. A local arithmetic change could still strand a customer on an empty page. Trace the response metadata and look for an existing continuation indicator. If the server owns pagination, prefer its documented signal and add a contract test at that boundary.\n\nA larger change is justified when each additional file has a clear dependency on the repair. An endpoint fixture demonstrates the response, a selector interprets it, and a component test verifies the button. A rewritten typography snapshot still deserves a separate explanation. Ask for a short reason per file so a reviewer can challenge the dependency directly.\n\nIf the editor keeps touching unrelated files, identify the process responsible. Save a disposable copy with automated edits disabled, then enable formatting and import organization separately. A project rule can guide generated edits, but it cannot prevent an independent save hook from rewriting the file."
+      ]
+    ],
+    "language": "mdc",
+    "code": "---\ndescription: Keep pagination fixes focused and preserve existing edits\nglobs: src/catalog/**/*.ts\nalwaysApply: false\n---\n\nBefore editing, inspect git status --short and both staged and unstaged diffs.\nTrace the reported page through the public catalog entry point.\nPreserve the existing public result shape and invalid-page behavior.\nUse the repository's existing test runner and formatter scope.\nDo not regenerate snapshots or lockfiles without a concrete dependency.\nExplain every changed file, including new tests, in the final report.\nLeave pre-existing work intact and flag overlapping edits for review.",
+    "checks": [
+      "Record existing tracked and untracked changes before editing, including work already staged for commit.",
+      "Exercise the public catalog with totals immediately below, at and above the page boundary.",
+      "Open the new regression test directly and confirm it covers the page numbering used by the caller.",
+      "Check that every generated artifact has a documented reason to change and that unrelated edits survived."
+    ],
+    "faq": [
+      [
+        "Should I set a hard line limit?",
+        "Use a size threshold to trigger review if your team finds it useful. A hard cutoff can encourage compressed code or missing tests. The key question is whether removing a hunk would weaken the demonstrated repair."
+      ],
+      [
+        "Why is my rule ignored in a test file?",
+        "Check the file extension and directory against the glob. A separate tests folder may be outside the pattern. Include the relevant path through your editor’s rule controls or reference the rule explicitly for this task."
+      ],
+      [
+        "Can I discard all formatting changes automatically?",
+        "Only when you can reliably distinguish them from the original work and meaningful whitespace. In a shared checkout, compare individual hunks with the captured baseline. Avoid a blanket restore that would discard somebody else’s edits."
+      ]
+    ],
+    "sources": [
+      [
+        "Project rules and MDC format",
+        "https://cursor.com/docs/context/rules"
+      ],
+      [
+        "Git diff reference",
+        "https://git-scm.com/docs/git-diff"
+      ],
+      [
+        "Git status reference",
+        "https://git-scm.com/docs/git-status"
+      ]
+    ]
+  },
+  {
+    "slug": "stateless-multi-agent-wal-memory",
+    "title": "Stateless agents with a write-ahead work log",
+    "description": "Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.",
+    "sections": [
+      [
+        "A worker disappeared after writing the export",
+        "Two agents take turns building a regional atlas. The first renders a large archive and then loses its session. The second sees a note saying that rendering had started. Should it build again, publish the existing file or wait? A transcript can tell you what the first worker intended. It cannot establish whether the archive was finished or whether anyone already received it.\n\nDesign the handoff around that uncertainty. Give the job a stable identity, record the intended edition before expensive work begins, and store evidence after each externally observable step. A new worker should be able to answer three questions without the original conversation. Which edition was requested? Which worker still has authority to finish it? What durable evidence exists for the last completed action?\n\nTwo different logs are involved in this example. SQLite’s write-ahead log supports database transactions. The application’s events table records the meaning of a job transition. Enabling the database feature alone cannot tell a future assistant that an atlas was supposed to contain seven regional maps."
+      ],
+      [
+        "Claim a version before starting work",
+        "Use the example with a local SQLite database that supports RETURNING. Setup creates a current-state row and a history table. The claim succeeds only when the observed version and state are still current. If two processes both saw version zero, the first successful transaction moves the job forward. The next update matches nothing. That worker should read the new state before deciding what to do.\n\nConsume the returned rows before committing. Treat a database exception as a failed attempt, roll back the transaction and do no external work. The changes() check relies on the immediately preceding update on the same connection. Do not insert another write between those statements. In application code you can instead inspect the returned row and insert its event explicitly inside the transaction.\n\nKeep the transaction short. Commit the intent before starting the renderer. Holding the write lock while producing a large archive would delay every other writer, even one handling a completely different edition."
+      ],
+      [
+        "Recover from each possible interruption",
+        "First simulate a crash after the claim but before rendering. There is an intent event and no candidate archive. A recovery coordinator checks whether the original worker is still alive. If the worker is gone, the coordinator can authorize a replacement by advancing the version and recording the takeover. The sample deliberately leaves that policy to the application.\n\nNext, interrupt the worker during rendering. Write candidates under a name containing the job and attempt version. A replacement can then distinguish a partial file from an accepted release. Open the candidate with the real archive reader, verify the expected map list and compare its source edition with the job. File size alone cannot prove that every region was included.\n\nThe difficult case comes after delivery but before recording the receipt. Look up the release by a stable delivery identifier at the destination. If the destination confirms the same edition, record the receipt and skip redelivery. If it cannot answer, mark delivery uncertain and route it for reconciliation. Repeating an irreversible effect on the strength of an expired timer can produce duplicates."
+      ],
+      [
+        "Fence off a worker that comes back late",
+        "A delayed first worker can resume after the replacement has already finished. Require every completion update to match the version granted at claim time and the expected running state. Insert the matching completion event in the same transaction. An update affecting zero rows means the result is stale. Keep the candidate separate for inspection and leave the accepted edition alone.\n\nThat database guard protects database state. An old process with direct permission to overwrite the public archive can still cause damage. Give renderers permission to create versioned candidates only. Let a single publisher verify the accepted version and use a destination that supports conditional publication or deduplication.\n\nIf the local database reports contention, inspect transaction duration and retry busy claims with a bounded delay. For workers on separate hosts, move coordination behind an appropriate service. SQLite’s WAL mode depends on shared memory and is unsuitable for coordinating machines through an ordinary network file share."
+      ]
+    ],
+    "language": "sql",
+    "code": "-- SQLite. Run the setup once on a local database.\nPRAGMA journal_mode = WAL;\nCREATE TABLE jobs (\n  job TEXT PRIMARY KEY NOT NULL,\n  version INTEGER NOT NULL,\n  state TEXT NOT NULL\n);\nCREATE TABLE events (\n  job TEXT NOT NULL,\n  version INTEGER NOT NULL,\n  kind TEXT NOT NULL,\n  detail TEXT NOT NULL,\n  PRIMARY KEY (job, version)\n);\nINSERT INTO jobs VALUES ('atlas', 0, 'ready');\n\n-- Claim. A second run should return no row from UPDATE.\nBEGIN IMMEDIATE;\nUPDATE jobs SET version = version + 1, state = 'running'\n WHERE job = 'atlas' AND version = 0 AND state = 'ready'\n RETURNING job, version;\nINSERT INTO events\n SELECT job, version, 'intent', 'build atlas edition 7'\n FROM jobs WHERE job = 'atlas' AND changes() = 1;\nCOMMIT;\n-- Start work only after one returned claim AND successful commit.",
+    "checks": [
+      "Open two connections and confirm that exactly one can claim the same ready version.",
+      "Interrupt rendering and verify that an incomplete candidate never appears as an accepted edition.",
+      "Resume an obsolete worker and make sure its completion update affects zero rows.",
+      "Remove the simulated delivery receipt and check that recovery reconciles before sending anything again."
+    ],
+    "faq": [
+      [
+        "Can I use a Markdown handoff instead?",
+        "For one writer and low-impact tasks, a short file with evidence links may be sufficient. Concurrent claims need a reliable arbitration mechanism. Two writers replacing the same summary can silently lose each other’s decisions."
+      ],
+      [
+        "Does a lease guarantee that only one worker runs?",
+        "No. Slow workers may continue after a lease expires. Treat the lease as a signal for recovery and use a version check wherever a stale action could change accepted state."
+      ],
+      [
+        "How much history should the next agent load?",
+        "Begin with the current job row, the latest accepted evidence and any unresolved intent. Read earlier events only to investigate a mismatch. Keeping history durable does not require copying the entire history into each new session."
+      ]
+    ],
+    "sources": [
+      [
+        "SQLite transactions",
+        "https://www.sqlite.org/lang_transaction.html"
+      ],
+      [
+        "SQLite write-ahead logging",
+        "https://www.sqlite.org/wal.html"
+      ],
+      [
+        "SQLite RETURNING",
+        "https://www.sqlite.org/lang_returning.html"
+      ]
+    ]
+  },
+  {
+    "slug": "agents-md-codex-claude-shared-config",
+    "title": "Share AGENTS.md between Codex and Claude Code",
+    "description": "Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.",
+    "sections": [
+      [
+        "Find the first instruction that diverged",
+        "A translation catalog keeps reverting after a successful edit. One assistant changes a source message and runs the generator. Another edits the generated French file directly. Both show the requested sentence in a preview. The next build erases the second change. Before blaming the generator, ask each assistant where a translation belongs and what command rebuilds the catalog.\n\nInvestigate the answers against the repository. Locate the package script that writes the generated files. Check whether the apparent source is itself produced from another package. Then look for separate instructions that name different source directories. The technical fix may be a single changed message, but the repeated failure comes from two competing descriptions of ownership.\n\nChoose one tracked document for the shared decisions. For this example, AGENTS.md holds the source location, the regeneration command and a check for translated output. Tool-specific preferences can live separately. A personal preference for concise replies should never be the reason a contributor learns a different build procedure."
+      ],
+      [
+        "Choose a loading strategy explicitly",
+        "Codex discovers project guidance along the path from the project root to its working directory. In a given directory, AGENTS.override.md takes priority over AGENTS.md, followed by configured fallback names. At most one file from that directory enters the chain. Guidance nearer the working directory can override earlier guidance. Starting in a package can therefore produce a different result from starting at the root.\n\nClaude Code documents direct AGENTS.md support beginning with version 2.1.277. Under its documented default selection, a project CLAUDE.md or CLAUDE.local.md in the working directory or above it can cause Claude to use Claude-specific files instead. Settings and whether the built-in support is enabled also matter. Check the installed client before assuming that both assistants see the same text.\n\nUse just the first part of this sample in AGENTS.md. If your Claude setup needs an explicit import, put the final import line in a separate CLAUDE.md beside it. Keep any required Claude-specific guidance there as well. Do not paste the import into AGENTS.md itself. Replace the sample paths and package commands with ones you have verified."
+      ],
+      [
+        "Test root and package sessions separately",
+        "Open fresh sessions at the root and ask each assistant to identify the editable file, describe the build and name the evidence it would collect. Request a read-only answer first. Compare the answer with the package scripts and inspect the loaded instruction sources where the client exposes them. In Claude Code, /memory helps identify which files contributed instructions.\n\nRepeat inside packages/editor. Suppose the editor has a workflow for checking a compact toolbar at narrow widths. That check belongs in a package document because an unrelated backend change never needs it. The root rule names the workflow explicitly so a session started above the package has a reason to open it. Neither client needs to guess that a plain WORKFLOW.md has special discovery semantics.\n\nNow make a harmless change in a disposable checkout. Choose a message with singular and plural variants. Rebuild from the documented directory, inspect both forms in the editor and run the generator again. A second build that produces additional differences can indicate unstable output, stale inputs or a missing generation step. Resolve that before treating the command as a dependable handoff."
+      ],
+      [
+        "Diagnose missing guidance without adding copies",
+        "If Codex misses the root policy, check the detected project boundary, the launch directory and any same-directory override. Review the configured project document size limit when long files appear truncated. A document that works in a tiny fixture may be cut short after other instructions consume the available budget.\n\nIf only one developer sees different Claude behavior, compare local instruction filenames and project instruction settings. A private CLAUDE.local.md can change file selection even though the shared branch is identical. Ask the developer to inspect the loaded filenames without sharing private file contents. Once you establish the cause, choose a supported loading mode or an explicit import and repeat the same translation task.\n\nFinish by removing duplicate build instructions from old contributor notes or linking those notes to the authoritative section. Keep automated generation checks in continuous integration. A clear shared file makes the intended workflow discoverable, while a reproducible build catches a contributor who missed it."
+      ]
+    ],
+    "language": "markdown",
+    "code": "# AGENTS.md at the repository root\n\n## Translation catalog\n- Source messages live in messages/source.json.\n- Run npm run build:messages from the repository root to regenerate catalogs.\n- Never edit files under generated/messages by hand.\n- Run npm run test:messages and inspect the rendered plural forms.\n- For changes inside packages/editor, read packages/editor/WORKFLOW.md first.\n\n# In a separate root CLAUDE.md, when an explicit import is needed:\n\n@AGENTS.md",
+    "checks": [
+      "Verify the sample commands against the package manifest before adding them to repository guidance.",
+      "Start both clients from the root and from the editor package, then compare their proposed source files.",
+      "Inspect any override or local file that changes which instructions are selected without copying its private contents.",
+      "Regenerate the catalog twice and confirm that translated forms survive a clean build and a fresh session."
+    ],
+    "faq": [
+      [
+        "Do I always need a CLAUDE.md wrapper?",
+        "No. A compatible Claude Code setup can read AGENTS.md directly. Use a wrapper when you need an explicit import or additional Claude-specific guidance. Check what the client actually loaded after changing the layout."
+      ],
+      [
+        "Will a nested AGENTS.md always apply from the repository root?",
+        "Do not assume that. Codex builds its initial project chain toward the working directory. Claude can discover some nested instructions as it reads files. A root pointer to a required package workflow makes the dependency explicit."
+      ],
+      [
+        "Where should a temporary release exception live?",
+        "Put a short-lived exception in the specific task or a dated release document with an owner and removal condition. Leaving it in permanent shared guidance can quietly change unrelated work long after the release is over."
+      ]
+    ],
+    "sources": [
+      [
+        "OpenAI guidance for AGENTS.md",
+        "https://developers.openai.com/codex/guides/agents-md/"
+      ],
+      [
+        "Claude Code project instructions and imports",
+        "https://code.claude.com/docs/en/memory"
+      ]
+    ]
+  },
+  {
+    "slug": "stop-llm-context-rot-3kb-budget",
+    "title": "Use a 3 KB handoff to reduce context drift",
+    "description": "Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.",
+    "sections": [
+      [
+        "When a rejected theory keeps coming back",
+        "A mobile reader opens on the wrong chapter after a restart. The first debugging session suspects that the app stores the wrong chapter number. A trace later shows the correct value in storage. Several screens of logs follow. By the next session, the assistant is proposing another rewrite of the storage layer. Somewhere in the handoff, an early guess acquired more prominence than the observation that ruled it out.\n\nYou can treat this as a retrieval problem. A new collaborator needs a small set of current facts and a way to inspect the underlying evidence. They rarely need every failed experiment in chronological order. A short handoff makes it easier to notice when a theory has outlived its evidence and when two apparently consistent observations refer to different builds.\n\nUse 3,000 UTF-8 bytes as an editorial constraint for the working summary. This is a convenient target for the example. It has no special relationship to a model’s context window, its tokenizer or a guaranteed level of accuracy. A smaller or larger budget can work if the next person can reconstruct the decision."
+      ],
+      [
+        "Give every line a distinct job",
+        "Create handoff.md with one line for each field in the checker below. Goal describes what a reader should see after reopening the app. Revision identifies the tested build and any relevant uncommitted change. Observed records a specific sequence and outcome. Ruled out names a hypothesis and the observation that weakens it. Evidence points to the smallest useful artifact. Next describes one experiment and the distinction it should reveal.\n\nFor the reader bug, write that reopening chapter seven briefly shows seven before returning to chapter one. Record that storage contained seven immediately before the visible jump. Link to the test trace around the navigation event. Ask the next worker to compare the timestamps of state restoration and the initial chapter selection callback.\n\nRun the checker from the directory containing the handoff. It measures bytes before decoding, so punctuation, multilingual text and line endings count exactly as stored. It also rejects an empty field or a duplicate heading. A passing result says nothing about the truth of the claims inside."
+      ],
+      [
+        "Cut the transcript without losing the decision",
+        "Begin with the longest pasted artifact. A trace containing thousands of unrelated rendering events can become a reference to one test case and the event interval that matters. Preserve the event order in plain language. If the trace will expire, save a small sanitized fixture in a location the next worker can access before deleting the excerpt from the summary.\n\nCompress debate by recording the decision and its reversal condition. The current evidence rules out an incorrect stored value during this particular restart. It does not rule out a write failure on another device or a second write after navigation. That qualification is worth keeping. It prevents a concise summary from turning a narrow observation into a universal claim.\n\nRemove repeated instructions already supplied by the project. Keep unusual constraints that change the experiment, such as having to simulate a cold launch instead of merely hiding the reader. If the handoff still exceeds the limit, separate unrelated investigations. Two active bugs with different reproduction steps deserve separate summaries and a small index."
+      ],
+      [
+        "Measure whether the next session improves",
+        "Try a blind restart. Give a fresh worker only the project instructions and the handoff. Ask what is known, which conclusion remains uncertain and what action would discriminate between the remaining explanations. A useful answer should mention event ordering and the visible chapter change. If the worker starts by redesigning persistence, inspect the wording of the rejection and verify the evidence link.\n\nRun the proposed experiment in a development build. If delaying the default chapter callback prevents the jump, record that result alongside the build revision. A timing change can mask a race, so keep the causal claim tentative until a deterministic test controls both event orders. Replace the previous Next line with that test and move the old experiment into the history.\n\nPeriodically check the burden of using the summary. Count unnecessary repeat investigations and the number of artifacts a new worker opens before its first useful action. If everyone needs the same missing detail, spend some of the budget on it. The point of compression is faster, more accurate recovery."
+      ]
+    ],
+    "language": "python",
+    "code": "from pathlib import Path\nimport sys\n\nlimit = 3000\nraw = Path(\"handoff.md\").read_bytes()\nif len(raw) > limit:\n    sys.exit(f\"Over budget by {len(raw) - limit} bytes\")\n\nlines = raw.decode(\"utf-8\").splitlines()\nrequired = (\"Goal\", \"Revision\", \"Observed\", \"Ruled out\", \"Evidence\", \"Next\")\nfor key in required:\n    values = [line.partition(\":\")[2].strip()\n              for line in lines if line.startswith(key + \":\")]\n    if len(values) != 1 or not values[0]:\n        sys.exit(f\"Expected exactly one nonempty {key} line\")\nprint(f\"Handoff fits: {len(raw)} of {limit} bytes\")",
+    "checks": [
+      "Measure the saved file as bytes, including line endings, and confirm each required field occurs once.",
+      "Open the referenced evidence from the receiving workspace and verify that it corresponds to the recorded revision.",
+      "Ask a fresh reader to state the rejected hypothesis and its exact limits without seeing the earlier discussion.",
+      "Check that the next experiment distinguishes two plausible explanations and can run without a production account."
+    ],
+    "faq": [
+      [
+        "Why count bytes instead of words?",
+        "Bytes are easy to measure consistently on disk across languages. Word boundaries vary, and model token counts depend on the tokenizer. Use the provider’s own accounting when you need a cost estimate or a context limit."
+      ],
+      [
+        "What belongs outside the handoff?",
+        "Keep full traces, lengthy design discussions and completed experiments in durable references with appropriate access controls. Preserve enough information in the summary to decide which reference matters without loading all of them."
+      ],
+      [
+        "What if two agents update the summary together?",
+        "Assign one editor or require a version check before replacement. Parallel workers can submit independent observations for that editor to reconcile. A strict size limit cannot prevent the last writer from accidentally erasing another worker’s discovery."
+      ]
+    ],
+    "sources": [
+      [
+        "Python pathlib file operations",
+        "https://docs.python.org/3/library/pathlib.html"
+      ],
+      [
+        "Claude context windows",
+        "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+      ]
+    ]
+  },
+  {
+    "slug": "mcp-server-token-cost-circuit-breaker",
+    "title": "Build a token budget for noisy MCP tools",
+    "description": "Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.",
+    "sections": [
+      [
+        "Follow one search through the host",
+        "An assistant looking for the owner of a release flag calls a documentation search tool. The server returns forty long snippets, including copies of the same archived manual. The assistant asks for another page, receives the first page again and asks once more. The search endpoint reports a small number of successful requests. The model sees several copies of a large document.\n\nTrace what actually crosses the boundary into the model request. An MCP tool result can carry text and structured content. A host may render one representation, both representations or a transformed summary. Counting only the number of documents on the server can miss duplication introduced by the adapter. Capture lengths and identifiers at each stage using a synthetic query that contains no sensitive data.\n\nA useful first safeguard is a budget for the text returned by one tool during one task. It limits a specific source of context growth. The model also receives instructions, tool definitions, conversation history and other results. Those inputs and the generated response require their own accounting if the goal is to control total spend."
+      ],
+      [
+        "Decide when a search should stop",
+        "The Python wrapper below allows four distinct calls and a combined allowance of 2,400 result tokens. These figures are illustrative. Supply the tokenizer appropriate for the model-facing text and a fetch adapter that validates the server response. Create one wrapper per task and reuse it for every search in that task. Each call receives the original query and a page identifier.\n\nA repeated query and page opens the circuit before the network request. An oversized response opens it after the request but before the result is handed to the model. The wrapper remembers the stop reason, so switching to a new query cannot quietly reset an exhausted budget. The caller should catch BudgetExceeded and return a short status through a separately bounded control path.\n\nThe example runs sequentially. For a host with concurrent tools, reserve capacity atomically before dispatch and reconcile it after each response. Two workers reading the same remaining allowance can otherwise admit more text than the task permits."
+      ],
+      [
+        "Test with predictable results",
+        "For a small unit test, pass len as the counter and use simple ASCII strings from a fake fetch function. You are testing arithmetic in character units for this exercise. With an allowance of ten, return six characters for page one and four for page two. Both should pass. A further nonempty result should be rejected and subsequent attempts should stop before calling the fake server.\n\nStart another instance and request the same page twice. Record the number of fetch invocations. Expect a single invocation and a clear duplicate reason. Then simulate a server returning identical text under two different page identifiers. The example admits both because it compares request keys. If this reflects real traffic, add a check for repeated document identifiers or normalized result fingerprints in the adapter.\n\nFinally, replace the fake counter with the actual tokenizer and compare the admitted result totals with observed model request usage. Expect differences from message framing and repeated history. A host may send an earlier result again on later turns, so a one-time admission counter cannot stand in for a billing ledger."
+      ],
+      [
+        "Reduce the payload at its source",
+        "Ask the server for document identifiers, titles and a short matching excerpt. Fetch the body of a selected document only when needed. Return a stable continuation cursor and make an exhausted search explicit. If the model needs one setting from an archived manual, a tool that retrieves a named section can avoid transferring every chapter.\n\nHandle timeouts and malformed responses separately from oversized results. Apply transport size limits before parsing huge bodies, and put deadlines around slow calls. MCP supports cancellation notifications, but a late notification can arrive after the work has finished. A local timeout alone cannot prove that a remote operation stopped.\n\nWhen the circuit opens, report which tool stopped, how much allowance remains and what evidence is already available. A useful partial answer might identify the two likely manuals and say that ownership remains unconfirmed. Keep the original search text out of routine logs when it might contain private material. Review counts and stop reasons before increasing any threshold."
+      ]
+    ],
+    "language": "python",
+    "code": "class BudgetExceeded(RuntimeError):\n    pass\n\nclass SearchBudget:\n    def __init__(self, count_tokens, calls=4, tokens=2400):\n        self.count = count_tokens\n        self.calls = calls\n        self.remaining = tokens\n        self.seen = set()\n        self.reason = None\n\n    def search(self, fetch, query, page):\n        key = (query, page)\n        if self.reason or self.calls <= 0 or key in self.seen:\n            self.reason = self.reason or \"repeat or call limit\"\n            raise BudgetExceeded(self.reason)\n        self.calls -= 1\n        self.seen.add(key)\n        text = fetch(query, page)  # adapter returns validated model-facing text\n        used = self.count(text)\n        if used > self.remaining:\n            self.reason = \"result exceeds remaining token budget\"\n            raise BudgetExceeded(self.reason)\n        self.remaining -= used\n        return text",
+    "checks": [
+      "Verify that a repeated request is blocked before the fetch adapter runs a second time.",
+      "Send a result that exactly fills the allowance and another that exceeds it by one measured unit.",
+      "Compare model-facing text with the original tool result to detect duplicate structured and text representations.",
+      "Confirm that restarting a single tool call cannot accidentally recreate the entire task budget."
+    ],
+    "faq": [
+      [
+        "Is this a dollar-denominated cap?",
+        "No. It bounds newly admitted search text under the supplied counter. A financial cap needs provider usage, applicable pricing, generated output and all other billable work, including requests that resend earlier results."
+      ],
+      [
+        "Should errors consume the call allowance?",
+        "Usually yes for a bounded search loop. The example charges an attempt before fetching. If transient failures deserve a retry, implement a small explicit retry policy with a deadline and include those attempts in operational metrics."
+      ],
+      [
+        "Can I truncate a large JSON response?",
+        "Cutting arbitrary bytes may create invalid data or remove a qualifier that changes the answer. Parse within a safe size limit, select complete authorized fields, and tell the caller which portion was omitted and how to retrieve it."
+      ]
+    ],
+    "sources": [
+      [
+        "MCP tool results and error handling",
+        "https://modelcontextprotocol.io/specification/2025-06-18/server/tools"
+      ],
+      [
+        "MCP cancellation semantics",
+        "https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/cancellation"
+      ]
+    ]
+  },
+  {
+    "slug": "ai-agent-pre-completion-test-gate",
+    "title": "A pre-completion test gate for coding agents",
+    "description": "Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.",
+    "sections": [
+      [
+        "A successful command can prove too little",
+        "A command-line exporter produces an empty file whenever a date filter matches no records. A downstream spreadsheet expects a header even when there are no data rows. The patch moves header generation above the record loop. The assistant runs the unit suite and reports success. On a clean machine, the exported file is still empty.\n\nInspect the tests before changing the implementation again. In this example the unit suite exercises a serializer directly. The command has an earlier shortcut that creates an empty file and returns before constructing that serializer. A second problem hides the missing coverage. The command tests are skipped whenever an optional fixture is unavailable. A green process exit did not establish that the relevant behavior ran.\n\nDefine completion as a claim with an observable witness. The installed command must create a file containing exactly the expected column names, in order, when the filter matches nothing. The process must also exit successfully. Those requirements specify what a focused regression should observe, independent of how the exporter is organized internally."
+      ],
+      [
+        "Require evidence from one named test",
+        "Write a test called test_empty_export_keeps_header in tests/test_cli.py. Give it an isolated output directory and a tiny input whose records all fall outside the filter. Run the public command using the same entry point a user invokes. Parse the output with a CSV reader and compare the resulting rows with a single expected header row. This catches both an empty file and an accidental blank data row.\n\nThe wrapper below runs that one unparameterized pytest test and requests a fresh JUnit XML report. It checks the process status, the selected case and the outcome reported for that case. Use the script from the repository root with the project’s Python environment. Adapt the node identifier to the actual regression before adopting it.\n\nA temporary report directory prevents a previous success from satisfying the next run. Explicit checks remain active even when Python assertions are optimized away in the wrapper. The short timeout is a sample for a local command. Choose a value based on observed duration in the environment where the check will run."
+      ],
+      [
+        "Prove that the gate can fail",
+        "Run the new regression against the old command in a disposable checkout. It should fail on the missing header. If it fails because the executable cannot be located, repair the test environment and repeat. A setup error demonstrates that the gate blocks work, but it provides no evidence that the test detects this specific defect.\n\nNow run the repaired command. Inspect the output once yourself to verify the expected columns and delimiter. Then mark the test skipped temporarily in a disposable copy. The wrapper should reject the skip even if pytest exits successfully. Try a misspelled node identifier as well. A collection failure must block the completion claim.\n\nFinally, add an ordinary export with one matching record to the broader test suite. Moving a header write into the command can accidentally leave another header write inside the serializer. A file containing only a header would pass the focused check even though every populated export now contains two. This neighboring case tests a distinct risk introduced by the repair."
+      ],
+      [
+        "Connect the result to the right revision",
+        "Run the focused gate after the last relevant edit. If the agent changes the command or the fixture afterward, the previous evidence is stale. In continuous integration, attach the report to the tested revision and identify the environment that built the executable. A report for a different package installation can look perfectly convincing while exercising yesterday’s code.\n\nKeep separate outcomes for a product failure and an unavailable environment. Both block a passing claim. They require different follow-up work. An assertion showing the wrong column order belongs with the implementation. A missing optional dependency belongs with environment setup. Report the observed reason and identify which checks remain outstanding.\n\nUse the focused result alongside other required checks. A single passing example says little about supported operating systems, encoding behavior or very large files. Select broader checks from the affected surface and avoid expanding the final claim beyond the evidence available for that revision."
+      ]
+    ],
+    "language": "python",
+    "code": "from pathlib import Path\nfrom tempfile import TemporaryDirectory\nfrom xml.etree import ElementTree\nimport subprocess\nimport sys\n\ntarget = \"tests/test_cli.py::test_empty_export_keeps_header\"\nwith TemporaryDirectory() as tmp:\n    report = Path(tmp) / \"result.xml\"\n    try:\n        run = subprocess.run(\n            [sys.executable, \"-m\", \"pytest\", \"-q\", target,\n             \"--junitxml\", str(report)], timeout=90\n        )\n    except subprocess.TimeoutExpired:\n        sys.exit(\"BLOCKED: regression timed out\")\n    if run.returncode != 0:\n        sys.exit(f\"BLOCKED: pytest returned {run.returncode}\")\n    if not report.is_file():\n        sys.exit(\"BLOCKED: missing test report\")\n    cases = ElementTree.parse(report).findall(\".//testcase\")\n    if len(cases) != 1 or cases[0].get(\"name\") != target.split(\"::\")[-1]:\n        sys.exit(\"BLOCKED: unexpected selection\")\n    if any(cases[0].find(tag) is not None for tag in (\"skipped\", \"error\", \"failure\")):\n        sys.exit(\"BLOCKED: regression did not pass\")\nprint(\"PASS: empty export regression\")",
+    "checks": [
+      "Observe the original defect through the public command before treating the regression as a reliable signal.",
+      "Force a skipped test and an invalid selection, then confirm that neither can produce a passing gate.",
+      "Verify that a populated export still contains exactly one header and the expected data records.",
+      "Associate the final result with the tested revision, interpreter and executable source."
+    ],
+    "faq": [
+      [
+        "What if the test is parameterized?",
+        "The sample deliberately expects one exact case name. For a parameterized test, define the expected case identifiers and compare them with every reported result. Reject missing, skipped or unexpected cases according to the project’s policy."
+      ],
+      [
+        "Should a flaky test be retried automatically?",
+        "Keep the first failure visible. A controlled retry can help diagnose an unstable dependency, but replacing the original outcome with the last green run hides uncertainty. Investigate the cause before using that check as a reliable gate."
+      ],
+      [
+        "Can the agent mark the task complete when CI is unavailable?",
+        "It can accurately report that the patch is ready for verification and list local checks that passed. Leave any required remote result pending. This distinction lets the next person resume without guessing which environments were exercised."
+      ]
+    ],
+    "sources": [
+      [
+        "pytest exit status reference",
+        "https://docs.pytest.org/en/stable/reference/exit-codes.html"
+      ],
+      [
+        "pytest XML reporting",
+        "https://docs.pytest.org/en/stable/how-to/output.html"
+      ],
+      [
+        "Python subprocess execution",
+        "https://docs.python.org/3/library/subprocess.html"
+      ]
+    ]
+  },
+  {
+    "slug": "vibe-coding-production-refactor-checklist",
+    "title": "A production refactor checklist for a vibe-coded app",
+    "description": "Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.",
+    "sections": [
+      [
+        "Start with two people clicking the same seat",
+        "A workshop signup demo looks finished. A visitor picks a seat, taps Reserve and sees a confirmation. The screen disables that seat for the next visitor. Open the same workshop in two browsers before either visitor reserves anything. Both see seat four available. Submit from both windows together. If both receive a confirmation, the most important production defect is already visible.\n\nTrace the request from the button to storage. Many prototypes first read the seat list, decide that the selected seat is available and then append a reservation. Two requests can both pass that check before either writes. Disabling a button reduces repeated clicks in one browser. It cannot coordinate independent clients or a retry after a network interruption.\n\nWrite the business conditions in precise terms before restructuring the code. In this example a workshop seat can have one active owner and a member can reserve one seat per workshop. A repeat request for the same successful reservation should show that reservation again. Changing seats requires a separate operation. These choices determine the database constraints and what the interface must say when requests collide."
+      ],
+      [
+        "Put the invariant in storage",
+        "The sample uses PostgreSQL and assumes a fresh development database. The primary key protects each workshop and seat pair. The separate unique constraint prevents one member from taking two seats in a workshop. The positive seat check catches one class of invalid input. It does not establish that the workshop exists or that seat ninety belongs to a room with twenty chairs.\n\nIn a real schema, reference the workshop’s inventory of valid seats and the appropriate member records. Derive the member identity from the authenticated session. Verify permission to join the workshop on the server. Treat the numeric identifiers in the example as test data. A client should never be allowed to choose another member’s identity just by changing a request field.\n\nAn insert that returns a row created a reservation. A conflict that returns nothing still needs interpretation. Check the authenticated member’s existing reservation in a subsequent read using a suitable transaction policy. Return the original success when it matches the requested seat. If the member has a different seat, offer the documented change workflow. Otherwise refresh availability without disclosing who took the seat."
+      ],
+      [
+        "Test retries, contention and interrupted responses",
+        "Use two independent database connections in a test environment. Begin a transaction in the first, reserve the seat and leave the transaction open briefly. In the second, attempt the same seat with another member. Commit the first transaction and inspect the second result. Repeat with the first transaction rolled back. A blocked request may have to wait for the competing transaction to finish before its outcome is known.\n\nMove outward to the real service. Simulate a lost response after the database commits, then retry as the same member. Expect one stored reservation and a consistent confirmation. Repeat with the same member requesting a different seat. This distinguishes an accidental retry from a new intent. Exercise these through the browser as well, including a stale tab that was opened before the winning reservation.\n\nIf the service sends a notification, count those separately. The unique reservation protects the row, but a retry can still send a second message. Consider recording one notification event alongside the successful insert in the same transaction. Have a worker reconcile deliveries using a stable event identifier and the destination’s supported deduplication behavior."
+      ],
+      [
+        "Plan the migration before changing live behavior",
+        "Inspect existing data for duplicate workshop seats and members with multiple reservations. Do that before applying uniqueness constraints to a populated table. Preserve the affected records and establish a resolution policy with the people responsible for the workshops. Automatically keeping the earliest row could invalidate a legitimate transfer or a later correction.\n\nRehearse the migration on a representative copy with sensitive data removed. Measure how long writes are blocked and check that both the old and new application versions handle conflicts during the rollout. Decide how to stop new bookings temporarily if a rollback would reintroduce unsafe writes. A code rollback cannot undo confirmations already seen by customers.\n\nWatch the outcomes that matter after release. Count confirmed reservations, conflicting requests, repeat successes and unexplained errors separately. Compare stored reservations with the confirmations users received in the test environment. A rise in conflicts may simply reflect a popular event. Two successful owners for one seat, however, should stop the rollout immediately."
+      ]
+    ],
+    "language": "sql",
+    "code": "-- PostgreSQL example for a fresh development database.\nCREATE TABLE reservations (\n    workshop_id bigint NOT NULL,\n    seat_no integer NOT NULL CHECK (seat_no > 0),\n    member_id bigint NOT NULL,\n    PRIMARY KEY (workshop_id, seat_no),\n    UNIQUE (workshop_id, member_id)\n);\n\n-- Run the same statement from two sessions with different member IDs.\nINSERT INTO reservations (workshop_id, seat_no, member_id)\nVALUES (17, 4, 81)\nON CONFLICT DO NOTHING\nRETURNING workshop_id, seat_no, member_id;\n\n-- A conflict needs classification using the authenticated member.\nSELECT seat_no FROM reservations\nWHERE workshop_id = 17 AND member_id = 81;",
+    "checks": [
+      "Verify one owner per valid seat and one seat per authenticated member within each workshop.",
+      "Repeat the same reservation after a simulated lost response and inspect both stored rows and notification attempts.",
+      "Exercise a stale browser tab and confirm the losing visitor gets a useful choice without seeing another member’s details.",
+      "Rehearse duplicate resolution, migration timing and the fallback procedure before applying constraints to existing data."
+    ],
+    "faq": [
+      [
+        "Should I rewrite the whole prototype first?",
+        "Keep the working user journey and add a test that reproduces the collision. Fix the storage boundary and its error handling first. Extract additional components when doing so makes a specific behavior easier to test or change."
+      ],
+      [
+        "How would cancellations affect this schema?",
+        "The example stores current reservations only. If cancelled records must remain in the same table, design uniqueness around active rows or separate current ownership from history. Test cancellation and rebooking together before choosing the migration."
+      ],
+      [
+        "Why might two users still see success with a unique constraint?",
+        "The service may treat every completed SQL statement as success. An insert using conflict handling can complete without inserting a row. Check the returned result and the authenticated member’s actual reservation before displaying confirmation."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL constraints",
+        "https://www.postgresql.org/docs/current/ddl-constraints.html"
+      ],
+      [
+        "PostgreSQL INSERT and conflicts",
+        "https://www.postgresql.org/docs/current/sql-insert.html"
+      ]
+    ]
+  }
+]

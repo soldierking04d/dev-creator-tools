@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Reconcile a Stripe payout CSV with orders using SQL | StackCheck</title>
+<meta name="description" content="Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.html">
+<link rel="alternate" type="text/markdown" href="reconcile-stripe-payout-csv-with-orders-sql.md">
+<meta property="og:title" content="Reconcile a Stripe payout CSV with orders using SQL">
+<meta property="og:description" content="Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Reconcile a Stripe payout CSV with orders using SQL",
+  "description": "Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://docs.stripe.com/reports/payout-reconciliation",
+    "https://docs.stripe.com/api/balance_transactions/object",
+    "https://www.postgresql.org/docs/current/queries-table-expressions.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I match a payment by amount and date?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Those fields help narrow a search when references are missing. Two customers can pay the same amount within seconds, so require independent evidence before persisting an order association."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the customer paid in euros but I received dollars?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Compare the settlement amounts in dollars and retain the original euro values separately. Investigate the recorded conversion rate and any conversion fees before attributing a difference to the order."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the report omit a recent sale?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Check the balance transaction availability date, payout membership and report interval. A successful charge may enter a later payout. Keep the movement in clearing until its settlement can be identified."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Reconcile a Stripe payout CSV with orders using SQL</h1><p class="lead">Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>Explain a deposit that looks too small</h2>
+<p>An online store ships two orders for 120 dollars and 80 dollars. The bank receives 169 dollars. The owner expects 200 and asks which order failed. The itemized automatic payout report shows both sales, four dollars in fees on the first, two on the second and a refund of 25 dollars against an older order. Everything in that deposit can be explained without finding a failed payment.</p>
+<p>The bank total is only the first control. A missing refund of 25 dollars and an unrelated missing credit of the same size would cancel in the aggregate. To verify completeness, examine individual balance movements, then compare their combined net amount with the payout and confirm the corresponding bank entry independently.</p>
+<p>Choose one Stripe account, settlement currency and automatic payout ID for the first investigation. A date filter on order creation will miss older adjustments and can include sales whose funds are still pending. Stripe’s payout reconciliation report is designed for automatic payouts. A manual transfer requires a separate reconstruction of available balance activity and the amount selected for withdrawal.</p>
+<h2>Normalize the report before joining orders</h2>
+<p>Download the itemized export with automatic payout ID, balance transaction ID, currency, gross, fee, net and relevant source identifiers. Preserve the original file and a record of its report parameters. Parse CSV fields by header using a CSV reader. A comma inside a quoted description can shift every numeric field in a naive split.</p>
+<p>The report expresses these amounts in major currency units. Parse decimal text exactly, apply the verified scale for that currency and reject any nonintegral result before casting to a minor unit integer. For this dollar example, 116.00 becomes 11,600. Avoid multiplying API amounts by the same factor when they already use minor units. Normalize the fee sign explicitly so the imported convention is gross less fee equals net.</p>
+<p>The query models a normalized CSV and an independently maintained order settlement table for one payout. Each side has exactly one row per balance transaction. The fixture deliberately omits the earlier refund from the local table. Substitute validated staging tables for the two value lists when working with your own export.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">WITH report(tx, gross, fee, net) AS (
+  VALUES (&#x27;sale_a&#x27;,12000,400,11600),
+         (&#x27;sale_b&#x27;, 8000,200, 7800),
+         (&#x27;refund_c&#x27;,-2500,0,-2500)
+), local_moves(tx, order_ref, gross, fee, net) AS (
+  VALUES (&#x27;sale_a&#x27;,&#x27;order_51&#x27;,12000,400,11600),
+         (&#x27;sale_b&#x27;,&#x27;order_52&#x27;, 8000,200, 7800)
+), compared AS (
+  SELECT coalesce(r.tx,l.tx) AS movement, l.order_ref,
+         r.net AS report_net, l.net AS local_net,
+         CASE
+           WHEN r.tx IS NULL THEN &#x27;local only&#x27;
+           WHEN r.gross - r.fee &lt;&gt; r.net THEN &#x27;check CSV signs&#x27;
+           WHEN l.tx IS NULL THEN &#x27;report only&#x27;
+           WHEN (r.gross,r.fee,r.net) IS DISTINCT FROM
+                (l.gross,l.fee,l.net) THEN &#x27;amount mismatch&#x27;
+         END AS issue
+  FROM report r FULL JOIN local_moves l ON l.tx = r.tx
+)
+SELECT * FROM compared WHERE issue IS NOT NULL
+ORDER BY movement;</code></pre></div>
+<h2>Investigate the unmatched refund</h2>
+<p>The result contains a single report-only movement for negative 2,500 cents. Trace its refund reference to the parent charge, then follow the stored charge mapping to the older order. Inspect the refund request history and any fulfillment records before adding the missing settlement entry. The customer may already have received the money. Initiating another refund would duplicate the remedy.</p>
+<p>Once the local movement is recorded, rerun the exception query and compare the total net of 16,900 cents with the payout amount. Verify the actual bank credit separately using the payout reference, bank trace information when available and currency. A report date describes processing activity. Weekends, holidays and bank posting delays can move the deposit into another reporting period.</p>
+<p>If a report row instead represents a reserve adjustment, platform transfer or standalone fee, classify it to the appropriate clearing account. Assigning every movement to the nearest order creates false links and distorts order profitability. Maintain an explicit list of supported categories and keep unfamiliar ones visible for review.</p>
+<h2>Control join cardinality and repeated imports</h2>
+<p>A single charge can pay for several orders. Joining its entire net amount to every order multiplies the payout. Store one movement in the settlement table and a separate allocation table for individual orders. Check that allocated shares sum to the original movement, including any residual cent assigned by the rounding policy. Perform the movement comparison before expanding allocations.</p>
+<p>For repeated downloads, enforce uniqueness on the account, mode and balance transaction reference in the normalized store. Keep import membership separately so overlapping exports can be explained. An identical repeated row is expected. A changed currency, amount or payout assignment under the same reference deserves a comparison with the original file and the processor record.</p>
+<p>Check that the local population was scoped independently. If the local query starts by filtering to IDs present in the CSV, it cannot discover local-only rows. Use a recorded payout assignment or separately retrieved payout membership, and report unresolved assignments in another queue. A clean join means little if the selection logic removed its hardest cases.</p>
+<h2>Verification checklist</h2><ul>
+<li>Reject blank movement identifiers, missing amounts and duplicate keys before comparing totals. Record the original row numbers for every rejected record.</li>
+<li>Add the missing refund to the local fixture and confirm that the exception list clears. Change equal amounts in gross and fee to exercise a mismatch with unchanged net.</li>
+<li>Reconcile each settlement currency independently and retain the bank reference alongside the payout evidence for the completed review.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=reconcile-stripe-payout-csv-with-orders-sql">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I match a payment by amount and date?</h3><p>Those fields help narrow a search when references are missing. Two customers can pay the same amount within seconds, so require independent evidence before persisting an order association.</p>
+<h3>What if the customer paid in euros but I received dollars?</h3><p>Compare the settlement amounts in dollars and retain the original euro values separately. Investigate the recorded conversion rate and any conversion fees before attributing a difference to the order.</p>
+<h3>Why does the report omit a recent sale?</h3><p>Check the balance transaction availability date, payout membership and report interval. A successful charge may enter a later payout. Keep the movement in clearing until its settlement can be identified.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.stripe.com/reports/payout-reconciliation">Stripe payout reconciliation report columns</a></li>
+<li><a href="https://docs.stripe.com/api/balance_transactions/object">Stripe balance transaction fields</a></li>
+<li><a href="https://www.postgresql.org/docs/current/queries-table-expressions.html">PostgreSQL joined tables</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="prevent-ai-credit-wallet-race-conditions-sql.html">Prevent AI credit wallet race conditions with SQL</a></li>
+<li><a href="handle-out-of-order-stripe-webhooks.html">Handle out-of-order Stripe webhooks without rolling back access</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

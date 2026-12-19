@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Record refunds, chargebacks and reversals in an immutable ledger | StackCheck</title>
+<meta name="description" content="Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.html">
+<link rel="alternate" type="text/markdown" href="chargeback-refund-reversal-immutable-ledger.md">
+<meta property="og:title" content="Record refunds, chargebacks and reversals in an immutable ledger">
+<meta property="og:description" content="Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Record refunds, chargebacks and reversals in an immutable ledger",
+  "description": "Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://docs.stripe.com/refunds",
+    "https://docs.stripe.com/disputes/how-disputes-work",
+    "https://docs.stripe.com/api/balance_transactions/object"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does winning automatically return the dispute fee?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Fee treatment can depend on the applicable arrangement. Use the processor’s actual balance activity for the case and record a fee return only when supported by a distinct confirmed amount."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the customer withdraws the dispute?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep tracking the case until the processor reports its resolution and any funds movement can be reconciled. A customer message is useful evidence but insufficient to establish the balance available for payout."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I repair a duplicate historical refund entry?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "First verify that only one external refund occurred. Post a linked compensating transfer against the erroneous local entry and preserve the investigation reference. A bookkeeping correction should never initiate another customer refund."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Record refunds, chargebacks and reversals in an immutable ledger</h1><p class="lead">Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>Reconstruct the cash movements before changing an order</h2>
+<p>A merchant collects 150 dollars for a workshop and later refunds 30 for a canceled session. The customer disputes the remaining 120. The processor withdraws that amount and assesses a separate 15 dollar fee. Several weeks later the merchant wins and the processor restores 120. The fee in this example remains charged. Ignoring initial processing fees, the merchant has 105 dollars left.</p>
+<p>An order row with a single status cannot explain this history. Setting it to refunded hides the dispute. Setting it to won hides the earlier refund and makes it easy to assume the full 150 is available. An engineer investigating a missing 45 dollars needs the original movements, the links between them and the specific amounts that returned.</p>
+<p>Start with the processor balance activity for the charge and trace each associated refund, dispute and fee. Record the currency and account on every movement. The example assumes a single dollar balance with no conversion. When settlement currency differs from the customer payment currency, reconcile the two histories separately and retain the conversion details.</p>
+<h2>Represent each movement with its own reference</h2>
+<p>The compact ledger below models every movement as a positive transfer between a debit account and a credit account. Each row therefore represents two equal postings. Processor clearing is an asset in this example. Debits increase it and credits decrease it. The other accounts illustrate how a merchant might track sales, returns, disputed funds and fees. Confirm the appropriate recognition policy for your books.</p>
+<p>The dispute withdrawal moves value from processor clearing into a dispute suspense account while the case is unresolved. The reinstatement moves the same principal back. Its reference points to the withdrawal it offsets. The fee is recorded independently and remains visible after the principal returns. The original collection and refund never change.</p>
+<p>Run the script in a fresh schema. The final query expands every transfer into signed account lines and calculates balances. The clearing result should be 10,500 cents and dispute suspense should be zero. The table models movements for a single account and currency. Add both dimensions to identifiers and foreign keys before using the pattern across merchant accounts.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">CREATE TABLE money_move (
+  movement text PRIMARY KEY,
+  charge_ref text NOT NULL,
+  related_to text REFERENCES money_move(movement),
+  debit text NOT NULL,
+  credit text NOT NULL,
+  cents bigint NOT NULL CHECK (cents &gt; 0),
+  CHECK (debit &lt;&gt; credit),
+  CHECK (related_to IS DISTINCT FROM movement)
+);
+INSERT INTO money_move VALUES
+  (&#x27;sale&#x27;,&#x27;workshop&#x27;,NULL,&#x27;clearing&#x27;,&#x27;sales&#x27;,15000),
+  (&#x27;refund&#x27;,&#x27;workshop&#x27;,&#x27;sale&#x27;,&#x27;returns&#x27;,&#x27;clearing&#x27;,3000),
+  (&#x27;withdrawal&#x27;,&#x27;workshop&#x27;,&#x27;sale&#x27;,&#x27;suspense&#x27;,&#x27;clearing&#x27;,12000),
+  (&#x27;case_fee&#x27;,&#x27;workshop&#x27;,&#x27;withdrawal&#x27;,&#x27;fees&#x27;,&#x27;clearing&#x27;,1500),
+  (&#x27;restored&#x27;,&#x27;workshop&#x27;,&#x27;withdrawal&#x27;,&#x27;clearing&#x27;,&#x27;suspense&#x27;,12000);
+
+WITH lines AS (
+  SELECT charge_ref, debit AS account, cents AS signed_cents
+  FROM money_move
+  UNION ALL
+  SELECT charge_ref, credit, -cents FROM money_move
+)
+SELECT charge_ref, account, sum(signed_cents) AS balance_cents
+FROM lines GROUP BY charge_ref, account
+ORDER BY charge_ref, account;</code></pre></div>
+<h2>Distinguish requested actions from posted money</h2>
+<p>A refund request can remain pending or fail. Keep the requested amount, approval and provider status in an operational record. Recognize actual processor balance movements when confirmed and link them back to that request. If money is removed and later returned following a failure, preserve both movements. A failed status alone does not tell you whether an earlier balance change needs an offset.</p>
+<p>A dispute can also overlap a refund already in flight. Before initiating any further return, inspect the existing refund state, the disputed amount and the processor’s current options for that payment. Flag overlapping exposure for review. A local rule that blindly caps recorded withdrawals at the original sale amount can discard a real processor debit and leave clearing out of balance.</p>
+<p>Use the provider movement identifier to suppress repeated imports. A case identifier alone is too coarse because one case may generate multiple withdrawals, fees and reinstatements. When one processor movement combines several components, store a parent movement and unique component references. Verify that their signed sum agrees with the parent before posting the batch.</p>
+<h2>Close the case without erasing the loss</h2>
+<p>A favorable dispute decision is evidence about the case. Confirm the corresponding balance entry before declaring the money restored. If only 100 dollars returns against a withdrawal of 120, suspense still contains 20 dollars. Determine whether another installment is expected or whether a confirmed loss should be transferred to the designated expense account. Record the decision and supporting evidence.</p>
+<p>Protect the ledger with an application role that can execute an approved posting routine and cannot update, delete or truncate historical entries. The sample foreign key confirms that a linked reference exists. The routine must also validate the original charge, movement type, currency and cumulative amount of corrections. Serialize competing allocations against the same source when enforcing those limits.</p>
+<p>At close, group open suspense balances by case and age. Compare each group with processor activity and the latest case outcome. A zero overall balance can conceal equal unresolved amounts in different cases. Retain the original report alongside corrections so support can explain the timeline without reconstructing it from changing dashboard labels.</p>
+<h2>Verification checklist</h2><ul>
+<li>Replay the reinstatement under the same movement reference. Confirm the primary key blocks a second restoration and the recorded clearing amount remains unchanged.</li>
+<li>Reduce the restored amount to 10,000 cents in a fresh fixture. Expect 2,000 cents in suspense and 8,500 cents in clearing.</li>
+<li>Model a separately confirmed fee return with a new debit to clearing and credit to fees. Verify that the original fee remains available for inspection.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=chargeback-refund-reversal-immutable-ledger">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Does winning automatically return the dispute fee?</h3><p>Fee treatment can depend on the applicable arrangement. Use the processor’s actual balance activity for the case and record a fee return only when supported by a distinct confirmed amount.</p>
+<h3>What if the customer withdraws the dispute?</h3><p>Keep tracking the case until the processor reports its resolution and any funds movement can be reconciled. A customer message is useful evidence but insufficient to establish the balance available for payout.</p>
+<h3>How do I repair a duplicate historical refund entry?</h3><p>First verify that only one external refund occurred. Post a linked compensating transfer against the erroneous local entry and preserve the investigation reference. A bookkeeping correction should never initiate another customer refund.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.stripe.com/refunds">Stripe refund states and failed refunds</a></li>
+<li><a href="https://docs.stripe.com/disputes/how-disputes-work">Stripe dispute lifecycle</a></li>
+<li><a href="https://docs.stripe.com/api/balance_transactions/object">Stripe balance transaction object</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="audit-silent-revenue-leakage-saas-queries.html">SQL queries to audit silent SaaS revenue leakage</a></li>
+<li><a href="stripe-webhook-idempotency-postgresql.html">Stripe webhook idempotency in PostgreSQL</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

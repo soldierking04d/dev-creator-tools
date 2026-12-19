@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>How to remove private video metadata while preserving AI disclosures | StackCheck</title>
+<meta name="description" content="Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.html">
+<link rel="alternate" type="text/markdown" href="ffmpeg-strip-ai-video-metadata-fingerprint.md">
+<meta property="og:title" content="How to remove private video metadata while preserving AI disclosures">
+<meta property="og:description" content="Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How to remove private video metadata while preserving AI disclosures",
+  "description": "Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg.html",
+    "https://ffmpeg.org/ffprobe.html",
+    "https://opensource.contentauthenticity.org/docs/c2patool/",
+    "https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Will clearing a metadata field erase an AI fingerprint?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A text field tells you little about what the pixels, sound or provenance record contain. Keep the original attribution and use editing tools only for authorized privacy corrections."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why did an encoder tag appear in the new copy?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A muxer can write its own identifying tag while creating the container. Check the sensitive value directly and review the new tag against the recipient’s requirements."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I restore a signature by copying its old value?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A signature is bound to what was signed. Ask the issuer to produce a valid derivative through a credential-aware workflow and verify that result before delivery."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>How to remove private video metadata while preserving AI disclosures</h1><p class="lead">Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>Decide what needs to stay</h2>
+<p>A motion designer receives an AI-assisted background animation for a museum installation. The review copy has a comment containing a private project nickname and an internal screening date. The public copy needs the artist credit, the approved title and a clear explanation of how the background was made. Writing down those requirements first changes the task considerably. There is one comment to remove and several things to protect.</p>
+<p>People use “fingerprint” for quite different things. An editable container tag, a visible watermark, a signed statement about origin and a similarity score based on decoded frames serve different purposes. Removing a comment affects one field in a file. It provides no evidence that a platform will treat the work differently. Keep ownership marks and disclosures intact. If you lack permission to edit the master, ask the owner for a delivery copy.</p>
+<h2>Inventory the original before making a copy</h2>
+<p>Work from a duplicate in a restricted folder. Keep the unmodified master, any sidecar files and the creator’s delivery notes together. Examine the format, individual streams and chapters. Look for a global comment, track titles, language codes, rotation data, caption streams and additional audio. The report itself can contain sensitive material, so inspect it locally and keep it out of public issue trackers.</p>
+<p>Ask the creator whether the asset has Content Credentials. Check it with a credential-aware verifier such as c2patool and review the validation result. A plain ffprobe listing cannot establish that a file is unsigned. If credentials exist or the result is uncertain, stop before remuxing. Use a supported editing and signing workflow that records the original as an ingredient, or obtain a corrected derivative from its issuer.</p>
+<p>The example below assumes a verified unsigned MP4 with one picture track, one audio track, no auxiliary assets and a sensitive global comment. Run the inspection separately before proceeding. The edit targets only that named tag. The final inspection becomes the basis of your release decision.</p>
+<div class="snippet"><div class="row"><strong>bash</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example"># Inspect the source and verify provenance separately before editing.
+ffprobe -v error -show_format -show_streams -show_chapters -of json review.mp4
+
+# Only for the approved unsigned copy described above.
+ffmpeg -n -v error -i review.mp4 -map 0 -c copy \
+  -metadata:g comment= public-candidate.mp4
+
+ffprobe -v error -show_format -show_streams -show_chapters \
+  -of json public-candidate.mp4</code></pre></div>
+<h2>Understand what stream copying changes</h2>
+<p>FFmpeg reads the original container and writes a new one. With stream copying, encoded samples can pass through without another lossy encode. The new container can still differ in its timing tables, brands, metadata representation and handling of auxiliary information. A changed file size is unsurprising. Neither a small difference nor identical playback certifies that every required field survived.</p>
+<p>The example maps every input stream so an unsupported stream can raise an error instead of disappearing through automatic selection. If the muxer rejects a data track, identify its purpose. A production camera may carry timecode or information required later in postproduction. Dropping the track simply to finish the command creates a new problem for the next editor. Choose a compatible delivery format with the recipient or return to the originating application.</p>
+<p>For the museum copy, compare the two reports side by side. The private comment should be absent. The artist and title should match their approved spellings. Confirm that the number of audio tracks, language labels, presentation duration and image orientation still make sense. Check captions in a player if the actual project includes them. Missing credit is a reason to withhold the candidate.</p>
+<h2>Follow a comment that survives the edit</h2>
+<p>Suppose a second report still displays the nickname beneath the audio stream. The global tag was cleared successfully, but the editor also named the mix after the project. Identify the stream by its index and language, then confirm the title has no required accessibility or attribution role. Correct that field in the project and export another unsigned review copy. Reinspect both levels before sharing.</p>
+<p>A separate possibility is that the nickname appears only in the player’s library. Some applications cache titles or display the filename. Open the candidate in a second player and check the actual filename before changing more metadata. A subtitle cue or burned-in slate requires an edit to the content itself. Check the opening, tail credits and any attached artwork for details the tag report never sees.</p>
+<h2>Preserve the record of authorship</h2>
+<p>Make a short delivery note listing the original asset identifier, the approved change and the checks performed. Keep the private value out of the note. For a signed derivative, validate the resulting credential chain with the creator and retain the verification record. If the recipient needs further edits, send instructions for maintaining attribution through their own export process.</p>
+<p>Finally, review what the audience will see. A platform may provide a separate AI disclosure control, and TikTok requires labeling for realistic AI-generated images, audio and video. Apply the appropriate disclosure even if a tool also supplies an automatic label. Confirm the visible credit and description in the final preview. Treat any missing label or unexplained change in provenance as a delivery issue that needs resolution.</p>
+<h2>Verification checklist</h2><ul>
+<li>Identify the exact sensitive field and who approved its removal.</li>
+<li>Verify credentials separately and retain the original, its sidecars and required credits.</li>
+<li>Compare the output inventory and preview the actual public description, labels and end credits.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=ffmpeg-strip-ai-video-metadata-fingerprint">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Will clearing a metadata field erase an AI fingerprint?</h3><p>A text field tells you little about what the pixels, sound or provenance record contain. Keep the original attribution and use editing tools only for authorized privacy corrections.</p>
+<h3>Why did an encoder tag appear in the new copy?</h3><p>A muxer can write its own identifying tag while creating the container. Check the sensitive value directly and review the new tag against the recipient’s requirements.</p>
+<h3>Can I restore a signature by copying its old value?</h3><p>A signature is bound to what was signed. Ask the issuer to produce a valid derivative through a credential-aware workflow and verify that result before delivery.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg.html">FFmpeg stream selection, metadata and error handling</a></li>
+<li><a href="https://ffmpeg.org/ffprobe.html">ffprobe options and output formats</a></li>
+<li><a href="https://opensource.contentauthenticity.org/docs/c2patool/">Content Authenticity Initiative verification tool</a></li>
+<li><a href="https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content">TikTok guidance on AI-generated content</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="tiktok-200-view-jail-technical-diagnosis.html">Why your TikTok stalled near 200 views</a></li>
+<li><a href="ffmpeg-loudnorm-14-lufs-shorts-tiktok.html">Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Stateless agents with a write-ahead work log | StackCheck</title>
+<meta name="description" content="Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.html">
+<link rel="alternate" type="text/markdown" href="stateless-multi-agent-wal-memory.md">
+<meta property="og:title" content="Stateless agents with a write-ahead work log">
+<meta property="og:description" content="Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Stateless agents with a write-ahead work log",
+  "description": "Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "AI coding & agent architecture",
+  "citation": [
+    "https://www.sqlite.org/lang_transaction.html",
+    "https://www.sqlite.org/wal.html",
+    "https://www.sqlite.org/lang_returning.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I use a Markdown handoff instead?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For one writer and low-impact tasks, a short file with evidence links may be sufficient. Concurrent claims need a reliable arbitration mechanism. Two writers replacing the same summary can silently lose each other’s decisions."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does a lease guarantee that only one worker runs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Slow workers may continue after a lease expires. Treat the lease as a signal for recovery and use a version check wherever a stale action could change accepted state."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How much history should the next agent load?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Begin with the current job row, the latest accepted evidence and any unresolved intent. Read earlier events only to investigate a mismatch. Keeping history durable does not require copying the entire history into each new session."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
+<h1>Stateless agents with a write-ahead work log</h1><p class="lead">Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.</p>
+<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<h2>A worker disappeared after writing the export</h2>
+<p>Two agents take turns building a regional atlas. The first renders a large archive and then loses its session. The second sees a note saying that rendering had started. Should it build again, publish the existing file or wait? A transcript can tell you what the first worker intended. It cannot establish whether the archive was finished or whether anyone already received it.</p>
+<p>Design the handoff around that uncertainty. Give the job a stable identity, record the intended edition before expensive work begins, and store evidence after each externally observable step. A new worker should be able to answer three questions without the original conversation. Which edition was requested? Which worker still has authority to finish it? What durable evidence exists for the last completed action?</p>
+<p>Two different logs are involved in this example. SQLite’s write-ahead log supports database transactions. The application’s events table records the meaning of a job transition. Enabling the database feature alone cannot tell a future assistant that an atlas was supposed to contain seven regional maps.</p>
+<h2>Claim a version before starting work</h2>
+<p>Use the example with a local SQLite database that supports RETURNING. Setup creates a current-state row and a history table. The claim succeeds only when the observed version and state are still current. If two processes both saw version zero, the first successful transaction moves the job forward. The next update matches nothing. That worker should read the new state before deciding what to do.</p>
+<p>Consume the returned rows before committing. Treat a database exception as a failed attempt, roll back the transaction and do no external work. The changes() check relies on the immediately preceding update on the same connection. Do not insert another write between those statements. In application code you can instead inspect the returned row and insert its event explicitly inside the transaction.</p>
+<p>Keep the transaction short. Commit the intent before starting the renderer. Holding the write lock while producing a large archive would delay every other writer, even one handling a completely different edition.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">-- SQLite. Run the setup once on a local database.
+PRAGMA journal_mode = WAL;
+CREATE TABLE jobs (
+  job TEXT PRIMARY KEY NOT NULL,
+  version INTEGER NOT NULL,
+  state TEXT NOT NULL
+);
+CREATE TABLE events (
+  job TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  PRIMARY KEY (job, version)
+);
+INSERT INTO jobs VALUES (&#x27;atlas&#x27;, 0, &#x27;ready&#x27;);
+
+-- Claim. A second run should return no row from UPDATE.
+BEGIN IMMEDIATE;
+UPDATE jobs SET version = version + 1, state = &#x27;running&#x27;
+ WHERE job = &#x27;atlas&#x27; AND version = 0 AND state = &#x27;ready&#x27;
+ RETURNING job, version;
+INSERT INTO events
+ SELECT job, version, &#x27;intent&#x27;, &#x27;build atlas edition 7&#x27;
+ FROM jobs WHERE job = &#x27;atlas&#x27; AND changes() = 1;
+COMMIT;
+-- Start work only after one returned claim AND successful commit.</code></pre></div>
+<h2>Recover from each possible interruption</h2>
+<p>First simulate a crash after the claim but before rendering. There is an intent event and no candidate archive. A recovery coordinator checks whether the original worker is still alive. If the worker is gone, the coordinator can authorize a replacement by advancing the version and recording the takeover. The sample deliberately leaves that policy to the application.</p>
+<p>Next, interrupt the worker during rendering. Write candidates under a name containing the job and attempt version. A replacement can then distinguish a partial file from an accepted release. Open the candidate with the real archive reader, verify the expected map list and compare its source edition with the job. File size alone cannot prove that every region was included.</p>
+<p>The difficult case comes after delivery but before recording the receipt. Look up the release by a stable delivery identifier at the destination. If the destination confirms the same edition, record the receipt and skip redelivery. If it cannot answer, mark delivery uncertain and route it for reconciliation. Repeating an irreversible effect on the strength of an expired timer can produce duplicates.</p>
+<h2>Fence off a worker that comes back late</h2>
+<p>A delayed first worker can resume after the replacement has already finished. Require every completion update to match the version granted at claim time and the expected running state. Insert the matching completion event in the same transaction. An update affecting zero rows means the result is stale. Keep the candidate separate for inspection and leave the accepted edition alone.</p>
+<p>That database guard protects database state. An old process with direct permission to overwrite the public archive can still cause damage. Give renderers permission to create versioned candidates only. Let a single publisher verify the accepted version and use a destination that supports conditional publication or deduplication.</p>
+<p>If the local database reports contention, inspect transaction duration and retry busy claims with a bounded delay. For workers on separate hosts, move coordination behind an appropriate service. SQLite’s WAL mode depends on shared memory and is unsuitable for coordinating machines through an ordinary network file share.</p>
+<h2>Verification checklist</h2><ul>
+<li>Open two connections and confirm that exactly one can claim the same ready version.</li>
+<li>Interrupt rendering and verify that an incomplete candidate never appears as an accepted edition.</li>
+<li>Resume an obsolete worker and make sure its completion update affects zero rows.</li>
+<li>Remove the simulated delivery receipt and check that recovery reconciles before sending anything again.</li>
+</ul>
+<aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=stateless-multi-agent-wal-memory">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I use a Markdown handoff instead?</h3><p>For one writer and low-impact tasks, a short file with evidence links may be sufficient. Concurrent claims need a reliable arbitration mechanism. Two writers replacing the same summary can silently lose each other’s decisions.</p>
+<h3>Does a lease guarantee that only one worker runs?</h3><p>No. Slow workers may continue after a lease expires. Treat the lease as a signal for recovery and use a version check wherever a stale action could change accepted state.</p>
+<h3>How much history should the next agent load?</h3><p>Begin with the current job row, the latest accepted evidence and any unresolved intent. Read earlier events only to investigate a mismatch. Keeping history durable does not require copying the entire history into each new session.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://www.sqlite.org/lang_transaction.html">SQLite transactions</a></li>
+<li><a href="https://www.sqlite.org/wal.html">SQLite write-ahead logging</a></li>
+<li><a href="https://www.sqlite.org/lang_returning.html">SQLite RETURNING</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="cursor-rules-minimal-diff-discipline.html">Cursor rules for smaller, easier-to-review diffs</a></li>
+<li><a href="agents-md-codex-claude-shared-config.html">Share AGENTS.md between Codex and Claude Code</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://soldierking04d.github.io/dev-creator-tools/sitemap.xml

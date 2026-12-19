@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>A pre-completion test gate for coding agents | StackCheck</title>
+<meta name="description" content="Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html">
+<link rel="alternate" type="text/markdown" href="ai-agent-pre-completion-test-gate.md">
+<meta property="og:title" content="A pre-completion test gate for coding agents">
+<meta property="og:description" content="Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "A pre-completion test gate for coding agents",
+  "description": "Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "AI coding & agent architecture",
+  "citation": [
+    "https://docs.pytest.org/en/stable/reference/exit-codes.html",
+    "https://docs.pytest.org/en/stable/how-to/output.html",
+    "https://docs.python.org/3/library/subprocess.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "What if the test is parameterized?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The sample deliberately expects one exact case name. For a parameterized test, define the expected case identifiers and compare them with every reported result. Reject missing, skipped or unexpected cases according to the project’s policy."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should a flaky test be retried automatically?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep the first failure visible. A controlled retry can help diagnose an unstable dependency, but replacing the original outcome with the last green run hides uncertainty. Investigate the cause before using that check as a reliable gate."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can the agent mark the task complete when CI is unavailable?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It can accurately report that the patch is ready for verification and list local checks that passed. Leave any required remote result pending. This distinction lets the next person resume without guessing which environments were exercised."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
+<h1>A pre-completion test gate for coding agents</h1><p class="lead">Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.</p>
+<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<h2>A successful command can prove too little</h2>
+<p>A command-line exporter produces an empty file whenever a date filter matches no records. A downstream spreadsheet expects a header even when there are no data rows. The patch moves header generation above the record loop. The assistant runs the unit suite and reports success. On a clean machine, the exported file is still empty.</p>
+<p>Inspect the tests before changing the implementation again. In this example the unit suite exercises a serializer directly. The command has an earlier shortcut that creates an empty file and returns before constructing that serializer. A second problem hides the missing coverage. The command tests are skipped whenever an optional fixture is unavailable. A green process exit did not establish that the relevant behavior ran.</p>
+<p>Define completion as a claim with an observable witness. The installed command must create a file containing exactly the expected column names, in order, when the filter matches nothing. The process must also exit successfully. Those requirements specify what a focused regression should observe, independent of how the exporter is organized internally.</p>
+<h2>Require evidence from one named test</h2>
+<p>Write a test called test_empty_export_keeps_header in tests/test_cli.py. Give it an isolated output directory and a tiny input whose records all fall outside the filter. Run the public command using the same entry point a user invokes. Parse the output with a CSV reader and compare the resulting rows with a single expected header row. This catches both an empty file and an accidental blank data row.</p>
+<p>The wrapper below runs that one unparameterized pytest test and requests a fresh JUnit XML report. It checks the process status, the selected case and the outcome reported for that case. Use the script from the repository root with the project’s Python environment. Adapt the node identifier to the actual regression before adopting it.</p>
+<p>A temporary report directory prevents a previous success from satisfying the next run. Explicit checks remain active even when Python assertions are optimized away in the wrapper. The short timeout is a sample for a local command. Choose a value based on observed duration in the environment where the check will run.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">from pathlib import Path
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
+import subprocess
+import sys
+
+target = &quot;tests/test_cli.py::test_empty_export_keeps_header&quot;
+with TemporaryDirectory() as tmp:
+    report = Path(tmp) / &quot;result.xml&quot;
+    try:
+        run = subprocess.run(
+            [sys.executable, &quot;-m&quot;, &quot;pytest&quot;, &quot;-q&quot;, target,
+             &quot;--junitxml&quot;, str(report)], timeout=90
+        )
+    except subprocess.TimeoutExpired:
+        sys.exit(&quot;BLOCKED: regression timed out&quot;)
+    if run.returncode != 0:
+        sys.exit(f&quot;BLOCKED: pytest returned {run.returncode}&quot;)
+    if not report.is_file():
+        sys.exit(&quot;BLOCKED: missing test report&quot;)
+    cases = ElementTree.parse(report).findall(&quot;.//testcase&quot;)
+    if len(cases) != 1 or cases[0].get(&quot;name&quot;) != target.split(&quot;::&quot;)[-1]:
+        sys.exit(&quot;BLOCKED: unexpected selection&quot;)
+    if any(cases[0].find(tag) is not None for tag in (&quot;skipped&quot;, &quot;error&quot;, &quot;failure&quot;)):
+        sys.exit(&quot;BLOCKED: regression did not pass&quot;)
+print(&quot;PASS: empty export regression&quot;)</code></pre></div>
+<h2>Prove that the gate can fail</h2>
+<p>Run the new regression against the old command in a disposable checkout. It should fail on the missing header. If it fails because the executable cannot be located, repair the test environment and repeat. A setup error demonstrates that the gate blocks work, but it provides no evidence that the test detects this specific defect.</p>
+<p>Now run the repaired command. Inspect the output once yourself to verify the expected columns and delimiter. Then mark the test skipped temporarily in a disposable copy. The wrapper should reject the skip even if pytest exits successfully. Try a misspelled node identifier as well. A collection failure must block the completion claim.</p>
+<p>Finally, add an ordinary export with one matching record to the broader test suite. Moving a header write into the command can accidentally leave another header write inside the serializer. A file containing only a header would pass the focused check even though every populated export now contains two. This neighboring case tests a distinct risk introduced by the repair.</p>
+<h2>Connect the result to the right revision</h2>
+<p>Run the focused gate after the last relevant edit. If the agent changes the command or the fixture afterward, the previous evidence is stale. In continuous integration, attach the report to the tested revision and identify the environment that built the executable. A report for a different package installation can look perfectly convincing while exercising yesterday’s code.</p>
+<p>Keep separate outcomes for a product failure and an unavailable environment. Both block a passing claim. They require different follow-up work. An assertion showing the wrong column order belongs with the implementation. A missing optional dependency belongs with environment setup. Report the observed reason and identify which checks remain outstanding.</p>
+<p>Use the focused result alongside other required checks. A single passing example says little about supported operating systems, encoding behavior or very large files. Select broader checks from the affected surface and avoid expanding the final claim beyond the evidence available for that revision.</p>
+<h2>Verification checklist</h2><ul>
+<li>Observe the original defect through the public command before treating the regression as a reliable signal.</li>
+<li>Force a skipped test and an invalid selection, then confirm that neither can produce a passing gate.</li>
+<li>Verify that a populated export still contains exactly one header and the expected data records.</li>
+<li>Associate the final result with the tested revision, interpreter and executable source.</li>
+</ul>
+<aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=ai-agent-pre-completion-test-gate">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>What if the test is parameterized?</h3><p>The sample deliberately expects one exact case name. For a parameterized test, define the expected case identifiers and compare them with every reported result. Reject missing, skipped or unexpected cases according to the project’s policy.</p>
+<h3>Should a flaky test be retried automatically?</h3><p>Keep the first failure visible. A controlled retry can help diagnose an unstable dependency, but replacing the original outcome with the last green run hides uncertainty. Investigate the cause before using that check as a reliable gate.</p>
+<h3>Can the agent mark the task complete when CI is unavailable?</h3><p>It can accurately report that the patch is ready for verification and list local checks that passed. Leave any required remote result pending. This distinction lets the next person resume without guessing which environments were exercised.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.pytest.org/en/stable/reference/exit-codes.html">pytest exit status reference</a></li>
+<li><a href="https://docs.pytest.org/en/stable/how-to/output.html">pytest XML reporting</a></li>
+<li><a href="https://docs.python.org/3/library/subprocess.html">Python subprocess execution</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="mcp-server-token-cost-circuit-breaker.html">Build a token budget for noisy MCP tools</a></li>
+<li><a href="vibe-coding-production-refactor-checklist.html">A production refactor checklist for a vibe-coded app</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>StackCheck — Zero-Upload Browser Diagnostic Tools</title>
+<meta name="description" content="Audit CLAUDE.md rules, check short video exports and reconcile Stripe CSVs. Three free tools for AI engineers and video creators. All processing stays in your browser.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/">
+<meta property="og:title" content="StackCheck — Zero-Upload Browser Diagnostic Tools">
+<meta property="og:description" content="Run an agent audit, video preflight or ledger comparison locally in your browser.">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%223%22%3E%0A%20%20%3Cpath%20d%3D%22m2%2022%2016%209%2016-9%22%20stroke%3D%22%23487cff%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m2%2015%2016%209%2016-9%22%20stroke%3D%22%23649aff%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M2%209%2018%201l16%208-16%209z%22%20fill%3D%22%2375adff%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m2%209%2016%209V9z%22%20fill%3D%22%233168ff%22%2F%3E%0A%3C%2Fsvg%3E%0A">
+<link rel="stylesheet" href="styles.css">
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="guides/index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main class="wrap">
+<div class="hero">
+<h1>Zero-Upload Browser Diagnostic Tools<br><span>for AI Engineers &amp; Video Creators</span></h1>
+<p>Paste locally, get an instant red/green engineering audit in 3 seconds, zero server upload.</p>
+</div>
+<noscript>Enable JavaScript for local analysis or read the <a href="guides/index.html">engineering guides</a>.</noscript>
+<div class="switcher">
+<div role="tablist" aria-label="Diagnostic tools">
+<a role="tab" id="tab-agent" aria-controls="panel-agent" href="#agent-auditor"><i data-icon="terminal"></i>Agent Auditor</a>
+<a role="tab" id="tab-video" aria-controls="panel-video" href="#video-preflight"><i data-icon="video"></i>Video Preflight</a>
+<a role="tab" id="tab-ledger" aria-controls="panel-ledger" href="#ledger-reconciler"><i data-icon="database"></i>Ledger Reconciler</a>
+</div><span class="privacy"><i data-icon="shield"></i>100% client-side</span>
+</div>
+<section role="tabpanel" aria-labelledby="tab-agent" id="panel-agent">
+<h2 class="sr">CLAUDE.md / AGENTS.md Anti-Slop &amp; &lt;3KB WAL Token-Burn Auditor</h2>
+<div class="grid">
+<div class="card editor">
+<div class="row"><h3><i data-icon="file"></i><label for="rules">Agent rules</label></h3><button class="quiet" id="clear"><i data-icon="trash"></i>Clear</button></div>
+<p>Paste your CLAUDE.md, AGENTS.md or .cursorrules below.</p>
+<div class="codebox">
+<div class="lines" aria-hidden="true"><div id="numbers"></div></div>
+<textarea id="rules" autocapitalize="off" autocomplete="off" spellcheck="false" wrap="off" placeholder="# Paste your agent instructions here"></textarea>
+<div class="status"><span id="docState">Sample</span><span id="size"></span></div>
+</div>
+<div class="actions"><button id="bloat"><i data-icon="layers"></i>Load Bloated 9KB Sample</button><button id="clean"><i data-icon="spark"></i>Load Clean &lt;3KB Sample</button></div>
+</div>
+<div class="card results" id="agentResults">
+<div class="row"><h3><i data-icon="pulse"></i>Audit results</h3><span class="live">Live</span></div>
+<div class="summary" aria-live="polite"></div>
+<div class="checks"></div>
+</div>
+</div>
+<aside class="offer"><i data-icon="box"></i><div><h3>Grab the Battle-Tested Starter ($0+ Free Download) or Complete Multi-Agent WAL Kit ($19)</h3><p>Reusable rules, checkpoint templates and handoff protocols for coding agents.</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=anti_slop_wal">Get the kit on Gumroad <i data-icon="external"></i></a></aside>
+<div class="card extra"><h3><i data-icon="spark"></i>Your &lt;3KB starter</h3><p>Copy or download each file. Review it alongside your project rules before merging.</p>
+<div class="pair" id="starter"></div>
+<details><summary>How the audit works</summary><p>Each of six checks has equal weight. We look for instructions in plain English. Review the highlighted gaps manually. The scanner cannot prove enforcement. Estimated waste per 50 turns is 50 × ceil(max(0, UTF-8 bytes − 3,071) ÷ 4), assuming a full reread each turn. Tokenization, caching and billing vary.</p></details></div>
+</section>
+<section role="tabpanel" aria-labelledby="tab-video" id="panel-video" hidden>
+<h2 class="sr">Short-Video 0-3s Hook, Retention &amp; 200-View-Jail Preflight Scorer</h2>
+<div class="grid">
+<div class="card">
+<h3><i data-icon="video"></i>Short-video preflight</h3>
+<p>Check your opening line and export settings before publishing.</p>
+<div id="video" class="fields" spellcheck="false">
+<label>Platform<select id="platform"><option>TikTok</option><option>YouTube Shorts</option><option>Reels</option><option>XHS</option></select></label>
+<label>Duration (sec)<input id="duration" type="number" min="0" step="any"></label>
+<label class="wide">Video title / caption<input id="caption" maxlength="4000"></label>
+<label class="wide">First 3 seconds · spoken hook<input id="hook" maxlength="500"></label>
+<label>Resolution<select id="resolution"><option>1080x1920</option><option>720x1280</option><option>1440x2560</option><option>2160x3840</option><option>1080x1080</option><option>1920x1080</option><option>540x960</option></select></label>
+<label>FPS<input id="fps" type="number" min="0" step="any"></label>
+<label>Video bitrate (kbps)<input id="bitrate" type="number" min="0" step="any"></label>
+<label>Loudness (LUFS)<input id="lufs" type="number" step="any"></label>
+<label class="wide">Upload environment<select id="environment"><option>Mobile Native SIM</option><option>Desktop Web + Datacenter VPN</option><option>Desktop Web</option></select></label>
+</div>
+<div class="actions"><button id="poor">Load 0-View Sandbox Sample</button><button id="good">Load 100/100 Viral Sample</button></div></div>
+<div class="card results" id="videoResults"><div class="row"><h3><i data-icon="pulse"></i>Preflight score</h3><span class="live">Live</span></div>
+<div class="summary" aria-live="polite"></div><div id="blocker" role="status" hidden></div><div class="checks"></div><p>These are editorial and export heuristics. No score predicts reach, a “200-view jail” or a platform restriction.</p></div>
+</div>
+<aside class="offer"><i data-icon="box"></i><div><h3>ShortForge CLI · $29</h3><p>Batch-check exports and break down opening hooks.</p>
+<a href="https://github.com/soldierking04d/shortforge-video-preflight?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=shortforge_cli">Free Open-Source Lite Script on GitHub</a></div>
+<div class="actions"><a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=shortforge_cli">Gumroad · $29</a><a class="button" href="https://payhip.com/b/Txd4y?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=shortforge_cli">Payhip · $29</a></div></aside>
+<div class="card extra"><h3><i data-icon="terminal"></i>FFmpeg clean export</h3><p>For SDR sources with audio and FFmpeg 8 or newer. Fit inside a portrait canvas with padding, normalize toward −14 LUFS and verify the encoded file. Review framing and keep the original.</p><div id="command"></div></div>
+</section>
+<section role="tabpanel" aria-labelledby="tab-ledger" id="panel-ledger" hidden>
+<h2 class="sr">Zero-Upload Stripe / Payout CSV vs Order Ledger Diff Reconciler</h2>
+<div class="card"><div class="row"><h3><i data-icon="database"></i>Stripe / payout CSV vs order ledger</h3><span class="privacy"><i data-icon="shield"></i>100% Local JS — Zero Network Upload</span></div>
+<p>Paste USD rows with headers. Match on charge_id, with one payment per order. Load the sample to see the expected format.</p>
+<div class="pair csv"><label>Gateway payout / charge CSV<textarea id="gateway" spellcheck="false" autocomplete="off" wrap="off"></textarea></label>
+<label>Internal database order / credit ledger CSV<textarea id="orders" spellcheck="false" autocomplete="off" wrap="off"></textarea></label></div>
+<div class="actions"><button id="seed"><i data-icon="layers"></i>Load Seeded 5-Defect Production Sample</button><button id="empty">Clear both</button></div>
+<details><summary>CSV fields and calculation rules</summary>
+<p>Use gateway columns <code>charge_id,amount_cents,fee_cents,net_cents,status</code> and ledger columns <code>order_id,charge_id,amount_cents,fee_cents,net_cents,status,balance,expected_balance</code>. The two balance columns may both be omitted. Include each order’s actual and independently calculated closing credit count to enable drift checks. An optional currency column must be USD. For charge exports in dollars, use <code>id,Amount,Fee,Currency,Status</code> with optional <code>Net</code> and <code>Amount Refunded</code>. Use a decimal point without currency symbols or grouping. If Net is absent, the tool computes gross less fees. Only supply a charge ID, never an aggregate payout ID.</p>
+<p>Remove personal details before pasting. Gateway paid states are paid, succeeded or captured. Other accepted states are refunded, unpaid, failed, pending, canceled and disputed. Ledger delivery states are fulfilled, credited, completed or paid. Other states are pending, canceled, failed and refunded. Use nonnegative gross and fee magnitudes. Exclude partial captures, split orders and partial refunds.</p>
+<p>Volume counts the first paid row per charge. At-risk revenue sums a single largest exposure per charge, using gross for missing, unpaid or duplicate records and the largest absolute difference for settlement errors. Credit counts have no assumed dollar value. The result is an investigation estimate. Confirm exceptions before changing any records.</p></details></div>
+<div class="card extra"><h3><i data-icon="pulse"></i>Reconciliation report</h3><div id="report" aria-live="polite"></div></div>
+<aside class="offer"><i data-icon="box"></i><div><h3>Production Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing Kit · $99</h3><a href="https://github.com/soldierking04d/postgres-ledger-audit?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=postgres_ledger">Free 12 Read-Only Audit SQLs on GitHub</a></div>
+<div class="actions"><a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=postgres_ledger">Gumroad · $99</a><a class="button" href="https://payhip.com/b/WAU0Z?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=postgres_ledger">Payhip · $99</a></div></aside>
+<div class="card extra"><h3><i data-icon="terminal"></i>SQL fix preview</h3><p>Read-only PostgreSQL checks for normalized staging tables. Investigate the cause and plan corrections separately.</p><div id="sql"></div></div>
+</section>
+</main>
+<footer class="wrap"><a href="guides/index.html">24 engineering guides</a><a href="https://soldierking8.gumroad.com/l/rsnbrb?utm_source=gh_pages&amp;utm_medium=footer_catalog&amp;utm_campaign=gis_atlas">1934–1936 · 16× 4K Historical GIS Atlas · $9.90</a><a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -1,0 +1,446 @@
+[
+  {
+    "slug": "stripe-webhook-idempotency-postgresql",
+    "title": "Stripe webhook idempotency in PostgreSQL",
+    "description": "Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.",
+    "sections": [
+      [
+        "Why a single invoice produced two credit grants",
+        "A design studio buys a monthly allowance of 400 exports. Its dashboard shows 800 after renewal. The payment processor shows a single invoice and the correct charge. An engineer compares the two successful database commits and sees the same invoice ID, two different worker IDs and a gap of eleven seconds. Refunding the payment would create a second incident. The duplicate is in the entitlement service.\n\nStart with the identifiers attached to each grant. If both carry the same Stripe event ID, a repeated delivery or queue retry passed through the handler. If the IDs differ, follow each event to the economic action it represents. Two routes in the application might both award the same allowance. Each route can have a perfect record of handling every event once and still issue two grants.\n\nFor this product one eligible renewal invoice buys exactly one allowance. That rule determines the second unique key. A product offering several independent plans per invoice should identify each qualifying line or service period separately. Decide that scope before designing the insert."
+      ],
+      [
+        "Commit the receipt and queue entry together",
+        "Verify the signature against the raw request body with the appropriate endpoint secret before trusting identifiers. Resolve the owning account from verified context, distinguish test from live data, and validate the event type. The example uses a synthetic test account. A production handler supplies bound values from the verified event and records enough information to retrieve the invoice later.\n\nThe first statement after table creation inserts the receipt and queues the new work in a single operation. A repeated receipt produces no returned row, so nothing flows into the queue. Wait for the transaction to commit before returning a successful HTTP response. If persistence fails, leave delivery eligible for retry. Keep invoice lookups and expensive downstream calls outside the request.\n\nThe separate grant table is the authoritative local list of awards. Its key represents the product rule. The worker example assumes that a trusted lookup has already established eligibility and the amount. Use this example in a fresh schema and run the two operations again to observe the different conflict boundaries."
+      ],
+      [
+        "Read a conflict before marking work complete",
+        "A worker retrieves the invoice in the correct Stripe account, checks the customer mapping and paid status, and maps the applicable price to the allowance promised at purchase. Persist the customer and pricing decision alongside the grant in a real implementation. Treat unmatched prices and missing account mappings as explicit review cases. A default allowance can turn a catalog migration into a costly mass grant.\n\nIf the grant insert returns no row, read the existing grant in a subsequent statement under Read Committed. Compare its beneficiary, amount and reason against the intended action. An exact match completes the job. A disagreement needs investigation. Record that outcome and the queue transition in the same transaction as the insert. The example leaves the queue entry intact so you can inspect it during replay.\n\nA worker can die after committing a grant but before acknowledging a broker message. On redelivery the grant key still exists. If another service must apply the award, write an outbox record with the grant in the same transaction and pass a stable operation identifier to that service. Each consumer needs a durable way to recognize its own completed work."
+      ],
+      [
+        "Recover an invoice without deleting evidence",
+        "During an incident, group grants by account, mode and invoice, then inspect the receipt history and queue state for the affected group. A receipt without a job can indicate that an earlier implementation committed those writes separately. A job without a grant can represent an ineligible invoice, a worker failure or a lookup still in progress. Distinguish these outcomes before replaying anything.\n\nRepair a missing job from a verified receipt through an audited recovery path. Replaying the original HTTP request alone will hit the receipt constraint and skip the queue insert. If an extra grant already exists in a legacy table, record a compensating adjustment linked to that grant and account for any exports already consumed. Preserve the original records for support.\n\nTrack the age of the oldest unresolved eligible invoice alongside duplicate receipt counts. A burst of duplicates during a service restart may be harmless. A single old paid invoice with no award represents a customer waiting for something they purchased."
+      ]
+    ],
+    "code": "CREATE TABLE stripe_receipt (\n  account_ref text, live boolean, event_ref text,\n  invoice_ref text NOT NULL,\n  received_at timestamptz NOT NULL DEFAULT now(),\n  PRIMARY KEY (account_ref, live, event_ref)\n);\nCREATE TABLE award_job (\n  account_ref text, live boolean, event_ref text,\n  PRIMARY KEY (account_ref, live, event_ref),\n  FOREIGN KEY (account_ref, live, event_ref)\n    REFERENCES stripe_receipt\n);\nCREATE TABLE export_grant (\n  account_ref text, live boolean, invoice_ref text,\n  exports integer NOT NULL CHECK (exports > 0),\n  PRIMARY KEY (account_ref, live, invoice_ref)\n);\n\nWITH fresh AS (\n  INSERT INTO stripe_receipt\n    (account_ref, live, event_ref, invoice_ref)\n  VALUES ('studio', false, 'event_7', 'invoice_12')\n  ON CONFLICT DO NOTHING\n  RETURNING account_ref, live, event_ref\n)\nINSERT INTO award_job SELECT * FROM fresh\nRETURNING *;\n\n-- Worker, after checking the invoice and plan\nINSERT INTO export_grant VALUES ('studio', false, 'invoice_12', 400)\nON CONFLICT DO NOTHING\nRETURNING *;",
+    "checks": [
+      "Submit the same verified event concurrently from two sessions. Confirm that one receipt and one pending job remain after both commits.",
+      "Change only the event reference and repeat the worker operation. Expect two receipts and exactly 400 exports in total.",
+      "Interrupt processing after the receipt commit. Verify that a restarted worker discovers the pending invoice without another webhook delivery."
+    ],
+    "faq": [
+      [
+        "Can I use the Stripe API idempotency key here?",
+        "An outbound request key helps Stripe recognize a repeated API operation. Your webhook endpoint still needs its own durable receipt and your application needs a rule for uniquely identifying each award."
+      ],
+      [
+        "Should I keep complete webhook payloads forever?",
+        "Keep the fields required for replay and investigation under an explicit retention policy. Restrict access to any retained payloads and preserve business identifiers for as long as duplicate grants remain possible."
+      ],
+      [
+        "What if a customer pays two invoices on the same day?",
+        "Two qualifying invoices create two awards under this policy. If the contract caps exports per calendar month, use a separately enforced customer and period key and define the applicable timezone."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe webhook delivery and duplicate handling",
+        "https://docs.stripe.com/webhooks"
+      ],
+      [
+        "PostgreSQL INSERT and ON CONFLICT",
+        "https://www.postgresql.org/docs/current/sql-insert.html"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "double-entry-ledger-schema-postgresql",
+    "title": "A double-entry ledger schema for PostgreSQL",
+    "description": "Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.",
+    "sections": [
+      [
+        "Follow the missing three dollars",
+        "A marketplace collects 100 dollars for a seller. The processor retains three dollars and increases the platform balance by 97. The seller agreement makes the platform responsible for the fee, so the seller is still owed 100. A transfer table with a single amount forces a choice between what the seller earned and what the platform received. Either choice leaves one report unexplained.\n\nRecord the collection as one journal with three lines. Using positive numbers for debits and negative numbers for credits, debit processor clearing by 9,700 cents, debit processing expense by 300 and credit seller payable by 10,000. The signed total is zero. A later bank deposit moves value from clearing to cash in another journal. The deposit has no effect on seller payable.\n\nThis example assumes one legal entity, one currency per journal and a fixed interpretation of the seller agreement. Different contracts can change which accounts absorb fees. Write down the economic explanation for each line and review it with the person responsible for the books before adopting an account mapping."
+      ],
+      [
+        "Put the invariant at the transaction boundary",
+        "Each posting knows its journal, account, currency and signed amount. Two composite foreign keys force the currency to agree with both parent records. Repeating the currency on the posting gives the database a straightforward way to reject a dollar posting against a euro account. A unique external reference protects the journal against accidental replay.\n\nA row check can reject zero amounts. Balance depends on every line, including lines that have yet to arrive during a transaction. The deferred constraint trigger below reads the completed journal at commit. A second trigger on header creation catches empty journals. Both assume an append-only application role that cannot update, delete or truncate these tables.\n\nRun the script as a schema owner in an isolated database. The sample deliberately separates the insertion of the header from the insertion of its lines. Turn off any client behavior that commits each statement independently inside an explicit transaction."
+      ],
+      [
+        "Keep a balanced journal closed",
+        "The example enforces balance for inserts. By itself it allows a later pair of balanced lines to be added to an existing journal. If a journal must be permanently sealed, expose a posting function that always creates a new header, accepts all lines together and rejects an existing reference. Revoke direct writes from ordinary application roles. Grant only the execution privileges needed for that function and secure its object lookup path.\n\nA unique reference also deserves a content comparison. If the same collection arrives with a fee of 350 cents on retry, treating the conflict as success hides a material discrepancy. Compare the incoming normalized lines with the recorded set and retain the mismatch for review. A confirmed fee correction belongs in a new journal with its own source reference.\n\nDeferred row triggers may scan a large journal repeatedly. The primary key beginning with the journal reference helps those scans, but the work still increases rapidly with line count. Benchmark representative settlements before loading an entire month into one header. Small journals per source movement often make investigations easier too."
+      ],
+      [
+        "Trace balances back to their sources",
+        "Sum signed postings by account and currency to produce a trial balance. In this convention the liability appears as negative 10,000. A seller dashboard can display a positive amount owed by reversing that sign at presentation time. Keep the original accounting convention consistent across exports so the totals can be reconstructed without guessing which screen generated each number.\n\nA balanced journal can still describe the wrong seller or duplicate a real payment under a new reference. Compare clearing movements to external statements and reconcile liabilities to the seller subledger. For the example, a bank deposit of 9,700 cents should clear the processor asset while leaving the seller liability untouched. If the liability falls when the deposit arrives, inspect the destination account mapping.\n\nFor historical reports, add both economic effective time and database recording time. An adjustment entered today for an earlier period changes a restated balance. Retaining both timestamps lets a reviewer reconstruct what operators actually knew when they closed that period."
+      ]
+    ],
+    "code": "CREATE TABLE book_account (\n  account text, currency text,\n  PRIMARY KEY (account, currency)\n);\nCREATE TABLE journal (\n  ref text PRIMARY KEY,\n  currency text NOT NULL,\n  UNIQUE (ref, currency)\n);\nCREATE TABLE posting (\n  ref text, line integer, currency text NOT NULL,\n  account text NOT NULL, cents bigint NOT NULL CHECK (cents <> 0),\n  PRIMARY KEY (ref, line),\n  FOREIGN KEY (ref, currency) REFERENCES journal (ref, currency),\n  FOREIGN KEY (account, currency) REFERENCES book_account\n);\nCREATE FUNCTION check_balance() RETURNS trigger\nLANGUAGE plpgsql AS $$\nBEGIN\n  IF (SELECT count(*) < 2 OR sum(cents) <> 0\n      FROM posting WHERE ref = NEW.ref) THEN\n    RAISE EXCEPTION 'Unbalanced journal %', NEW.ref;\n  END IF;\n  RETURN NULL;\nEND;\n$$;\nCREATE CONSTRAINT TRIGGER check_header AFTER INSERT ON journal\n  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW\n  EXECUTE FUNCTION check_balance();\nCREATE CONSTRAINT TRIGGER check_line AFTER INSERT ON posting\n  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW\n  EXECUTE FUNCTION check_balance();\n\nBEGIN;\nINSERT INTO book_account VALUES\n  ('clearing','USD'), ('expense','USD'), ('seller','USD');\nINSERT INTO journal VALUES ('collection_8','USD');\nINSERT INTO posting VALUES\n  ('collection_8',1,'USD','clearing',9700),\n  ('collection_8',2,'USD','expense',300),\n  ('collection_8',3,'USD','seller',-10000);\nCOMMIT;",
+    "checks": [
+      "Remove the expense line in a fresh run. The commit should fail and leave no partial collection in the database.",
+      "Attempt a posting against the same account name in an unregistered currency. Confirm that the foreign key rejects it immediately.",
+      "Connect with the application role and verify that updates, deletes, truncation and direct additions to sealed journals all fail."
+    ],
+    "faq": [
+      [
+        "Why store signed amounts instead of debit and credit columns?",
+        "A signed amount makes summation simple and prevents a line from containing both sides. Two columns also work if a constraint requires exactly one positive side and the other side to be zero."
+      ],
+      [
+        "Can one journal record a foreign exchange conversion?",
+        "This design uses a separate balanced journal for each currency. Link the journals with a conversion reference and retain the agreed rate, fee and rounding details. Never add nominal amounts across currencies."
+      ],
+      [
+        "How do I correct a posting to the wrong seller?",
+        "Record a linked correction that removes the obligation from the incorrect payable account and establishes it on the correct one. Check for prior disbursements before allowing either seller to withdraw funds."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL constraints and foreign keys",
+        "https://www.postgresql.org/docs/current/ddl-constraints.html"
+      ],
+      [
+        "PostgreSQL deferred constraint triggers",
+        "https://www.postgresql.org/docs/current/sql-createtrigger.html"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "prevent-ai-credit-wallet-race-conditions-sql",
+    "title": "Prevent AI credit wallet race conditions with SQL",
+    "description": "Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.",
+    "sections": [
+      [
+        "Reproduce the overspend with two browser tabs",
+        "An illustration service offers a team 100 rendering credits. Two designers submit different jobs costing up to 70 credits each. Both API workers read 100 available, approve their jobs and send work to the renderer. A minute later the service has promised 140 credits and only collected enough for 100.\n\nLook at the balance after both handlers finish. A value of 30 suggests that each handler wrote its independently calculated answer over the previous one. A value of negative 40 suggests that both deductions were applied after a separate availability check. These symptoms have different arithmetic but the same cause. The decision to admit a job happened outside the operation that secured its budget.\n\nReproduce the issue with a barrier between reading the balance and submitting work. Give the jobs distinct request identifiers so duplicate suppression cannot accidentally hide the race. Record both admission results and the number of renderer submissions. A dashboard showing a plausible balance can conceal a second expensive job already running."
+      ],
+      [
+        "Turn admission into a conditional debit",
+        "Represent available credits as a nonnegative integer. Each accepted job owns a reservation for its maximum authorized cost. A single conditional update deducts that amount only if enough credits remain. At PostgreSQL Read Committed isolation, a conflicting updater waits and checks the condition again against the committed row. After the first reservation leaves 30 available, the second request for 70 affects no rows.\n\nThe example also handles retries. It inserts the reservation key first, so two copies of the same request cannot both deduct credits. A failed balance check raises an exception and rolls back the new reservation. A matching retry returns the existing state. Reusing a key with a different amount raises an error because the caller has changed the operation.\n\nUse a stable job identifier owned by the authenticated team. Bind it to a request fingerprint as well when model selection, output dimensions or other options can change without changing the quoted price. Only a newly accepted reservation should produce a dispatch record."
+      ],
+      [
+        "Settle the hold exactly once",
+        "Suppose the accepted render actually uses 46 credits. The reservation already removed 70 from availability. In one transaction, change the reservation from held to settled, store the final consumption and return the unused 24 to the wallet. The team now has 54 credits available. Deducting another 46 at completion would charge some usage twice.\n\nGuard the transition with a condition on the current state and return the changed row. Only a successful transition may release the difference. A duplicate completion should find the recorded result and leave the wallet alone. A second completion claiming 51 credits deserves investigation against the provider record. Save enough information to reconstruct the original quote and settlement.\n\nA maximum quote protects the system only when execution respects it. Enforce model output limits, account for additional tools and stop or obtain a new reservation before exceeding the authorized budget. Decide in advance who absorbs any cost the provider can impose beyond the limit. The balance constraint cannot recover money already spent upstream."
+      ],
+      [
+        "Recover from dispatch and cancellation failures",
+        "Write an outbox item in the admission transaction and dispatch it after commit. If the worker crashes before sending anything, another worker can safely find pending work. If it crashes after sending but before recording the provider response, determine whether the provider accepted the job before resubmitting it. A local reservation protects customer credits while a repeated remote submission can still increase infrastructure costs.\n\nTreat an expired hold as a request to investigate. A long render may continue after an HTTP timeout. Releasing all expired holds immediately gives the team a chance to spend credits still backing live work. Query the provider using a durable job reference, record confirmed cancellation or completion, and route ambiguous cases to a bounded review queue.\n\nFor high traffic teams, measure lock wait time separately from inference latency. Keep each transaction short, acquire multiple wallet locks in a consistent order and retry complete transactions on serialization failures. Never hold a database lock while generating the image. A slow provider should consume reservation time without monopolizing the wallet row."
+      ]
+    ],
+    "code": "CREATE TABLE wallet (\n  team text PRIMARY KEY,\n  available bigint NOT NULL CHECK (available >= 0)\n);\nCREATE TABLE render_hold (\n  team text REFERENCES wallet, job text,\n  ceiling bigint NOT NULL CHECK (ceiling > 0),\n  state text NOT NULL DEFAULT 'held',\n  PRIMARY KEY (team, job)\n);\nCREATE FUNCTION reserve_render(t text, j text, n bigint)\nRETURNS text LANGUAGE plpgsql AS $$\nDECLARE prior render_hold%ROWTYPE;\nBEGIN\n  INSERT INTO render_hold(team, job, ceiling) VALUES (t, j, n)\n  ON CONFLICT DO NOTHING;\n  IF NOT FOUND THEN\n    SELECT * INTO STRICT prior FROM render_hold\n      WHERE team = t AND job = j;\n    IF prior.ceiling IS DISTINCT FROM n THEN\n      RAISE EXCEPTION 'Changed quote for existing job';\n    END IF;\n    RETURN 'existing: ' || prior.state;\n  END IF;\n  UPDATE wallet SET available = available - n\n    WHERE team = t AND available >= n;\n  IF NOT FOUND THEN\n    RAISE EXCEPTION 'Insufficient credits';\n  END IF;\n  RETURN 'new reservation';\nEND;\n$$;\nINSERT INTO wallet VALUES ('design', 100);\nSELECT reserve_render('design', 'landscape', 70);\nSELECT reserve_render('design', 'landscape', 70);\nSELECT available FROM wallet WHERE team = 'design';",
+    "checks": [
+      "Pause a transaction after its first reservation and submit a different job from another connection. Commit the first transaction and verify the second request fails.",
+      "Roll back the first transaction in a separate run. Verify the waiting job succeeds and the abandoned reservation disappears.",
+      "Submit simultaneous cancellation and completion callbacks. Confirm only one transition from held succeeds and reconcile its credit movement to the final wallet."
+    ],
+    "faq": [
+      [
+        "What should the API return for insufficient credits?",
+        "Map the known reservation failure to a clear business response with a refreshed available balance. Keep lock timeouts and connectivity errors distinguishable so clients can retry uncertain operations with their original identifiers."
+      ],
+      [
+        "Can a Redis lock replace the conditional update?",
+        "A lock can reduce contention, but a lease may expire during a pause. Keep the durable balance check wherever the money is committed so a delayed worker cannot bypass the budget."
+      ],
+      [
+        "Should rejected requests keep their identifiers?",
+        "This example rolls them back, which permits a later retry after a top up. Products promising permanent replay of the original rejection need a separate durable request outcome and an explicit retry policy."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL Read Committed behavior",
+        "https://www.postgresql.org/docs/current/transaction-iso.html"
+      ],
+      [
+        "PostgreSQL row locks and deadlocks",
+        "https://www.postgresql.org/docs/current/explicit-locking.html"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "reconcile-stripe-payout-csv-with-orders-sql",
+    "title": "Reconcile a Stripe payout CSV with orders using SQL",
+    "description": "Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.",
+    "sections": [
+      [
+        "Explain a deposit that looks too small",
+        "An online store ships two orders for 120 dollars and 80 dollars. The bank receives 169 dollars. The owner expects 200 and asks which order failed. The itemized automatic payout report shows both sales, four dollars in fees on the first, two on the second and a refund of 25 dollars against an older order. Everything in that deposit can be explained without finding a failed payment.\n\nThe bank total is only the first control. A missing refund of 25 dollars and an unrelated missing credit of the same size would cancel in the aggregate. To verify completeness, examine individual balance movements, then compare their combined net amount with the payout and confirm the corresponding bank entry independently.\n\nChoose one Stripe account, settlement currency and automatic payout ID for the first investigation. A date filter on order creation will miss older adjustments and can include sales whose funds are still pending. Stripe’s payout reconciliation report is designed for automatic payouts. A manual transfer requires a separate reconstruction of available balance activity and the amount selected for withdrawal."
+      ],
+      [
+        "Normalize the report before joining orders",
+        "Download the itemized export with automatic payout ID, balance transaction ID, currency, gross, fee, net and relevant source identifiers. Preserve the original file and a record of its report parameters. Parse CSV fields by header using a CSV reader. A comma inside a quoted description can shift every numeric field in a naive split.\n\nThe report expresses these amounts in major currency units. Parse decimal text exactly, apply the verified scale for that currency and reject any nonintegral result before casting to a minor unit integer. For this dollar example, 116.00 becomes 11,600. Avoid multiplying API amounts by the same factor when they already use minor units. Normalize the fee sign explicitly so the imported convention is gross less fee equals net.\n\nThe query models a normalized CSV and an independently maintained order settlement table for one payout. Each side has exactly one row per balance transaction. The fixture deliberately omits the earlier refund from the local table. Substitute validated staging tables for the two value lists when working with your own export."
+      ],
+      [
+        "Investigate the unmatched refund",
+        "The result contains a single report-only movement for negative 2,500 cents. Trace its refund reference to the parent charge, then follow the stored charge mapping to the older order. Inspect the refund request history and any fulfillment records before adding the missing settlement entry. The customer may already have received the money. Initiating another refund would duplicate the remedy.\n\nOnce the local movement is recorded, rerun the exception query and compare the total net of 16,900 cents with the payout amount. Verify the actual bank credit separately using the payout reference, bank trace information when available and currency. A report date describes processing activity. Weekends, holidays and bank posting delays can move the deposit into another reporting period.\n\nIf a report row instead represents a reserve adjustment, platform transfer or standalone fee, classify it to the appropriate clearing account. Assigning every movement to the nearest order creates false links and distorts order profitability. Maintain an explicit list of supported categories and keep unfamiliar ones visible for review."
+      ],
+      [
+        "Control join cardinality and repeated imports",
+        "A single charge can pay for several orders. Joining its entire net amount to every order multiplies the payout. Store one movement in the settlement table and a separate allocation table for individual orders. Check that allocated shares sum to the original movement, including any residual cent assigned by the rounding policy. Perform the movement comparison before expanding allocations.\n\nFor repeated downloads, enforce uniqueness on the account, mode and balance transaction reference in the normalized store. Keep import membership separately so overlapping exports can be explained. An identical repeated row is expected. A changed currency, amount or payout assignment under the same reference deserves a comparison with the original file and the processor record.\n\nCheck that the local population was scoped independently. If the local query starts by filtering to IDs present in the CSV, it cannot discover local-only rows. Use a recorded payout assignment or separately retrieved payout membership, and report unresolved assignments in another queue. A clean join means little if the selection logic removed its hardest cases."
+      ]
+    ],
+    "code": "WITH report(tx, gross, fee, net) AS (\n  VALUES ('sale_a',12000,400,11600),\n         ('sale_b', 8000,200, 7800),\n         ('refund_c',-2500,0,-2500)\n), local_moves(tx, order_ref, gross, fee, net) AS (\n  VALUES ('sale_a','order_51',12000,400,11600),\n         ('sale_b','order_52', 8000,200, 7800)\n), compared AS (\n  SELECT coalesce(r.tx,l.tx) AS movement, l.order_ref,\n         r.net AS report_net, l.net AS local_net,\n         CASE\n           WHEN r.tx IS NULL THEN 'local only'\n           WHEN r.gross - r.fee <> r.net THEN 'check CSV signs'\n           WHEN l.tx IS NULL THEN 'report only'\n           WHEN (r.gross,r.fee,r.net) IS DISTINCT FROM\n                (l.gross,l.fee,l.net) THEN 'amount mismatch'\n         END AS issue\n  FROM report r FULL JOIN local_moves l ON l.tx = r.tx\n)\nSELECT * FROM compared WHERE issue IS NOT NULL\nORDER BY movement;",
+    "checks": [
+      "Reject blank movement identifiers, missing amounts and duplicate keys before comparing totals. Record the original row numbers for every rejected record.",
+      "Add the missing refund to the local fixture and confirm that the exception list clears. Change equal amounts in gross and fee to exercise a mismatch with unchanged net.",
+      "Reconcile each settlement currency independently and retain the bank reference alongside the payout evidence for the completed review."
+    ],
+    "faq": [
+      [
+        "Can I match a payment by amount and date?",
+        "Those fields help narrow a search when references are missing. Two customers can pay the same amount within seconds, so require independent evidence before persisting an order association."
+      ],
+      [
+        "What if the customer paid in euros but I received dollars?",
+        "Compare the settlement amounts in dollars and retain the original euro values separately. Investigate the recorded conversion rate and any conversion fees before attributing a difference to the order."
+      ],
+      [
+        "Why does the report omit a recent sale?",
+        "Check the balance transaction availability date, payout membership and report interval. A successful charge may enter a later payout. Keep the movement in clearing until its settlement can be identified."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe payout reconciliation report columns",
+        "https://docs.stripe.com/reports/payout-reconciliation"
+      ],
+      [
+        "Stripe balance transaction fields",
+        "https://docs.stripe.com/api/balance_transactions/object"
+      ],
+      [
+        "PostgreSQL joined tables",
+        "https://www.postgresql.org/docs/current/queries-table-expressions.html"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "handle-out-of-order-stripe-webhooks",
+    "title": "Handle out-of-order Stripe webhooks without rolling back access",
+    "description": "Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.",
+    "sections": [
+      [
+        "How a paid renewal became overdue again",
+        "At 09:00 a subscription renewal attempt fails. The customer updates a card and pays at 09:04. The application processes the successful payment first and restores access. Five minutes later an older failure notification arrives. A handler copies the old invoice status into the customer record and sends a collection message to someone who has already paid.\n\nCheck the event IDs before assuming duplicate delivery. Both events are legitimate and each may have arrived exactly once. The problem is the meaning assigned to an old snapshot. It tells you what Stripe observed when the event was created. It cannot establish that the same condition still holds when a worker finally runs.\n\nSorting the messages by creation time introduces another failure. Distinct Stripe snapshot events can share a creation second, and an application cannot know whether an older delivery is still in transit. Event IDs distinguish receipts but do not provide a documented sequence for sorting changes. Preserve the historical facts and refresh the current access decision separately."
+      ],
+      [
+        "Make each new receipt request a refresh",
+        "Choose the object that owns the decision. Here a subscription controls access to one workspace. Resolve invoice and subscription notifications to the same subscription key using the verified account context and the relevant API version. A customer with several subscriptions must never lose every workspace because one renewal failed.\n\nThe queue below stores a requested generation and the last applied generation. A verified, previously unseen receipt increments the requested value in the same transaction as receipt persistence. A worker reads that value, releases the database connection and retrieves the current subscription and any necessary invoice details from Stripe. It then attempts a conditional update using the generation it originally read.\n\nThe script simulates two notifications and two responses arriving in reverse order. The first worker holds generation one. The second worker applies generation two before the older worker finishes. The final update affects zero rows. The stored decision remains active. These numbers track local refresh requests and have no relationship to Stripe event timestamps."
+      ],
+      [
+        "Handle races that the generation cannot see",
+        "An update affecting zero rows can mean another worker already completed the generation or that a newer receipt arrived during the API call. Read the row again. When requested exceeds applied, arrange another refresh. A periodic scan of outstanding rows makes the system recoverable if a queue notification disappears after the database commit.\n\nA generation check cannot establish that a remote read reflects a change you have yet to hear about. Stripe can change the subscription after a worker retrieves it and before the local write. A later notification normally requests another refresh. Run a reconciliation sweep over recently changed subscriptions and a slower sweep over the rest to detect missed deliveries.\n\nMultiple workers may fetch the same generation. The condition allowing only one successful write prevents repeated updates but does not guarantee that the freshest of those responses wins. Coalesce concurrent reads with a short worker lease if duplicate requests become common. Record the retrieval time and source identifiers so suspicious decisions can be reproduced."
+      ],
+      [
+        "Separate customer messages from access changes",
+        "A payment failure can merit a useful message even when the subscription still has a grace period. Store the failed attempt as history. Before dispatching an overdue reminder, confirm that the relevant invoice still requires payment and that its subscription belongs to the expected workspace. Give each reminder a unique key containing the invoice and the reminder stage.\n\nHandle lookup failures explicitly. A timeout should leave the refresh outstanding with a retry schedule. An unexpected missing resource may mean an account mapping error, a test event routed into production or a legitimately removed object. Check verified deletion evidence and account scope before interpreting absence as cancellation. Document how long existing access can continue while a lookup remains unresolved.\n\nFinally, test an invoice payment that arrives before any local subscription record exists. Create a pending association from trusted references, fetch the missing dependencies and attach the workspace only after validating ownership. Alert on associations that remain unresolved past the support target. Losing the first notification during signup is especially painful because the customer has paid and has never been able to use the product."
+      ]
+    ],
+    "code": "CREATE TABLE access_refresh (\n  scope text, subscription text,\n  requested bigint NOT NULL DEFAULT 1,\n  applied bigint NOT NULL DEFAULT 0,\n  decision text,\n  PRIMARY KEY (scope, subscription),\n  CHECK (applied BETWEEN 0 AND requested)\n);\n-- First receipt. Worker A reads generation 1.\nINSERT INTO access_refresh(scope, subscription)\nVALUES ('shop_test','sub_42')\nON CONFLICT (scope, subscription) DO UPDATE\nSET requested = access_refresh.requested + 1\nRETURNING requested;\n\n-- A second distinct receipt arrives while A is fetching.\nUPDATE access_refresh SET requested = requested + 1\nWHERE scope = 'shop_test' AND subscription = 'sub_42'\nRETURNING requested;\n\n-- Worker B commits its refresh first.\nUPDATE access_refresh SET decision = 'active', applied = 2\nWHERE scope = 'shop_test' AND subscription = 'sub_42'\n  AND requested = 2 AND applied < 2\nRETURNING decision;\n\n-- Worker A's stale response must affect zero rows.\nUPDATE access_refresh SET decision = 'overdue', applied = 1\nWHERE scope = 'shop_test' AND subscription = 'sub_42'\n  AND requested = 1 AND applied < 1\nRETURNING decision;\n\nSELECT * FROM access_refresh WHERE requested > applied;",
+    "checks": [
+      "Replay a failure after a successful payment and verify the customer retains access when the current subscription still qualifies.",
+      "Delay the first API response until the second worker commits. Assert that the first worker produces neither an overwrite nor a reminder.",
+      "Simulate a worker crash after incrementing the requested generation. Confirm that the outstanding row can be discovered and completed without another event."
+    ],
+    "faq": [
+      [
+        "Why not assign a permanent rank to each status?",
+        "A subscription can move from overdue back to active and later become overdue again. A fixed ordering of status names prevents legitimate recovery or hides a later failure."
+      ],
+      [
+        "Do all webhooks require another API request?",
+        "Historical records can often be stored from verified snapshots. Refresh the resources that determine current decisions, and combine closely spaced requests when the business tolerates a short delay."
+      ],
+      [
+        "What should happen when two invoices overlap?",
+        "Keep payment history and reminder policy per invoice. Evaluate workspace access using the subscription and contract terms, including the relevant service period, instead of treating whichever invoice arrived last as authoritative."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe event ordering and delivery",
+        "https://docs.stripe.com/webhooks"
+      ],
+      [
+        "Stripe subscription webhook events",
+        "https://docs.stripe.com/billing/subscriptions/webhooks"
+      ],
+      [
+        "PostgreSQL transaction isolation",
+        "https://www.postgresql.org/docs/current/transaction-iso.html"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "usage-based-ai-token-billing-database-design",
+    "title": "Database design for usage-based AI token billing",
+    "description": "Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.",
+    "sections": [
+      [
+        "Find the requests that disappeared at rounding time",
+        "A document assistant processes ten thousand short summaries during a month. Each summary uses 800 ordinary input tokens, 200 cached input tokens and 150 output tokens. The contract charges two dollars per million ordinary inputs, fifty cents per million cached inputs and eight dollars per million outputs. These illustrative rates belong to the customer contract and are independent of provider pricing.\n\nOne summary costs 0.0016 dollars for ordinary input, 0.0001 for cached input and 0.0012 for output. Together they cost 0.0029 dollars. Rounding each request to the nearest cent produces a bill of zero. Keeping the fractional amounts through aggregation produces 29 dollars. Both calculations can appear perfectly consistent when inspected one request at a time.\n\nBefore investigating missing webhooks or provider outages, compare the total measured quantities with the total rated charges at full precision. If quantities match and small jobs consistently generate zero revenue, inspect the first conversion to integer cents. The earliest rounding boundary often explains the entire discrepancy."
+      ],
+      [
+        "Keep observed usage separate from the price decision",
+        "Create an immutable usage fact per billable attempt and category. Store a customer reference, internal operation, provider attempt, event time, measurement source and pricing revision. Decide whether the customer pays for every provider attempt or only one successful user operation. Infrastructure retries still belong in cost reporting even when they are excluded from customer billing.\n\nA provider may return a total input count that already includes cached input. Under that convention, 1,000 total inputs with 200 cached means 800 ordinary inputs. Preserve the reported fields and the normalization rule so a future adapter change can be audited. Reject negative differences and quarantine unknown measurement categories until their meaning is established.\n\nThe example uses exact decimal dollars per million tokens. It generates ten thousand synthetic requests and joins every category to an immutable rate revision. A left join keeps missing prices visible. The final amount remains null if any price is absent. This is a deliberate stop for invoice review because an incomplete rate card should never silently create free usage."
+      ],
+      [
+        "Freeze the right revision and invoice period",
+        "Select the applicable pricing revision using the contract and the time the usage occurred. A report rebuilt after a price increase must still reproduce an earlier invoice. Keep old rate rows available, limit modification privileges and require a new revision for a change. If an amendment applies retroactively, record the adjustment and the agreement that authorized it.\n\nSpecify the billing timezone and use a period starting at an inclusive instant and ending at an exclusive instant. Persist both occurrence time and ingestion time. A stream that starts before midnight and completes after midnight needs an explicit allocation rule. For example, the contract might attribute all usage to completion time. Apply that same rule to reconciliation and support exports.\n\nAt close, save the included usage identifiers, normalized quantities, applied rates and rounding policy. A later measurement can then be recognized as a late arrival instead of changing a previously issued invoice in place. Define whether such usage goes into the next statement or requires a separately approved correction."
+      ],
+      [
+        "Compare the meter with the invoice",
+        "If Stripe handles metering, decide which system owns rating. Sending raw category quantities to separately priced meters is one option. Maintain a mapping between your internal category and the configured meter, including any aggregation behavior. Sending an already calculated monetary amount into a meter priced per token can multiply the charge a second time.\n\nGenerate stable export identifiers, record accepted submissions and reconcile them to the usage facts they represent. Stripe processes meter events asynchronously. An immediate difference between an accepted submission and a summary can reflect processing delay. Compare quantities again after the chosen observation window and investigate explicit validation failures independently.\n\nStreaming creates a different blind spot. A disconnected client may miss the final usage message even when upstream work completed. Record an unresolved measurement, recover the authoritative usage where possible and track its age. Substituting zero hides provider cost. Substituting the maximum quote can overcharge the customer. Keep estimates clearly separate from final billable facts and document the correction process."
+      ]
+    ],
+    "code": "WITH rates(rev, category, usd_per_million) AS (\n  VALUES (1,'ordinary',2.00::numeric),\n         (1,'cached',0.50::numeric),\n         (1,'output',8.00::numeric)\n), usage_fact AS (\n  SELECT job, 1 AS rev, u.category, u.qty\n  FROM generate_series(1,10000) AS jobs(job)\n  CROSS JOIN (VALUES ('ordinary',800),('cached',200),('output',150))\n    AS u(category,qty)\n), rated AS (\n  SELECT f.*, r.usd_per_million,\n         f.qty * r.usd_per_million AS millionths_usd\n  FROM usage_fact f\n  LEFT JOIN rates r USING (rev, category)\n)\nSELECT count(DISTINCT job) AS requests,\n       count(*) FILTER (WHERE usd_per_million IS NULL) AS unpriced,\n       CASE WHEN count(*) = count(usd_per_million)\n            THEN round(sum(millionths_usd) / 1000000, 2)\n       END AS invoice_usd\nFROM rated;",
+    "checks": [
+      "Remove the cached rate from the fixture. Expect ten thousand unpriced facts and a null invoice amount, with no silent reduction in the billed quantity.",
+      "Enforce a unique rate per revision and category in the production table. Duplicate rate rows multiply usage even when all facts are unique.",
+      "Compare one large operation with equivalent smaller operations under aggregate rounding. Confirm both produce the same total for a linear price schedule."
+    ],
+    "faq": [
+      [
+        "Should I use floating point for fractional cents?",
+        "Exact decimal arithmetic or a sufficiently fine integer unit makes monetary calculations reproducible. Select precision for the smallest contractual price and the largest expected aggregation, then document how ties are rounded."
+      ],
+      [
+        "How should free allowances be represented?",
+        "Preserve all measured usage. Allocate the included quantity using a deterministic order and store that allocation separately. This lets a customer reconcile total activity with the smaller quantity that reached the paid tier."
+      ],
+      [
+        "Can I deduplicate using the user prompt?",
+        "Identical prompts can represent legitimate separate purchases. Use explicit operation and attempt identifiers. Avoid retaining sensitive prompt content in billing tables when identifiers and measured quantities answer the accounting question."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL exact numeric types",
+        "https://www.postgresql.org/docs/current/datatype-numeric.html"
+      ],
+      [
+        "Stripe recording usage and meter processing",
+        "https://docs.stripe.com/billing/subscriptions/usage-based/recording-usage-api"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "audit-silent-revenue-leakage-saas-queries",
+    "title": "SQL queries to audit silent SaaS revenue leakage",
+    "description": "Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.",
+    "sections": [
+      [
+        "Start with what the customer was entitled to receive",
+        "A collaboration product reports steady active seats and no payment processor errors. Recurring billings still fall after a plan migration. The invoice dashboard looks healthy because every invoice that exists was paid. The missing customers never entered the invoice population. A report built only from invoices has no way to find them.\n\nConstruct an independent set of expected charges from signed subscription terms, effective seat history and service periods. For each workspace, identify the billable product, quantity, price revision, currency and any approved concession. Preserve the contract or approval reference behind each exception. An active workspace alone is insufficient evidence that money is owed. Trials, internal tenants and negotiated free periods can all grant real access.\n\nBegin with a closed period and one currency. In this example three workspaces each owe 90 dollars after contractual adjustments. North has no matching billed line. East has two lines totaling 60 dollars. West has a complete 90 dollar invoice that remains unpaid. The first two cases suggest 120 dollars of potential underbilling. West belongs to collections and contributes nothing to that estimate."
+      ],
+      [
+        "Compare both sides at the same level of detail",
+        "Choose a key shared by the contract calculation and the invoicing pipeline. The example uses one monthly plan per workspace, so workspace and period are enough. A real catalog often needs a subscription item, product dimension and currency as well. Carry those fields through the grouping and join. Keep invoice identifiers available in the underlying detail for investigation.\n\nAggregate legitimate split lines before comparing them with expected charges. Joining one expected line directly to two billed fragments duplicates the expectation. Separately validate the uniqueness of source line identifiers before aggregation. A duplicated import can make an underbilled account appear fully billed and hide the defect you hoped to find.\n\nThe first query compares finalized billable amounts with expectations. The second presents a separate collection queue using invoice balances. These sample values exclude tax, and all decisions use the same reporting cutoff. In production, normalize discounts, credits and prorations consistently on both sides and retain draft invoices in a separate timing report."
+      ],
+      [
+        "Trace the three exceptions to different owners",
+        "For North, follow the subscription item through the migration mapping, billing scheduler and invoice generation logs. If the old item was closed before the replacement became eligible, a gap in effective dates may explain the missing month. Check later invoices for a catch-up charge before requesting a correction. Save the exact affected period to prevent the repair from billing the current month twice.\n\nFor East, inspect the seat snapshots behind the two billed fragments. Suppose an administrator added seats halfway through the month and a migration dropped the corresponding proration. Recompute the period using the agreed day count and timezone. A missing approval record for a temporary discount can produce the same numerical gap, so compare the sales agreement before classifying the difference as recoverable.\n\nFor West, examine the remaining balance, due date, payment attempts and any pending settlement. A finalized invoice with a future due date is ordinary receivables. An overdue amount may require follow-up, while a credit already applied elsewhere can indicate a synchronization issue. Route these cases separately so collections staff never chase an amount that was never invoiced."
+      ],
+      [
+        "Measure recovery without inflating the result",
+        "Save one case per business key and discrepancy type. Record the expected amount, observed amount, source evidence, detection date and responsible team. A nightly scan should update the observation history for an unresolved case. Summing every daily observation would turn one missing 90 dollar invoice into thousands of dollars of fictional opportunity.\n\nTrack confirmed contractual gaps, approved corrections, issued adjustments and collected cash as distinct measures. If an account receives a courtesy waiver after investigation, retain the original finding and the resolution. This keeps an operational defect visible even when recovery would be inappropriate. Record overbilling findings separately and prioritize customer remediation.\n\nAfter repairing the migration, rerun the original closed period and at least one later period. Compare the affected population with an unchanged plan cohort. A repair that fills one missing month but adds a second recurring item will surface as an unexpected charge in the next cycle. Review the scope of the fix before running any automated billing action."
+      ]
+    ],
+    "code": "WITH expected(workspace, period, due) AS (\n  VALUES ('north', DATE '2026-04-01', 9000),\n         ('east',  DATE '2026-04-01', 9000),\n         ('west',  DATE '2026-04-01', 9000)\n), billed_line(workspace, period, cents) AS (\n  VALUES ('east', DATE '2026-04-01', 4000),\n         ('east', DATE '2026-04-01', 2000),\n         ('west', DATE '2026-04-01', 9000)\n), billed AS (\n  SELECT workspace, period, sum(cents) AS actual\n  FROM billed_line GROUP BY workspace, period\n)\nSELECT workspace, period, due, actual,\n       coalesce(due,0) - coalesce(actual,0) AS gap,\n       CASE WHEN due IS NULL THEN 'unexpected billing'\n            WHEN actual IS NULL THEN 'missing line'\n            WHEN actual < due THEN 'underbilled'\n            ELSE 'overbilled' END AS issue\nFROM expected FULL JOIN billed USING (workspace, period)\nWHERE due IS DISTINCT FROM actual;\n\nWITH invoices(workspace, status, due_on, remaining) AS (\n  VALUES ('west','open',DATE '2026-05-05',9000)\n)\nSELECT * FROM invoices\nWHERE status = 'open' AND remaining > 0\n  AND due_on < DATE '2026-05-10';",
+    "checks": [
+      "Verify that North and East contribute gaps of 9,000 and 3,000 cents respectively. Confirm that West appears only in the overdue invoice query.",
+      "Introduce an invoice for a workspace outside the contract population. The full join should expose the unexpected charge for review.",
+      "Rebuild expectations from a frozen contract extract and compare the row count with independently recorded subscription items before trusting a clean report."
+    ],
+    "faq": [
+      [
+        "Should an unpaid invoice count as lost revenue?",
+        "An unpaid invoice represents a different operational problem from a missing charge. Keep outstanding balances separate and follow the organization’s accounting policy for recognizing revenue, impairment or write-offs."
+      ],
+      [
+        "How can I avoid false alerts during a billing run?",
+        "Use an explicit completion marker or a measured processing window for each billing cohort. Show pending drafts and delayed runs separately so a slow batch cannot silently suppress the audit indefinitely."
+      ],
+      [
+        "What if the contract and invoice use different product identifiers?",
+        "Maintain an effective-dated crosswalk and report unmatched identifiers before comparing amounts. Review ambiguous mappings individually. A fallback based on similar product names can combine separate obligations or hide retired plans."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe invoice status and remaining balance",
+        "https://docs.stripe.com/api/invoices/object"
+      ],
+      [
+        "PostgreSQL grouping and outer joins",
+        "https://www.postgresql.org/docs/current/queries-table-expressions.html"
+      ]
+    ],
+    "language": "sql"
+  },
+  {
+    "slug": "chargeback-refund-reversal-immutable-ledger",
+    "title": "Record refunds, chargebacks and reversals in an immutable ledger",
+    "description": "Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.",
+    "sections": [
+      [
+        "Reconstruct the cash movements before changing an order",
+        "A merchant collects 150 dollars for a workshop and later refunds 30 for a canceled session. The customer disputes the remaining 120. The processor withdraws that amount and assesses a separate 15 dollar fee. Several weeks later the merchant wins and the processor restores 120. The fee in this example remains charged. Ignoring initial processing fees, the merchant has 105 dollars left.\n\nAn order row with a single status cannot explain this history. Setting it to refunded hides the dispute. Setting it to won hides the earlier refund and makes it easy to assume the full 150 is available. An engineer investigating a missing 45 dollars needs the original movements, the links between them and the specific amounts that returned.\n\nStart with the processor balance activity for the charge and trace each associated refund, dispute and fee. Record the currency and account on every movement. The example assumes a single dollar balance with no conversion. When settlement currency differs from the customer payment currency, reconcile the two histories separately and retain the conversion details."
+      ],
+      [
+        "Represent each movement with its own reference",
+        "The compact ledger below models every movement as a positive transfer between a debit account and a credit account. Each row therefore represents two equal postings. Processor clearing is an asset in this example. Debits increase it and credits decrease it. The other accounts illustrate how a merchant might track sales, returns, disputed funds and fees. Confirm the appropriate recognition policy for your books.\n\nThe dispute withdrawal moves value from processor clearing into a dispute suspense account while the case is unresolved. The reinstatement moves the same principal back. Its reference points to the withdrawal it offsets. The fee is recorded independently and remains visible after the principal returns. The original collection and refund never change.\n\nRun the script in a fresh schema. The final query expands every transfer into signed account lines and calculates balances. The clearing result should be 10,500 cents and dispute suspense should be zero. The table models movements for a single account and currency. Add both dimensions to identifiers and foreign keys before using the pattern across merchant accounts."
+      ],
+      [
+        "Distinguish requested actions from posted money",
+        "A refund request can remain pending or fail. Keep the requested amount, approval and provider status in an operational record. Recognize actual processor balance movements when confirmed and link them back to that request. If money is removed and later returned following a failure, preserve both movements. A failed status alone does not tell you whether an earlier balance change needs an offset.\n\nA dispute can also overlap a refund already in flight. Before initiating any further return, inspect the existing refund state, the disputed amount and the processor’s current options for that payment. Flag overlapping exposure for review. A local rule that blindly caps recorded withdrawals at the original sale amount can discard a real processor debit and leave clearing out of balance.\n\nUse the provider movement identifier to suppress repeated imports. A case identifier alone is too coarse because one case may generate multiple withdrawals, fees and reinstatements. When one processor movement combines several components, store a parent movement and unique component references. Verify that their signed sum agrees with the parent before posting the batch."
+      ],
+      [
+        "Close the case without erasing the loss",
+        "A favorable dispute decision is evidence about the case. Confirm the corresponding balance entry before declaring the money restored. If only 100 dollars returns against a withdrawal of 120, suspense still contains 20 dollars. Determine whether another installment is expected or whether a confirmed loss should be transferred to the designated expense account. Record the decision and supporting evidence.\n\nProtect the ledger with an application role that can execute an approved posting routine and cannot update, delete or truncate historical entries. The sample foreign key confirms that a linked reference exists. The routine must also validate the original charge, movement type, currency and cumulative amount of corrections. Serialize competing allocations against the same source when enforcing those limits.\n\nAt close, group open suspense balances by case and age. Compare each group with processor activity and the latest case outcome. A zero overall balance can conceal equal unresolved amounts in different cases. Retain the original report alongside corrections so support can explain the timeline without reconstructing it from changing dashboard labels."
+      ]
+    ],
+    "code": "CREATE TABLE money_move (\n  movement text PRIMARY KEY,\n  charge_ref text NOT NULL,\n  related_to text REFERENCES money_move(movement),\n  debit text NOT NULL,\n  credit text NOT NULL,\n  cents bigint NOT NULL CHECK (cents > 0),\n  CHECK (debit <> credit),\n  CHECK (related_to IS DISTINCT FROM movement)\n);\nINSERT INTO money_move VALUES\n  ('sale','workshop',NULL,'clearing','sales',15000),\n  ('refund','workshop','sale','returns','clearing',3000),\n  ('withdrawal','workshop','sale','suspense','clearing',12000),\n  ('case_fee','workshop','withdrawal','fees','clearing',1500),\n  ('restored','workshop','withdrawal','clearing','suspense',12000);\n\nWITH lines AS (\n  SELECT charge_ref, debit AS account, cents AS signed_cents\n  FROM money_move\n  UNION ALL\n  SELECT charge_ref, credit, -cents FROM money_move\n)\nSELECT charge_ref, account, sum(signed_cents) AS balance_cents\nFROM lines GROUP BY charge_ref, account\nORDER BY charge_ref, account;",
+    "checks": [
+      "Replay the reinstatement under the same movement reference. Confirm the primary key blocks a second restoration and the recorded clearing amount remains unchanged.",
+      "Reduce the restored amount to 10,000 cents in a fresh fixture. Expect 2,000 cents in suspense and 8,500 cents in clearing.",
+      "Model a separately confirmed fee return with a new debit to clearing and credit to fees. Verify that the original fee remains available for inspection."
+    ],
+    "faq": [
+      [
+        "Does winning automatically return the dispute fee?",
+        "Fee treatment can depend on the applicable arrangement. Use the processor’s actual balance activity for the case and record a fee return only when supported by a distinct confirmed amount."
+      ],
+      [
+        "What if the customer withdraws the dispute?",
+        "Keep tracking the case until the processor reports its resolution and any funds movement can be reconciled. A customer message is useful evidence but insufficient to establish the balance available for payout."
+      ],
+      [
+        "How do I repair a duplicate historical refund entry?",
+        "First verify that only one external refund occurred. Post a linked compensating transfer against the erroneous local entry and preserve the investigation reference. A bookkeeping correction should never initiate another customer refund."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe refund states and failed refunds",
+        "https://docs.stripe.com/refunds"
+      ],
+      [
+        "Stripe dispute lifecycle",
+        "https://docs.stripe.com/disputes/how-disputes-work"
+      ],
+      [
+        "Stripe balance transaction object",
+        "https://docs.stripe.com/api/balance_transactions/object"
+      ]
+    ],
+    "language": "sql"
+  }
+]

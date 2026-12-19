@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>How to test the first three seconds of a YouTube Short | StackCheck</title>
+<meta name="description" content="Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html">
+<link rel="alternate" type="text/markdown" href="youtube-shorts-0-3s-hook-retention-formula.md">
+<meta property="og:title" content="How to test the first three seconds of a YouTube Short">
+<meta property="og:description" content="Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "How to test the first three seconds of a YouTube Short",
+  "description": "Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://support.google.com/youtube/answer/12220281?hl=en",
+    "https://support.google.com/youtube/answer/9314415?hl=en"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Do I need three cuts in three seconds?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "One continuous shot can make cause and effect easier to trust. Cut when the next angle reveals a detail that the current frame cannot show."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the retention graph has no three-second label?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the available curve at its displayed resolution. Keep frame-level observations in the edit worksheet and avoid assigning the graph precision it does not provide."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a looping ending distort my interpretation?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Repeated viewing can affect the shape of retention and average percentage viewed. Review the transition back to the first frame and read engaged views separately from total starts."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>How to test the first three seconds of a YouTube Short</h1><p class="lead">Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>Give the opening one job</h2>
+<p>A repair channel has a useful lesson about a zipper that closes at the slider and opens again behind it. The original Short begins with the presenter introducing a new series. By the time the camera reaches the jacket, a viewer has to remember a greeting, a channel name and a list of tools. None of those details helps someone recognize the problem.</p>
+<p>Try a simple editing formula for the opening. Show a recognizable condition, reveal an unexpected change and give the viewer a reason to inspect the next shot. For the jacket, the condition is a closed zipper, the change is the teeth separating and the reason to stay is a close look at the slider. Three seconds is a convenient review window. YouTube describes its “Stayed to watch” measure using initial seconds without promising that this editorial window exactly matches its calculation.</p>
+<h2>Mark the action in frames</h2>
+<p>Put the finished sequence on a timeline starting at zero. At 30 frames per second, the interval before three seconds contains frames zero through eighty-nine. Numbering from zero matters when you compare the exported file with an editing application that displays the first frame as one. At 24 frames per second the same interval contains seventy-two frames. Use the actual timeline rate when applying the worksheet.</p>
+<p>For the zipper lesson, hold the jacket against a contrasting background. Keep the teeth near the center so the viewer can follow the slider with one eye movement. Start with the pull already between two fingers. Let the split happen in the same shot. A cut at that instant might make a genuine mechanical failure look like a trick.</p>
+<p>Fill in the worksheet with what a stranger can see, including the sound that overlaps each action. The last column is a question to ask after playback. Keep it hidden from the person reviewing the cut.</p>
+<div class="snippet"><div class="row"><strong>bash</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example"># Save a muted opening for a blind review, then a second copy with audio.
+ffmpeg -n -v error -i zipper.mp4 -map 0:V:0 -t 3 -an \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p zipper-muted.mp4
+ffmpeg -n -v error -i zipper.mp4 -map 0:V:0 -map 0:a:0 -t 3 \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac zipper-sound.mp4
+
+# Opening review • 30 fps • end frames inclusive
+# Frames   Picture                  Sound                Recall question
+# 00–17    Closed teeth fill frame  One zipper pull      What object?
+# 18–47    Teeth split behind pull  Fabric movement      What failed?
+# 48–89    Finger points to slider  “Check this gap.”    What comes next?
+#
+# Muted viewer recalled:
+# Sound-on viewer recalled:
+# First frame of actual inspection:
+# One cue to change:
+# Same-age comparison group:
+# Stayed to watch / average view duration / traffic mix:</code></pre></div>
+<h2>Test recognition before asking for opinions</h2>
+<p>Export the opening at normal speed. Show it once, muted, on a phone to someone unfamiliar with the repair. Ask what happened and what they expect next. A response such as “Someone is taking off a coat” tells you the split is too small or too brief. A response such as “The zipper came apart and they are going to inspect the pull” identifies both the fault and the implied next step.</p>
+<p>Repeat with another viewer who hears the audio. If only the second person understands, inspect the crop and caption placement. If both identify the fault but expect a product advertisement, listen for a brand name or an overly prominent package in the opening. Revise one cue and repeat with fresh eyes. A small review session can uncover ambiguity. It cannot estimate the percentage of strangers who will keep watching.</p>
+<h2>Separate the decision to stay from time spent watching</h2>
+<p>In YouTube Studio, look at the Shorts content report and the individual video’s retention information when available. Stayed to watch describes the share of initial viewing decisions that continued. Engaged views counts qualifying views and excludes loops. Average view duration for Shorts reflects viewers who stayed, so a strong duration can coexist with many people swiping away early.</p>
+<p>Imagine two comparable twenty-second repair lessons. One shows 48 percent stayed to watch and a sixteen-second average view duration. Another shows 62 percent stayed and an eleven-second average. The second opening appears better at attracting attention, while its continuing audience watches less time on average. Check whether the explanation starts promptly after the visual promise. Multiplying these figures into a single score would hide that actionable difference.</p>
+<p>Use the retention graph cautiously. A spike can mean viewers revisited an interesting detail or struggled to understand it. Rewatch the slider close-up at normal size. If the presenter refers to a gap that is hidden by a finger, the graph has suggested a useful camera correction. Some short clips lack detailed highlighted moments, and reports can take time to process.</p>
+<h2>Make the next comparison fairer</h2>
+<p>Record the traffic mix, publication age, runtime and topic alongside the results. A search visitor with a broken jacket arrives with different expectations from someone browsing the Shorts feed. Compare similar repair problems within the same traffic source where the interface allows. Avoid comparing yesterday’s upload against an older lesson that accumulated months of search traffic.</p>
+<p>For the next repair, change only the timing of the visible fault while retaining the familiar narration and framing. Decide in advance which result would change your mind. If more viewers stay but the point where the repair begins still loses people, tighten the transition into the demonstration. If recognition improves in the phone test and the platform data remains mixed, keep the clearer shot and repeat the experiment across another comparable lesson.</p>
+<h2>Verification checklist</h2><ul>
+<li>Record the first frame where the actual problem becomes visible.</li>
+<li>Collect unaided descriptions from separate muted and sound-on viewers.</li>
+<li>Keep initial viewing decisions, duration and traffic sources in separate columns.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=youtube-shorts-0-3s-hook-retention-formula">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Do I need three cuts in three seconds?</h3><p>One continuous shot can make cause and effect easier to trust. Cut when the next angle reveals a detail that the current frame cannot show.</p>
+<h3>What if the retention graph has no three-second label?</h3><p>Use the available curve at its displayed resolution. Keep frame-level observations in the edit worksheet and avoid assigning the graph precision it does not provide.</p>
+<h3>Can a looping ending distort my interpretation?</h3><p>Repeated viewing can affect the shape of retention and average percentage viewed. Review the transition back to the first frame and read engaged views separately from total starts.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://support.google.com/youtube/answer/12220281?hl=en">YouTube Shorts analytics definitions</a></li>
+<li><a href="https://support.google.com/youtube/answer/9314415?hl=en">YouTube audience retention reports</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="ffmpeg-loudnorm-14-lufs-shorts-tiktok.html">Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS</a></li>
+<li><a href="short-video-cfr-gop-color-space-bt709-export.html">Export short video with the right frame rate, GOP and BT.709 color</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

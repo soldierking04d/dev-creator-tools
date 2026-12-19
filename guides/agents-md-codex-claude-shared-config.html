@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Share AGENTS.md between Codex and Claude Code | StackCheck</title>
+<meta name="description" content="Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html">
+<link rel="alternate" type="text/markdown" href="agents-md-codex-claude-shared-config.md">
+<meta property="og:title" content="Share AGENTS.md between Codex and Claude Code">
+<meta property="og:description" content="Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Share AGENTS.md between Codex and Claude Code",
+  "description": "Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "AI coding & agent architecture",
+  "citation": [
+    "https://developers.openai.com/codex/guides/agents-md/",
+    "https://code.claude.com/docs/en/memory"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Do I always need a CLAUDE.md wrapper?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. A compatible Claude Code setup can read AGENTS.md directly. Use a wrapper when you need an explicit import or additional Claude-specific guidance. Check what the client actually loaded after changing the layout."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will a nested AGENTS.md always apply from the repository root?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Do not assume that. Codex builds its initial project chain toward the working directory. Claude can discover some nested instructions as it reads files. A root pointer to a required package workflow makes the dependency explicit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Where should a temporary release exception live?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Put a short-lived exception in the specific task or a dated release document with an owner and removal condition. Leaving it in permanent shared guidance can quietly change unrelated work long after the release is over."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
+<h1>Share AGENTS.md between Codex and Claude Code</h1><p class="lead">Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.</p>
+<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<h2>Find the first instruction that diverged</h2>
+<p>A translation catalog keeps reverting after a successful edit. One assistant changes a source message and runs the generator. Another edits the generated French file directly. Both show the requested sentence in a preview. The next build erases the second change. Before blaming the generator, ask each assistant where a translation belongs and what command rebuilds the catalog.</p>
+<p>Investigate the answers against the repository. Locate the package script that writes the generated files. Check whether the apparent source is itself produced from another package. Then look for separate instructions that name different source directories. The technical fix may be a single changed message, but the repeated failure comes from two competing descriptions of ownership.</p>
+<p>Choose one tracked document for the shared decisions. For this example, AGENTS.md holds the source location, the regeneration command and a check for translated output. Tool-specific preferences can live separately. A personal preference for concise replies should never be the reason a contributor learns a different build procedure.</p>
+<h2>Choose a loading strategy explicitly</h2>
+<p>Codex discovers project guidance along the path from the project root to its working directory. In a given directory, AGENTS.override.md takes priority over AGENTS.md, followed by configured fallback names. At most one file from that directory enters the chain. Guidance nearer the working directory can override earlier guidance. Starting in a package can therefore produce a different result from starting at the root.</p>
+<p>Claude Code documents direct AGENTS.md support beginning with version 2.1.277. Under its documented default selection, a project CLAUDE.md or CLAUDE.local.md in the working directory or above it can cause Claude to use Claude-specific files instead. Settings and whether the built-in support is enabled also matter. Check the installed client before assuming that both assistants see the same text.</p>
+<p>Use just the first part of this sample in AGENTS.md. If your Claude setup needs an explicit import, put the final import line in a separate CLAUDE.md beside it. Keep any required Claude-specific guidance there as well. Do not paste the import into AGENTS.md itself. Replace the sample paths and package commands with ones you have verified.</p>
+<div class="snippet"><div class="row"><strong>markdown</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example"># AGENTS.md at the repository root
+
+## Translation catalog
+- Source messages live in messages/source.json.
+- Run npm run build:messages from the repository root to regenerate catalogs.
+- Never edit files under generated/messages by hand.
+- Run npm run test:messages and inspect the rendered plural forms.
+- For changes inside packages/editor, read packages/editor/WORKFLOW.md first.
+
+# In a separate root CLAUDE.md, when an explicit import is needed:
+
+@AGENTS.md</code></pre></div>
+<h2>Test root and package sessions separately</h2>
+<p>Open fresh sessions at the root and ask each assistant to identify the editable file, describe the build and name the evidence it would collect. Request a read-only answer first. Compare the answer with the package scripts and inspect the loaded instruction sources where the client exposes them. In Claude Code, /memory helps identify which files contributed instructions.</p>
+<p>Repeat inside packages/editor. Suppose the editor has a workflow for checking a compact toolbar at narrow widths. That check belongs in a package document because an unrelated backend change never needs it. The root rule names the workflow explicitly so a session started above the package has a reason to open it. Neither client needs to guess that a plain WORKFLOW.md has special discovery semantics.</p>
+<p>Now make a harmless change in a disposable checkout. Choose a message with singular and plural variants. Rebuild from the documented directory, inspect both forms in the editor and run the generator again. A second build that produces additional differences can indicate unstable output, stale inputs or a missing generation step. Resolve that before treating the command as a dependable handoff.</p>
+<h2>Diagnose missing guidance without adding copies</h2>
+<p>If Codex misses the root policy, check the detected project boundary, the launch directory and any same-directory override. Review the configured project document size limit when long files appear truncated. A document that works in a tiny fixture may be cut short after other instructions consume the available budget.</p>
+<p>If only one developer sees different Claude behavior, compare local instruction filenames and project instruction settings. A private CLAUDE.local.md can change file selection even though the shared branch is identical. Ask the developer to inspect the loaded filenames without sharing private file contents. Once you establish the cause, choose a supported loading mode or an explicit import and repeat the same translation task.</p>
+<p>Finish by removing duplicate build instructions from old contributor notes or linking those notes to the authoritative section. Keep automated generation checks in continuous integration. A clear shared file makes the intended workflow discoverable, while a reproducible build catches a contributor who missed it.</p>
+<h2>Verification checklist</h2><ul>
+<li>Verify the sample commands against the package manifest before adding them to repository guidance.</li>
+<li>Start both clients from the root and from the editor package, then compare their proposed source files.</li>
+<li>Inspect any override or local file that changes which instructions are selected without copying its private contents.</li>
+<li>Regenerate the catalog twice and confirm that translated forms survive a clean build and a fresh session.</li>
+</ul>
+<aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=agents-md-codex-claude-shared-config">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Do I always need a CLAUDE.md wrapper?</h3><p>No. A compatible Claude Code setup can read AGENTS.md directly. Use a wrapper when you need an explicit import or additional Claude-specific guidance. Check what the client actually loaded after changing the layout.</p>
+<h3>Will a nested AGENTS.md always apply from the repository root?</h3><p>Do not assume that. Codex builds its initial project chain toward the working directory. Claude can discover some nested instructions as it reads files. A root pointer to a required package workflow makes the dependency explicit.</p>
+<h3>Where should a temporary release exception live?</h3><p>Put a short-lived exception in the specific task or a dated release document with an owner and removal condition. Leaving it in permanent shared guidance can quietly change unrelated work long after the release is over.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://developers.openai.com/codex/guides/agents-md/">OpenAI guidance for AGENTS.md</a></li>
+<li><a href="https://code.claude.com/docs/en/memory">Claude Code project instructions and imports</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="stateless-multi-agent-wal-memory.html">Stateless agents with a write-ahead work log</a></li>
+<li><a href="stop-llm-context-rot-3kb-budget.html">Use a 3 KB handoff to reduce context drift</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

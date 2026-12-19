@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS | StackCheck</title>
+<meta name="description" content="Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.html">
+<link rel="alternate" type="text/markdown" href="ffmpeg-loudnorm-14-lufs-shorts-tiktok.md">
+<meta property="og:title" content="Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS">
+<meta property="og:description" content="Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS",
+  "description": "Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg-filters.html#loudnorm",
+    "https://ffmpeg.org/ffmpeg.html",
+    "https://support.google.com/youtube/answer/1722171"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is −14 LUFS a mandatory upload setting?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Treat it as a testable house reference. Confirm any explicit delivery specification with the recipient and prioritize intelligible speech across the series."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why did the script report dynamic processing?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The requested range or peak may prevent linear gain. Compare the predicted peak after gain with the ceiling and inspect any sharp sound that dominates the measurement."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can this example handle a mono voice recording?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Decide how the mono track will play in the intended layout. Build that mix first, or review the filter’s dual_mono option and apply the same choice consistently in both passes."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS</h1><p class="lead">Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>Choose a target you can explain</h2>
+<p>A cooking channel alternates between close-miked instructions and loud shots of food hitting a hot pan. The editor adjusts every upload until it sounds comfortable on studio speakers. Played in sequence on a phone, one recipe sounds distant and the next starts with a startling burst of oil. A consistent measurement gives the editor a repeatable starting point for comparing episodes.</p>
+<p>Use −14 LUFS integrated as an example house target for this series. It is a production choice, with no guarantee that Shorts or TikTok will play the result at that exact loudness. Integrated loudness summarizes the program using a gated measurement. True peak estimates the highest level of the reconstructed waveform. Loudness range describes variation over time and can be less informative on very short material. Each answers a different question about the mix.</p>
+<h2>Estimate the available headroom</h2>
+<p>Suppose the finished stereo program measures −19 LUFS integrated with a true peak of −2.5 dBTP. Raising the whole mix by five decibels would put its estimated peak at +2.5 dBTP. The example ceiling is −1.5 dBTP, leaving a four-decibel conflict. A fixed gain adjustment alone cannot satisfy both goals. In this kitchen, the offending sound may be one metal spoon striking the pan.</p>
+<p>Listen at that moment before processing the entire program. Lower the spoon hit in the edit, keep enough attack to sound natural, then export a fresh mix. If the narration is already hard to hear under music, automate the bed around the words. Global loudness adjustment will move both elements together.</p>
+<p>The Python example uses FFmpeg on the command line. It expects one approved stereo mix on the first audio stream and MP4-compatible video. It writes a new viewing copy with a single video and audio track. Preserve captions and alternate languages separately if your delivery needs them.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">import json, math, re, subprocess
+
+target = &quot;loudnorm=I=-14:TP=-1.5:LRA=11&quot;
+
+def run(args):
+    result = subprocess.run([&quot;ffmpeg&quot;, &quot;-nostdin&quot;, &quot;-hide_banner&quot;, *args],
+                            stderr=subprocess.PIPE, text=True)
+    if result.returncode:
+        raise RuntimeError(result.stderr[-1500:])
+    blocks = re.findall(r&#x27;\{\s*&quot;input_i&quot;.*?\}&#x27;, result.stderr, re.S)
+    if not blocks:
+        raise ValueError(&quot;Missing loudnorm report&quot;)
+    return json.loads(blocks[-1])
+
+def measure(path):
+    return run([&quot;-i&quot;, path, &quot;-map&quot;, &quot;0:a:0&quot;, &quot;-af&quot;,
+                target + &quot;:print_format=json&quot;, &quot;-f&quot;, &quot;null&quot;, &quot;-&quot;])
+
+source, out = &quot;recipe.mov&quot;, &quot;recipe-check.mp4&quot;
+first = measure(source)
+fields = {&quot;measured_I&quot;:&quot;input_i&quot;, &quot;measured_LRA&quot;:&quot;input_lra&quot;,
+          &quot;measured_TP&quot;:&quot;input_tp&quot;, &quot;measured_thresh&quot;:&quot;input_thresh&quot;,
+          &quot;offset&quot;:&quot;target_offset&quot;}
+params = []
+for name, key in fields.items():
+    value = float(first[key])
+    if not math.isfinite(value):
+        raise ValueError(&quot;Check the source audio: &quot; + key)
+    params.append(f&quot;{name}={value}&quot;)
+effect = &quot;:&quot;.join([target, *params, &quot;linear=true&quot;, &quot;print_format=json&quot;])
+second = run([&quot;-n&quot;, &quot;-i&quot;, source, &quot;-map&quot;, &quot;0:V:0&quot;, &quot;-map&quot;, &quot;0:a:0&quot;,
+              &quot;-c:v&quot;, &quot;copy&quot;, &quot;-af&quot;, effect, &quot;-ar&quot;, &quot;48000&quot;,
+              &quot;-c:a&quot;, &quot;aac&quot;, &quot;-b:a&quot;, &quot;192k&quot;, out])
+final = measure(out)
+print(second[&quot;normalization_type&quot;], final[&quot;input_i&quot;], &quot;LUFS&quot;,
+      final[&quot;input_tp&quot;], &quot;dBTP&quot;)</code></pre></div>
+<h2>Read the second pass as a report</h2>
+<p>The first run sends the filtered sound to a null output. FFmpeg prints a JSON block on its diagnostic stream containing measured input loudness, range, peak, gate threshold and a target offset. The second run supplies those measurements to the same filter with the same targets. Both runs must hear the same program from beginning to end. A trim, a new fade or a changed channel layout invalidates the first pass.</p>
+<p>Look at the second report’s normalization type. Requesting linear processing permits a uniform gain change when the input range and peak allow it. FFmpeg can fall back to dynamic normalization when those constraints cannot be satisfied. Listen for a bed that swells between sentences or a transient that loses its shape. If the dynamics sound unnatural, revisit the isolated event or choose a quieter integrated target.</p>
+<p>Dynamic processing can use a higher internal sample rate to estimate peaks. The example explicitly requests 48 kHz for the encoded output. That choice also makes it easier to compare episodes produced by different editors.</p>
+<h2>Measure the file that actually leaves the edit</h2>
+<p>The final measurement reads the AAC delivery file. Inspect its input figures, which describe the newly decoded track before another normalization cycle. The output figures describe a hypothetical additional pass. Mixing these up can make every file appear to hit the target even when the delivered audio is too quiet.</p>
+<p>Lossy encoding can change the reconstructed peak. If the master meets the ceiling but the AAC file measures above it, leave more room in the processing target and repeat from the original mix. Record the change. For this series the editor might accept half a loudness unit either side of the target while reviewing every peak above the chosen ceiling. These are internal review criteria that the production team can change after listening.</p>
+<h2>Investigate measurements that make little sense</h2>
+<p>A silent track can return a nonfinite loudness value. The script stops in that case. Confirm that the correct audio stream was selected, play it directly and check whether the intended sound begins after a long silent leader. For a tiny logo sting, judge its level inside the episode where it will actually play. A separate normalization pass on every sound effect can ruin the relative balance of the scene.</p>
+<p>Finish by matching playback volume across a few recent recipes. Listen once on headphones for distortion and then on a phone speaker for intelligibility. Pay attention to numbers and ingredients during the loudest cooking sounds. If “fifteen” still sounds like “fifty,” move the sizzle or rerecord the line. A precise integrated measurement cannot resolve an ambiguous instruction.</p>
+<h2>Verification checklist</h2><ul>
+<li>Listen for the peak event and repair the mix before adding global gain.</li>
+<li>Use identical audio, trims and channel layouts in both measurement and processing.</li>
+<li>Read the decoded delivery file’s input loudness and true peak, then listen at a fixed volume.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=ffmpeg-loudnorm-14-lufs-shorts-tiktok">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Is −14 LUFS a mandatory upload setting?</h3><p>Treat it as a testable house reference. Confirm any explicit delivery specification with the recipient and prioritize intelligible speech across the series.</p>
+<h3>Why did the script report dynamic processing?</h3><p>The requested range or peak may prevent linear gain. Compare the predicted peak after gain with the ceiling and inspect any sharp sound that dominates the measurement.</p>
+<h3>Can this example handle a mono voice recording?</h3><p>Decide how the mono track will play in the intended layout. Build that mix first, or review the filter’s dual_mono option and apply the same choice consistently in both passes.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html#loudnorm">FFmpeg loudnorm options and modes</a></li>
+<li><a href="https://ffmpeg.org/ffmpeg.html">FFmpeg stream selection, metadata and error handling</a></li>
+<li><a href="https://support.google.com/youtube/answer/1722171">YouTube upload encoding recommendations</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="ffmpeg-strip-ai-video-metadata-fingerprint.html">How to remove private video metadata while preserving AI disclosures</a></li>
+<li><a href="youtube-shorts-0-3s-hook-retention-formula.html">How to test the first three seconds of a YouTube Short</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

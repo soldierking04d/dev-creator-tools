@@ -1,0 +1,2399 @@
+# StackCheck
+
+> Three free, zero-upload diagnostic tools for AI engineers and video creators. All inputs stay in the browser.
+
+Base URL: https://soldierking04d.github.io/dev-creator-tools/
+
+## Interactive tools
+
+- [Agent Auditor](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor): Audit CLAUDE.md, AGENTS.md and Cursor rules. Download the starter and WAL checkpoint.
+- [Video Preflight](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight): Review your spoken hook, export settings and loudness. Copy an FFmpeg command.
+- [Ledger Reconciler](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler): Compare normalized USD charge and order CSVs for duplicate credits, orphans and balance drift.
+
+## Engineering guides
+
+- [All 24 guides](https://soldierking04d.github.io/dev-creator-tools/guides/index.md)
+- [Full text and code](https://soldierking04d.github.io/dev-creator-tools/llms-full.txt)
+
+## AI coding & agent architecture
+
+- [CLAUDE.md rules that catch plausible but wrong code](https://soldierking04d.github.io/dev-creator-tools/guides/claude-md-anti-slop-rules.md): Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.
+- [Cursor rules for smaller, easier-to-review diffs](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.md): Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.
+- [Stateless agents with a write-ahead work log](https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.md): Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.
+- [Share AGENTS.md between Codex and Claude Code](https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.md): Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.
+- [Use a 3 KB handoff to reduce context drift](https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.md): Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.
+- [Build a token budget for noisy MCP tools](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.md): Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.
+- [A pre-completion test gate for coding agents](https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.md): Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.
+- [A production refactor checklist for a vibe-coded app](https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.md): Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.
+
+## Short video & FFmpeg
+
+- [Why your TikTok stalled near 200 views](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-200-view-jail-technical-diagnosis.md): Check eligibility, inspect playback and compare similar posts before blaming a view cap or rebuilding an export.
+- [How to remove private video metadata while preserving AI disclosures](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.md): Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.
+- [Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.md): Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.
+- [How to test the first three seconds of a YouTube Short](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.md): Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.
+- [Export short video with the right frame rate, GOP and BT.709 color](https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.md): Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.
+- [TikTok shows zero views after a desktop upload. What can you verify?](https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.md): Trace a desktop upload through scheduling, publication, visibility and playback without changing VPN regions or guessing at a hidden restriction.
+- [Audit cut density in an AI-assisted product story](https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.md): Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.
+- [Build an automated ffprobe preflight for short-video exports](https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.md): Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.
+
+## Payments & AI-credit billing
+
+- [Stripe webhook idempotency in PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.md): Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.
+- [A double-entry ledger schema for PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.md): Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.
+- [Prevent AI credit wallet race conditions with SQL](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.md): Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.
+- [Reconcile a Stripe payout CSV with orders using SQL](https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.md): Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.
+- [Handle out-of-order Stripe webhooks without rolling back access](https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.md): Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.
+- [Database design for usage-based AI token billing](https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.md): Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.
+- [SQL queries to audit silent SaaS revenue leakage](https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.md): Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.
+- [Record refunds, chargebacks and reversals in an immutable ledger](https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.md): Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.
+
+## Open-source tools
+
+- [ShortForge Lite](https://github.com/soldierking04d/shortforge-video-preflight?utm_source=gh_pages&utm_medium=interactive_tool&utm_campaign=shortforge_cli)
+- [12 read-only SQL audits](https://github.com/soldierking04d/postgres-ledger-audit?utm_source=gh_pages&utm_medium=interactive_tool&utm_campaign=postgres_ledger)
+
+## Optional
+
+- [AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=interactive_tool&utm_campaign=anti_slop_wal)
+- [ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=interactive_tool&utm_campaign=shortforge_cli)
+- [Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=interactive_tool&utm_campaign=postgres_ledger)
+- [1934–1936 16× 4K Historical GIS Atlas · $9.90](https://soldierking8.gumroad.com/l/rsnbrb?utm_source=gh_pages&utm_medium=footer_catalog&utm_campaign=gis_atlas)
+
+---
+
+# CLAUDE.md rules that catch plausible but wrong code
+
+> Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## Start with the row that went missing
+
+A warehouse clerk imports a three-row stock adjustment. The middle quantity is blank. A generated patch makes the crash disappear, and the command now reports three accepted rows. At first glance the change looks considerate. It adds a helper, handles an exception and includes a comment about resilience. A closer look shows that a blank quantity has become zero. The clerk has just recorded an inventory count that nobody made.
+
+This is a useful definition of low-quality generated code for this repository. The program silently changes the meaning of input while appearing to work. A generic request for clean, maintainable code gives an assistant little guidance about which values matter. Write down the distinction that a reviewer would insist on preserving. Here, zero is a measurement and a blank is a missing measurement.
+
+Find two pieces of evidence before editing the instructions. Read the command help to see what the operator was promised. Then find the code that counts rejected rows. If both already describe partial success, the repair has a clear target. If they disagree, resolve that product question before treating either implementation as the rule.
+
+## Put decisions where they can change a patch
+
+Use a short section in the repository’s CLAUDE.md for decisions that apply across importer changes. The example assumes a Python project with an existing RowError type and a public import command. Substitute real names from your project. Inventing a helper in the instructions can encourage the very extra abstraction you are trying to avoid.
+
+Notice the narrow exception rule. Catching every exception around the entire loop would also swallow a failed write to storage. That failure means the importer cannot stand behind its acceptance count. A conversion failure belongs to the row. A storage failure belongs to the operation. Naming that boundary gives a coding assistant a reason to leave unexpected exceptions visible.
+
+Keep one-off details in the task. The exact filename of the broken shipment and the date somebody noticed it will rarely help with another change. A durable instruction earns its place when it would alter a future implementation or its verification.
+
+```markdown
+# Importer changes
+
+- Trace the public import command through parse_row before editing.
+- Reuse RowError for malformed input. Keep its row number and field name.
+- Preserve valid zero quantities. Reject an absent quantity or a blank cell.
+- Catch conversion failures only where the conversion happens.
+- Never include the raw row in a diagnostic.
+- Add a public-command fixture with good rows on both sides of a bad row.
+- Run python -m pytest -q tests/imports and report the outcome.
+- If existing callers disagree on invalid rows, identify them before changing policy.
+```
+
+## Review the first patch as an operator
+
+Create a small fixture with quantities 4, blank and 0 in that order. Give each row a distinct item identifier. Run the documented command with an empty test store and inspect both its output and the stored records. Expect two accepted items and one rejection. Confirm that the last item actually exists with a quantity of zero. A total of two alone could hide a swap between the blank and zero rows.
+
+Next, repeat with spaces in the middle cell. Decide explicitly whether surrounding whitespace is stripped before validation. A common implementation checks for an empty string before trimming, then hands whitespace to a numeric converter. That can yield a different diagnostic for the same practical mistake. If the contract groups those cases together, assert the same field name and error category for both.
+
+Finally, force the storage adapter to fail on a valid row in a controlled test. Look for a failed operation and an honest summary. The application may support transactions or documented partial writes. Pin the expected behavior that actually belongs to your system. Do not promise rollback in a message if earlier records remain committed.
+
+## Diagnose why a rule had no effect
+
+When a fresh patch still converts blanks to zero, inspect the loaded instructions with Claude Code’s /memory view. Check the directory you launched from and look for another rule that asks every import to succeed. Resolve the conflict at its source. Duplicating the new line in several places makes the next change harder to reason about.
+
+If the instruction was visible, inspect the fixture. A test that calls only the helper can miss an earlier normalization step in the command. Move the assertion outward until it observes the value crossing the real boundary. If the test now fails before the repair and passes afterward, keep it as the permanent guard.
+
+Revisit the instructions after a few reviews. Delete advice that merely paraphrases a formatter. Keep explanations of domain choices that cannot be inferred from syntax. Put executable guarantees in the test suite so they also protect changes made without an assistant.
+
+## Verification checklist
+
+- Compare the documented rejection policy with what the command actually writes to a clean test store.
+- Check that the diagnostic identifies the field and source row without printing the whole record.
+- Inspect the failure path for a write error and verify that its message cannot be confused with invalid input.
+- Read the final diff for a second parser or an extra abstraction that duplicates an existing conversion function.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=claude-md-anti-slop-rules)
+
+## Frequently asked questions
+
+### Should I ban new helper functions?
+
+A blanket ban can leave a genuinely complex parser tangled. Ask what distinct responsibility the helper owns and whether another caller or boundary benefits. A name that merely conceals a fallback deserves closer review.
+
+### How can I tell whether the new instruction helped?
+
+Give two fresh sessions the same small repair task against equivalent starting states. Compare how they handle zero, missing input and write failures. Treat the comparison as evidence about this task, then repeat it on a different importer before generalizing.
+
+### What if bad rows must abort the entire file?
+
+Change the rule and fixture together. Require an unsuccessful operation, check that no item was persisted, and verify an actionable diagnostic. The example’s partial-success policy is a business decision that should never migrate silently into a different importer.
+
+## Technical references
+
+- [Claude Code project memory](https://code.claude.com/docs/en/memory)
+
+- [pytest exit codes](https://docs.pytest.org/en/stable/reference/exit-codes.html)
+
+---
+
+# Cursor rules for smaller, easier-to-review diffs
+
+> Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## What belongs in a one-line fix?
+
+A catalog shows twenty items per page. With forty matching items, the second page offers a Next button that opens an empty third page. A generated change repairs the button but also alphabetizes several exports, rewrites quotes throughout the component and updates snapshots for the entire search screen. A reviewer now has to distinguish a boundary error from a possible redesign.
+
+Begin by reproducing the exact multiple. If the code sets hasNext whenever a page is full, it cannot tell forty results from forty-one. Check what information the caller already has. An authoritative total lets a one-based page compare the number of items covered with the total. A service that returns only a list might need to fetch one extra item instead. Those are different repairs with very different review surfaces.
+
+Write the intended behavior in the task before opening the editor. For page two, thirty-nine and forty results should both hide Next. Forty-one should show it. Existing behavior for an invalid page number must remain unchanged. These examples provide a better boundary for the patch than a maximum number of lines.
+
+## Attach a project rule to the relevant code
+
+Save the following example as .cursor/rules/catalog-pagination.mdc in a project that uses Cursor-style MDC rules. Adjust the glob to match the real catalog module. A pattern for TypeScript files may miss a component written in TSX. Verify that a representative file activates the rule in the editor you actually use.
+
+The rule asks for a baseline because an existing checkout can contain work from more than one author. Imagine the customer has already edited the sort dropdown in the same component. A clean-looking patch created by restoring the entire file could erase that work. Record the existing hunks, make a surgical edit and compare the result with the original working copy.
+
+Keep this guidance close to the module while it describes a catalog contract. A database migration or a generated client update may require a broader set of files. Applying the same restrictions to every task would reward an assistant for leaving dependent changes incomplete.
+
+```mdc
+---
+description: Keep pagination fixes focused and preserve existing edits
+globs: src/catalog/**/*.ts
+alwaysApply: false
+---
+
+Before editing, inspect git status --short and both staged and unstaged diffs.
+Trace the reported page through the public catalog entry point.
+Preserve the existing public result shape and invalid-page behavior.
+Use the repository's existing test runner and formatter scope.
+Do not regenerate snapshots or lockfiles without a concrete dependency.
+Explain every changed file, including new tests, in the final report.
+Leave pre-existing work intact and flag overlapping edits for review.
+```
+
+## Read the diff in three passes
+
+Start with the file list. Compare git status --short with the baseline and account for newly created files. Ordinary git diff does not display the contents of an untracked test file. Open it directly. Check git diff --cached separately because a staged change can be invisible in the default unstaged view. Use git diff HEAD when you need the combined tracked change against the current commit.
+
+Then read the behavioral hunks. For a one-based page and a trusted total, the comparison page * pageSize < total handles the exact multiple. Verify how the caller numbers pages. A zero-based index of one represents the second page and needs different arithmetic. Read the test data for the same mistake, especially if the assistant wrote both the implementation and the assertions.
+
+Finally, inspect mechanical changes. Compare the ordinary diff with git diff --ignore-space-change to locate formatting noise. Always return to the ordinary view before approving. Whitespace can affect templates and string literals. If an entire file changed line endings, check the repository attributes and editor settings before attempting another save.
+
+## When the smallest correct change grows
+
+Suppose the endpoint reports an estimated total while the UI presents it as exact. A local arithmetic change could still strand a customer on an empty page. Trace the response metadata and look for an existing continuation indicator. If the server owns pagination, prefer its documented signal and add a contract test at that boundary.
+
+A larger change is justified when each additional file has a clear dependency on the repair. An endpoint fixture demonstrates the response, a selector interprets it, and a component test verifies the button. A rewritten typography snapshot still deserves a separate explanation. Ask for a short reason per file so a reviewer can challenge the dependency directly.
+
+If the editor keeps touching unrelated files, identify the process responsible. Save a disposable copy with automated edits disabled, then enable formatting and import organization separately. A project rule can guide generated edits, but it cannot prevent an independent save hook from rewriting the file.
+
+## Verification checklist
+
+- Record existing tracked and untracked changes before editing, including work already staged for commit.
+- Exercise the public catalog with totals immediately below, at and above the page boundary.
+- Open the new regression test directly and confirm it covers the page numbering used by the caller.
+- Check that every generated artifact has a documented reason to change and that unrelated edits survived.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=cursor-rules-minimal-diff-discipline)
+
+## Frequently asked questions
+
+### Should I set a hard line limit?
+
+Use a size threshold to trigger review if your team finds it useful. A hard cutoff can encourage compressed code or missing tests. The key question is whether removing a hunk would weaken the demonstrated repair.
+
+### Why is my rule ignored in a test file?
+
+Check the file extension and directory against the glob. A separate tests folder may be outside the pattern. Include the relevant path through your editor’s rule controls or reference the rule explicitly for this task.
+
+### Can I discard all formatting changes automatically?
+
+Only when you can reliably distinguish them from the original work and meaningful whitespace. In a shared checkout, compare individual hunks with the captured baseline. Avoid a blanket restore that would discard somebody else’s edits.
+
+## Technical references
+
+- [Project rules and MDC format](https://cursor.com/docs/context/rules)
+
+- [Git diff reference](https://git-scm.com/docs/git-diff)
+
+- [Git status reference](https://git-scm.com/docs/git-status)
+
+---
+
+# Stateless agents with a write-ahead work log
+
+> Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## A worker disappeared after writing the export
+
+Two agents take turns building a regional atlas. The first renders a large archive and then loses its session. The second sees a note saying that rendering had started. Should it build again, publish the existing file or wait? A transcript can tell you what the first worker intended. It cannot establish whether the archive was finished or whether anyone already received it.
+
+Design the handoff around that uncertainty. Give the job a stable identity, record the intended edition before expensive work begins, and store evidence after each externally observable step. A new worker should be able to answer three questions without the original conversation. Which edition was requested? Which worker still has authority to finish it? What durable evidence exists for the last completed action?
+
+Two different logs are involved in this example. SQLite’s write-ahead log supports database transactions. The application’s events table records the meaning of a job transition. Enabling the database feature alone cannot tell a future assistant that an atlas was supposed to contain seven regional maps.
+
+## Claim a version before starting work
+
+Use the example with a local SQLite database that supports RETURNING. Setup creates a current-state row and a history table. The claim succeeds only when the observed version and state are still current. If two processes both saw version zero, the first successful transaction moves the job forward. The next update matches nothing. That worker should read the new state before deciding what to do.
+
+Consume the returned rows before committing. Treat a database exception as a failed attempt, roll back the transaction and do no external work. The changes() check relies on the immediately preceding update on the same connection. Do not insert another write between those statements. In application code you can instead inspect the returned row and insert its event explicitly inside the transaction.
+
+Keep the transaction short. Commit the intent before starting the renderer. Holding the write lock while producing a large archive would delay every other writer, even one handling a completely different edition.
+
+```sql
+-- SQLite. Run the setup once on a local database.
+PRAGMA journal_mode = WAL;
+CREATE TABLE jobs (
+  job TEXT PRIMARY KEY NOT NULL,
+  version INTEGER NOT NULL,
+  state TEXT NOT NULL
+);
+CREATE TABLE events (
+  job TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  detail TEXT NOT NULL,
+  PRIMARY KEY (job, version)
+);
+INSERT INTO jobs VALUES ('atlas', 0, 'ready');
+
+-- Claim. A second run should return no row from UPDATE.
+BEGIN IMMEDIATE;
+UPDATE jobs SET version = version + 1, state = 'running'
+ WHERE job = 'atlas' AND version = 0 AND state = 'ready'
+ RETURNING job, version;
+INSERT INTO events
+ SELECT job, version, 'intent', 'build atlas edition 7'
+ FROM jobs WHERE job = 'atlas' AND changes() = 1;
+COMMIT;
+-- Start work only after one returned claim AND successful commit.
+```
+
+## Recover from each possible interruption
+
+First simulate a crash after the claim but before rendering. There is an intent event and no candidate archive. A recovery coordinator checks whether the original worker is still alive. If the worker is gone, the coordinator can authorize a replacement by advancing the version and recording the takeover. The sample deliberately leaves that policy to the application.
+
+Next, interrupt the worker during rendering. Write candidates under a name containing the job and attempt version. A replacement can then distinguish a partial file from an accepted release. Open the candidate with the real archive reader, verify the expected map list and compare its source edition with the job. File size alone cannot prove that every region was included.
+
+The difficult case comes after delivery but before recording the receipt. Look up the release by a stable delivery identifier at the destination. If the destination confirms the same edition, record the receipt and skip redelivery. If it cannot answer, mark delivery uncertain and route it for reconciliation. Repeating an irreversible effect on the strength of an expired timer can produce duplicates.
+
+## Fence off a worker that comes back late
+
+A delayed first worker can resume after the replacement has already finished. Require every completion update to match the version granted at claim time and the expected running state. Insert the matching completion event in the same transaction. An update affecting zero rows means the result is stale. Keep the candidate separate for inspection and leave the accepted edition alone.
+
+That database guard protects database state. An old process with direct permission to overwrite the public archive can still cause damage. Give renderers permission to create versioned candidates only. Let a single publisher verify the accepted version and use a destination that supports conditional publication or deduplication.
+
+If the local database reports contention, inspect transaction duration and retry busy claims with a bounded delay. For workers on separate hosts, move coordination behind an appropriate service. SQLite’s WAL mode depends on shared memory and is unsuitable for coordinating machines through an ordinary network file share.
+
+## Verification checklist
+
+- Open two connections and confirm that exactly one can claim the same ready version.
+- Interrupt rendering and verify that an incomplete candidate never appears as an accepted edition.
+- Resume an obsolete worker and make sure its completion update affects zero rows.
+- Remove the simulated delivery receipt and check that recovery reconciles before sending anything again.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=stateless-multi-agent-wal-memory)
+
+## Frequently asked questions
+
+### Can I use a Markdown handoff instead?
+
+For one writer and low-impact tasks, a short file with evidence links may be sufficient. Concurrent claims need a reliable arbitration mechanism. Two writers replacing the same summary can silently lose each other’s decisions.
+
+### Does a lease guarantee that only one worker runs?
+
+No. Slow workers may continue after a lease expires. Treat the lease as a signal for recovery and use a version check wherever a stale action could change accepted state.
+
+### How much history should the next agent load?
+
+Begin with the current job row, the latest accepted evidence and any unresolved intent. Read earlier events only to investigate a mismatch. Keeping history durable does not require copying the entire history into each new session.
+
+## Technical references
+
+- [SQLite transactions](https://www.sqlite.org/lang_transaction.html)
+
+- [SQLite write-ahead logging](https://www.sqlite.org/wal.html)
+
+- [SQLite RETURNING](https://www.sqlite.org/lang_returning.html)
+
+---
+
+# Share AGENTS.md between Codex and Claude Code
+
+> Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## Find the first instruction that diverged
+
+A translation catalog keeps reverting after a successful edit. One assistant changes a source message and runs the generator. Another edits the generated French file directly. Both show the requested sentence in a preview. The next build erases the second change. Before blaming the generator, ask each assistant where a translation belongs and what command rebuilds the catalog.
+
+Investigate the answers against the repository. Locate the package script that writes the generated files. Check whether the apparent source is itself produced from another package. Then look for separate instructions that name different source directories. The technical fix may be a single changed message, but the repeated failure comes from two competing descriptions of ownership.
+
+Choose one tracked document for the shared decisions. For this example, AGENTS.md holds the source location, the regeneration command and a check for translated output. Tool-specific preferences can live separately. A personal preference for concise replies should never be the reason a contributor learns a different build procedure.
+
+## Choose a loading strategy explicitly
+
+Codex discovers project guidance along the path from the project root to its working directory. In a given directory, AGENTS.override.md takes priority over AGENTS.md, followed by configured fallback names. At most one file from that directory enters the chain. Guidance nearer the working directory can override earlier guidance. Starting in a package can therefore produce a different result from starting at the root.
+
+Claude Code documents direct AGENTS.md support beginning with version 2.1.277. Under its documented default selection, a project CLAUDE.md or CLAUDE.local.md in the working directory or above it can cause Claude to use Claude-specific files instead. Settings and whether the built-in support is enabled also matter. Check the installed client before assuming that both assistants see the same text.
+
+Use just the first part of this sample in AGENTS.md. If your Claude setup needs an explicit import, put the final import line in a separate CLAUDE.md beside it. Keep any required Claude-specific guidance there as well. Do not paste the import into AGENTS.md itself. Replace the sample paths and package commands with ones you have verified.
+
+```markdown
+# AGENTS.md at the repository root
+
+## Translation catalog
+- Source messages live in messages/source.json.
+- Run npm run build:messages from the repository root to regenerate catalogs.
+- Never edit files under generated/messages by hand.
+- Run npm run test:messages and inspect the rendered plural forms.
+- For changes inside packages/editor, read packages/editor/WORKFLOW.md first.
+
+# In a separate root CLAUDE.md, when an explicit import is needed:
+
+@AGENTS.md
+```
+
+## Test root and package sessions separately
+
+Open fresh sessions at the root and ask each assistant to identify the editable file, describe the build and name the evidence it would collect. Request a read-only answer first. Compare the answer with the package scripts and inspect the loaded instruction sources where the client exposes them. In Claude Code, /memory helps identify which files contributed instructions.
+
+Repeat inside packages/editor. Suppose the editor has a workflow for checking a compact toolbar at narrow widths. That check belongs in a package document because an unrelated backend change never needs it. The root rule names the workflow explicitly so a session started above the package has a reason to open it. Neither client needs to guess that a plain WORKFLOW.md has special discovery semantics.
+
+Now make a harmless change in a disposable checkout. Choose a message with singular and plural variants. Rebuild from the documented directory, inspect both forms in the editor and run the generator again. A second build that produces additional differences can indicate unstable output, stale inputs or a missing generation step. Resolve that before treating the command as a dependable handoff.
+
+## Diagnose missing guidance without adding copies
+
+If Codex misses the root policy, check the detected project boundary, the launch directory and any same-directory override. Review the configured project document size limit when long files appear truncated. A document that works in a tiny fixture may be cut short after other instructions consume the available budget.
+
+If only one developer sees different Claude behavior, compare local instruction filenames and project instruction settings. A private CLAUDE.local.md can change file selection even though the shared branch is identical. Ask the developer to inspect the loaded filenames without sharing private file contents. Once you establish the cause, choose a supported loading mode or an explicit import and repeat the same translation task.
+
+Finish by removing duplicate build instructions from old contributor notes or linking those notes to the authoritative section. Keep automated generation checks in continuous integration. A clear shared file makes the intended workflow discoverable, while a reproducible build catches a contributor who missed it.
+
+## Verification checklist
+
+- Verify the sample commands against the package manifest before adding them to repository guidance.
+- Start both clients from the root and from the editor package, then compare their proposed source files.
+- Inspect any override or local file that changes which instructions are selected without copying its private contents.
+- Regenerate the catalog twice and confirm that translated forms survive a clean build and a fresh session.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=agents-md-codex-claude-shared-config)
+
+## Frequently asked questions
+
+### Do I always need a CLAUDE.md wrapper?
+
+No. A compatible Claude Code setup can read AGENTS.md directly. Use a wrapper when you need an explicit import or additional Claude-specific guidance. Check what the client actually loaded after changing the layout.
+
+### Will a nested AGENTS.md always apply from the repository root?
+
+Do not assume that. Codex builds its initial project chain toward the working directory. Claude can discover some nested instructions as it reads files. A root pointer to a required package workflow makes the dependency explicit.
+
+### Where should a temporary release exception live?
+
+Put a short-lived exception in the specific task or a dated release document with an owner and removal condition. Leaving it in permanent shared guidance can quietly change unrelated work long after the release is over.
+
+## Technical references
+
+- [OpenAI guidance for AGENTS.md](https://developers.openai.com/codex/guides/agents-md/)
+
+- [Claude Code project instructions and imports](https://code.claude.com/docs/en/memory)
+
+---
+
+# Use a 3 KB handoff to reduce context drift
+
+> Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## When a rejected theory keeps coming back
+
+A mobile reader opens on the wrong chapter after a restart. The first debugging session suspects that the app stores the wrong chapter number. A trace later shows the correct value in storage. Several screens of logs follow. By the next session, the assistant is proposing another rewrite of the storage layer. Somewhere in the handoff, an early guess acquired more prominence than the observation that ruled it out.
+
+You can treat this as a retrieval problem. A new collaborator needs a small set of current facts and a way to inspect the underlying evidence. They rarely need every failed experiment in chronological order. A short handoff makes it easier to notice when a theory has outlived its evidence and when two apparently consistent observations refer to different builds.
+
+Use 3,000 UTF-8 bytes as an editorial constraint for the working summary. This is a convenient target for the example. It has no special relationship to a model’s context window, its tokenizer or a guaranteed level of accuracy. A smaller or larger budget can work if the next person can reconstruct the decision.
+
+## Give every line a distinct job
+
+Create handoff.md with one line for each field in the checker below. Goal describes what a reader should see after reopening the app. Revision identifies the tested build and any relevant uncommitted change. Observed records a specific sequence and outcome. Ruled out names a hypothesis and the observation that weakens it. Evidence points to the smallest useful artifact. Next describes one experiment and the distinction it should reveal.
+
+For the reader bug, write that reopening chapter seven briefly shows seven before returning to chapter one. Record that storage contained seven immediately before the visible jump. Link to the test trace around the navigation event. Ask the next worker to compare the timestamps of state restoration and the initial chapter selection callback.
+
+Run the checker from the directory containing the handoff. It measures bytes before decoding, so punctuation, multilingual text and line endings count exactly as stored. It also rejects an empty field or a duplicate heading. A passing result says nothing about the truth of the claims inside.
+
+```python
+from pathlib import Path
+import sys
+
+limit = 3000
+raw = Path("handoff.md").read_bytes()
+if len(raw) > limit:
+    sys.exit(f"Over budget by {len(raw) - limit} bytes")
+
+lines = raw.decode("utf-8").splitlines()
+required = ("Goal", "Revision", "Observed", "Ruled out", "Evidence", "Next")
+for key in required:
+    values = [line.partition(":")[2].strip()
+              for line in lines if line.startswith(key + ":")]
+    if len(values) != 1 or not values[0]:
+        sys.exit(f"Expected exactly one nonempty {key} line")
+print(f"Handoff fits: {len(raw)} of {limit} bytes")
+```
+
+## Cut the transcript without losing the decision
+
+Begin with the longest pasted artifact. A trace containing thousands of unrelated rendering events can become a reference to one test case and the event interval that matters. Preserve the event order in plain language. If the trace will expire, save a small sanitized fixture in a location the next worker can access before deleting the excerpt from the summary.
+
+Compress debate by recording the decision and its reversal condition. The current evidence rules out an incorrect stored value during this particular restart. It does not rule out a write failure on another device or a second write after navigation. That qualification is worth keeping. It prevents a concise summary from turning a narrow observation into a universal claim.
+
+Remove repeated instructions already supplied by the project. Keep unusual constraints that change the experiment, such as having to simulate a cold launch instead of merely hiding the reader. If the handoff still exceeds the limit, separate unrelated investigations. Two active bugs with different reproduction steps deserve separate summaries and a small index.
+
+## Measure whether the next session improves
+
+Try a blind restart. Give a fresh worker only the project instructions and the handoff. Ask what is known, which conclusion remains uncertain and what action would discriminate between the remaining explanations. A useful answer should mention event ordering and the visible chapter change. If the worker starts by redesigning persistence, inspect the wording of the rejection and verify the evidence link.
+
+Run the proposed experiment in a development build. If delaying the default chapter callback prevents the jump, record that result alongside the build revision. A timing change can mask a race, so keep the causal claim tentative until a deterministic test controls both event orders. Replace the previous Next line with that test and move the old experiment into the history.
+
+Periodically check the burden of using the summary. Count unnecessary repeat investigations and the number of artifacts a new worker opens before its first useful action. If everyone needs the same missing detail, spend some of the budget on it. The point of compression is faster, more accurate recovery.
+
+## Verification checklist
+
+- Measure the saved file as bytes, including line endings, and confirm each required field occurs once.
+- Open the referenced evidence from the receiving workspace and verify that it corresponds to the recorded revision.
+- Ask a fresh reader to state the rejected hypothesis and its exact limits without seeing the earlier discussion.
+- Check that the next experiment distinguishes two plausible explanations and can run without a production account.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=stop-llm-context-rot-3kb-budget)
+
+## Frequently asked questions
+
+### Why count bytes instead of words?
+
+Bytes are easy to measure consistently on disk across languages. Word boundaries vary, and model token counts depend on the tokenizer. Use the provider’s own accounting when you need a cost estimate or a context limit.
+
+### What belongs outside the handoff?
+
+Keep full traces, lengthy design discussions and completed experiments in durable references with appropriate access controls. Preserve enough information in the summary to decide which reference matters without loading all of them.
+
+### What if two agents update the summary together?
+
+Assign one editor or require a version check before replacement. Parallel workers can submit independent observations for that editor to reconcile. A strict size limit cannot prevent the last writer from accidentally erasing another worker’s discovery.
+
+## Technical references
+
+- [Python pathlib file operations](https://docs.python.org/3/library/pathlib.html)
+
+- [Claude context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows)
+
+---
+
+# Build a token budget for noisy MCP tools
+
+> Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## Follow one search through the host
+
+An assistant looking for the owner of a release flag calls a documentation search tool. The server returns forty long snippets, including copies of the same archived manual. The assistant asks for another page, receives the first page again and asks once more. The search endpoint reports a small number of successful requests. The model sees several copies of a large document.
+
+Trace what actually crosses the boundary into the model request. An MCP tool result can carry text and structured content. A host may render one representation, both representations or a transformed summary. Counting only the number of documents on the server can miss duplication introduced by the adapter. Capture lengths and identifiers at each stage using a synthetic query that contains no sensitive data.
+
+A useful first safeguard is a budget for the text returned by one tool during one task. It limits a specific source of context growth. The model also receives instructions, tool definitions, conversation history and other results. Those inputs and the generated response require their own accounting if the goal is to control total spend.
+
+## Decide when a search should stop
+
+The Python wrapper below allows four distinct calls and a combined allowance of 2,400 result tokens. These figures are illustrative. Supply the tokenizer appropriate for the model-facing text and a fetch adapter that validates the server response. Create one wrapper per task and reuse it for every search in that task. Each call receives the original query and a page identifier.
+
+A repeated query and page opens the circuit before the network request. An oversized response opens it after the request but before the result is handed to the model. The wrapper remembers the stop reason, so switching to a new query cannot quietly reset an exhausted budget. The caller should catch BudgetExceeded and return a short status through a separately bounded control path.
+
+The example runs sequentially. For a host with concurrent tools, reserve capacity atomically before dispatch and reconcile it after each response. Two workers reading the same remaining allowance can otherwise admit more text than the task permits.
+
+```python
+class BudgetExceeded(RuntimeError):
+    pass
+
+class SearchBudget:
+    def __init__(self, count_tokens, calls=4, tokens=2400):
+        self.count = count_tokens
+        self.calls = calls
+        self.remaining = tokens
+        self.seen = set()
+        self.reason = None
+
+    def search(self, fetch, query, page):
+        key = (query, page)
+        if self.reason or self.calls <= 0 or key in self.seen:
+            self.reason = self.reason or "repeat or call limit"
+            raise BudgetExceeded(self.reason)
+        self.calls -= 1
+        self.seen.add(key)
+        text = fetch(query, page)  # adapter returns validated model-facing text
+        used = self.count(text)
+        if used > self.remaining:
+            self.reason = "result exceeds remaining token budget"
+            raise BudgetExceeded(self.reason)
+        self.remaining -= used
+        return text
+```
+
+## Test with predictable results
+
+For a small unit test, pass len as the counter and use simple ASCII strings from a fake fetch function. You are testing arithmetic in character units for this exercise. With an allowance of ten, return six characters for page one and four for page two. Both should pass. A further nonempty result should be rejected and subsequent attempts should stop before calling the fake server.
+
+Start another instance and request the same page twice. Record the number of fetch invocations. Expect a single invocation and a clear duplicate reason. Then simulate a server returning identical text under two different page identifiers. The example admits both because it compares request keys. If this reflects real traffic, add a check for repeated document identifiers or normalized result fingerprints in the adapter.
+
+Finally, replace the fake counter with the actual tokenizer and compare the admitted result totals with observed model request usage. Expect differences from message framing and repeated history. A host may send an earlier result again on later turns, so a one-time admission counter cannot stand in for a billing ledger.
+
+## Reduce the payload at its source
+
+Ask the server for document identifiers, titles and a short matching excerpt. Fetch the body of a selected document only when needed. Return a stable continuation cursor and make an exhausted search explicit. If the model needs one setting from an archived manual, a tool that retrieves a named section can avoid transferring every chapter.
+
+Handle timeouts and malformed responses separately from oversized results. Apply transport size limits before parsing huge bodies, and put deadlines around slow calls. MCP supports cancellation notifications, but a late notification can arrive after the work has finished. A local timeout alone cannot prove that a remote operation stopped.
+
+When the circuit opens, report which tool stopped, how much allowance remains and what evidence is already available. A useful partial answer might identify the two likely manuals and say that ownership remains unconfirmed. Keep the original search text out of routine logs when it might contain private material. Review counts and stop reasons before increasing any threshold.
+
+## Verification checklist
+
+- Verify that a repeated request is blocked before the fetch adapter runs a second time.
+- Send a result that exactly fills the allowance and another that exceeds it by one measured unit.
+- Compare model-facing text with the original tool result to detect duplicate structured and text representations.
+- Confirm that restarting a single tool call cannot accidentally recreate the entire task budget.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=mcp-server-token-cost-circuit-breaker)
+
+## Frequently asked questions
+
+### Is this a dollar-denominated cap?
+
+No. It bounds newly admitted search text under the supplied counter. A financial cap needs provider usage, applicable pricing, generated output and all other billable work, including requests that resend earlier results.
+
+### Should errors consume the call allowance?
+
+Usually yes for a bounded search loop. The example charges an attempt before fetching. If transient failures deserve a retry, implement a small explicit retry policy with a deadline and include those attempts in operational metrics.
+
+### Can I truncate a large JSON response?
+
+Cutting arbitrary bytes may create invalid data or remove a qualifier that changes the answer. Parse within a safe size limit, select complete authorized fields, and tell the caller which portion was omitted and how to retrieve it.
+
+## Technical references
+
+- [MCP tool results and error handling](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
+
+- [MCP cancellation semantics](https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/cancellation)
+
+---
+
+# A pre-completion test gate for coding agents
+
+> Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## A successful command can prove too little
+
+A command-line exporter produces an empty file whenever a date filter matches no records. A downstream spreadsheet expects a header even when there are no data rows. The patch moves header generation above the record loop. The assistant runs the unit suite and reports success. On a clean machine, the exported file is still empty.
+
+Inspect the tests before changing the implementation again. In this example the unit suite exercises a serializer directly. The command has an earlier shortcut that creates an empty file and returns before constructing that serializer. A second problem hides the missing coverage. The command tests are skipped whenever an optional fixture is unavailable. A green process exit did not establish that the relevant behavior ran.
+
+Define completion as a claim with an observable witness. The installed command must create a file containing exactly the expected column names, in order, when the filter matches nothing. The process must also exit successfully. Those requirements specify what a focused regression should observe, independent of how the exporter is organized internally.
+
+## Require evidence from one named test
+
+Write a test called test_empty_export_keeps_header in tests/test_cli.py. Give it an isolated output directory and a tiny input whose records all fall outside the filter. Run the public command using the same entry point a user invokes. Parse the output with a CSV reader and compare the resulting rows with a single expected header row. This catches both an empty file and an accidental blank data row.
+
+The wrapper below runs that one unparameterized pytest test and requests a fresh JUnit XML report. It checks the process status, the selected case and the outcome reported for that case. Use the script from the repository root with the project’s Python environment. Adapt the node identifier to the actual regression before adopting it.
+
+A temporary report directory prevents a previous success from satisfying the next run. Explicit checks remain active even when Python assertions are optimized away in the wrapper. The short timeout is a sample for a local command. Choose a value based on observed duration in the environment where the check will run.
+
+```python
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
+import subprocess
+import sys
+
+target = "tests/test_cli.py::test_empty_export_keeps_header"
+with TemporaryDirectory() as tmp:
+    report = Path(tmp) / "result.xml"
+    try:
+        run = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", target,
+             "--junitxml", str(report)], timeout=90
+        )
+    except subprocess.TimeoutExpired:
+        sys.exit("BLOCKED: regression timed out")
+    if run.returncode != 0:
+        sys.exit(f"BLOCKED: pytest returned {run.returncode}")
+    if not report.is_file():
+        sys.exit("BLOCKED: missing test report")
+    cases = ElementTree.parse(report).findall(".//testcase")
+    if len(cases) != 1 or cases[0].get("name") != target.split("::")[-1]:
+        sys.exit("BLOCKED: unexpected selection")
+    if any(cases[0].find(tag) is not None for tag in ("skipped", "error", "failure")):
+        sys.exit("BLOCKED: regression did not pass")
+print("PASS: empty export regression")
+```
+
+## Prove that the gate can fail
+
+Run the new regression against the old command in a disposable checkout. It should fail on the missing header. If it fails because the executable cannot be located, repair the test environment and repeat. A setup error demonstrates that the gate blocks work, but it provides no evidence that the test detects this specific defect.
+
+Now run the repaired command. Inspect the output once yourself to verify the expected columns and delimiter. Then mark the test skipped temporarily in a disposable copy. The wrapper should reject the skip even if pytest exits successfully. Try a misspelled node identifier as well. A collection failure must block the completion claim.
+
+Finally, add an ordinary export with one matching record to the broader test suite. Moving a header write into the command can accidentally leave another header write inside the serializer. A file containing only a header would pass the focused check even though every populated export now contains two. This neighboring case tests a distinct risk introduced by the repair.
+
+## Connect the result to the right revision
+
+Run the focused gate after the last relevant edit. If the agent changes the command or the fixture afterward, the previous evidence is stale. In continuous integration, attach the report to the tested revision and identify the environment that built the executable. A report for a different package installation can look perfectly convincing while exercising yesterday’s code.
+
+Keep separate outcomes for a product failure and an unavailable environment. Both block a passing claim. They require different follow-up work. An assertion showing the wrong column order belongs with the implementation. A missing optional dependency belongs with environment setup. Report the observed reason and identify which checks remain outstanding.
+
+Use the focused result alongside other required checks. A single passing example says little about supported operating systems, encoding behavior or very large files. Select broader checks from the affected surface and avoid expanding the final claim beyond the evidence available for that revision.
+
+## Verification checklist
+
+- Observe the original defect through the public command before treating the regression as a reliable signal.
+- Force a skipped test and an invalid selection, then confirm that neither can produce a passing gate.
+- Verify that a populated export still contains exactly one header and the expected data records.
+- Associate the final result with the tested revision, interpreter and executable source.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ai-agent-pre-completion-test-gate)
+
+## Frequently asked questions
+
+### What if the test is parameterized?
+
+The sample deliberately expects one exact case name. For a parameterized test, define the expected case identifiers and compare them with every reported result. Reject missing, skipped or unexpected cases according to the project’s policy.
+
+### Should a flaky test be retried automatically?
+
+Keep the first failure visible. A controlled retry can help diagnose an unstable dependency, but replacing the original outcome with the last green run hides uncertainty. Investigate the cause before using that check as a reliable gate.
+
+### Can the agent mark the task complete when CI is unavailable?
+
+It can accurately report that the patch is ready for verification and list local checks that passed. Leave any required remote result pending. This distinction lets the next person resume without guessing which environments were exercised.
+
+## Technical references
+
+- [pytest exit status reference](https://docs.pytest.org/en/stable/reference/exit-codes.html)
+
+- [pytest XML reporting](https://docs.pytest.org/en/stable/how-to/output.html)
+
+- [Python subprocess execution](https://docs.python.org/3/library/subprocess.html)
+
+---
+
+# A production refactor checklist for a vibe-coded app
+
+> Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.
+
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+
+## Start with two people clicking the same seat
+
+A workshop signup demo looks finished. A visitor picks a seat, taps Reserve and sees a confirmation. The screen disables that seat for the next visitor. Open the same workshop in two browsers before either visitor reserves anything. Both see seat four available. Submit from both windows together. If both receive a confirmation, the most important production defect is already visible.
+
+Trace the request from the button to storage. Many prototypes first read the seat list, decide that the selected seat is available and then append a reservation. Two requests can both pass that check before either writes. Disabling a button reduces repeated clicks in one browser. It cannot coordinate independent clients or a retry after a network interruption.
+
+Write the business conditions in precise terms before restructuring the code. In this example a workshop seat can have one active owner and a member can reserve one seat per workshop. A repeat request for the same successful reservation should show that reservation again. Changing seats requires a separate operation. These choices determine the database constraints and what the interface must say when requests collide.
+
+## Put the invariant in storage
+
+The sample uses PostgreSQL and assumes a fresh development database. The primary key protects each workshop and seat pair. The separate unique constraint prevents one member from taking two seats in a workshop. The positive seat check catches one class of invalid input. It does not establish that the workshop exists or that seat ninety belongs to a room with twenty chairs.
+
+In a real schema, reference the workshop’s inventory of valid seats and the appropriate member records. Derive the member identity from the authenticated session. Verify permission to join the workshop on the server. Treat the numeric identifiers in the example as test data. A client should never be allowed to choose another member’s identity just by changing a request field.
+
+An insert that returns a row created a reservation. A conflict that returns nothing still needs interpretation. Check the authenticated member’s existing reservation in a subsequent read using a suitable transaction policy. Return the original success when it matches the requested seat. If the member has a different seat, offer the documented change workflow. Otherwise refresh availability without disclosing who took the seat.
+
+```sql
+-- PostgreSQL example for a fresh development database.
+CREATE TABLE reservations (
+    workshop_id bigint NOT NULL,
+    seat_no integer NOT NULL CHECK (seat_no > 0),
+    member_id bigint NOT NULL,
+    PRIMARY KEY (workshop_id, seat_no),
+    UNIQUE (workshop_id, member_id)
+);
+
+-- Run the same statement from two sessions with different member IDs.
+INSERT INTO reservations (workshop_id, seat_no, member_id)
+VALUES (17, 4, 81)
+ON CONFLICT DO NOTHING
+RETURNING workshop_id, seat_no, member_id;
+
+-- A conflict needs classification using the authenticated member.
+SELECT seat_no FROM reservations
+WHERE workshop_id = 17 AND member_id = 81;
+```
+
+## Test retries, contention and interrupted responses
+
+Use two independent database connections in a test environment. Begin a transaction in the first, reserve the seat and leave the transaction open briefly. In the second, attempt the same seat with another member. Commit the first transaction and inspect the second result. Repeat with the first transaction rolled back. A blocked request may have to wait for the competing transaction to finish before its outcome is known.
+
+Move outward to the real service. Simulate a lost response after the database commits, then retry as the same member. Expect one stored reservation and a consistent confirmation. Repeat with the same member requesting a different seat. This distinguishes an accidental retry from a new intent. Exercise these through the browser as well, including a stale tab that was opened before the winning reservation.
+
+If the service sends a notification, count those separately. The unique reservation protects the row, but a retry can still send a second message. Consider recording one notification event alongside the successful insert in the same transaction. Have a worker reconcile deliveries using a stable event identifier and the destination’s supported deduplication behavior.
+
+## Plan the migration before changing live behavior
+
+Inspect existing data for duplicate workshop seats and members with multiple reservations. Do that before applying uniqueness constraints to a populated table. Preserve the affected records and establish a resolution policy with the people responsible for the workshops. Automatically keeping the earliest row could invalidate a legitimate transfer or a later correction.
+
+Rehearse the migration on a representative copy with sensitive data removed. Measure how long writes are blocked and check that both the old and new application versions handle conflicts during the rollout. Decide how to stop new bookings temporarily if a rollback would reintroduce unsafe writes. A code rollback cannot undo confirmations already seen by customers.
+
+Watch the outcomes that matter after release. Count confirmed reservations, conflicting requests, repeat successes and unexplained errors separately. Compare stored reservations with the confirmations users received in the test environment. A rise in conflicts may simply reflect a popular event. Two successful owners for one seat, however, should stop the rollout immediately.
+
+## Verification checklist
+
+- Verify one owner per valid seat and one seat per authenticated member within each workshop.
+- Repeat the same reservation after a simulated lost response and inspect both stored rows and notification attempts.
+- Exercise a stale browser tab and confirm the losing visitor gets a useful choice without seeing another member’s details.
+- Rehearse duplicate resolution, migration timing and the fallback procedure before applying constraints to existing data.
+
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=vibe-coding-production-refactor-checklist)
+
+## Frequently asked questions
+
+### Should I rewrite the whole prototype first?
+
+Keep the working user journey and add a test that reproduces the collision. Fix the storage boundary and its error handling first. Extract additional components when doing so makes a specific behavior easier to test or change.
+
+### How would cancellations affect this schema?
+
+The example stores current reservations only. If cancelled records must remain in the same table, design uniqueness around active rows or separate current ownership from history. Test cancellation and rebooking together before choosing the migration.
+
+### Why might two users still see success with a unique constraint?
+
+The service may treat every completed SQL statement as success. An insert using conflict handling can complete without inserting a row. Check the returned result and the authenticated member’s actual reservation before displaying confirmation.
+
+## Technical references
+
+- [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
+
+- [PostgreSQL INSERT and conflicts](https://www.postgresql.org/docs/current/sql-insert.html)
+
+---
+
+# Why your TikTok stalled near 200 views
+
+> Check eligibility, inspect playback and compare similar posts before blaming a view cap or rebuilding an export.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## What would a view cap actually explain?
+
+A ceramics teacher posts three clips of a bowl coming off the wheel. Their view counts settle at 187, 204 and 219. The neat cluster is tempting evidence for a fixed test audience. It also fits three similar lessons reaching roughly the same group of people. TikTok describes a recommendation system that considers several signals, including viewer interactions. Those three counters cannot tell you which signals mattered or establish a universal distribution threshold.
+
+Start a case note for the latest clip. Record when it was published, when you read the counter, how long the video runs and who can see it. Add the specific question you meant to answer for the viewer. Here it is “How do I lift a wet bowl without stretching the rim?” That question gives you something concrete to check when you watch the opening on a phone.
+
+## Check the post before touching the export
+
+Open the published post from the account that owns it. Confirm the audience setting matches your intent. Look for a review notice, muted audio, an eligibility decision or an account restriction. A post can be visible on a profile while ineligible for recommendation in the For You feed. If TikTok gives a reason, save the wording and use the review or appeal option it provides when appropriate. Recompressing a clip cannot resolve a stated policy issue.
+
+If you have access to analytics, record the available traffic sources. Even a small amount of For You traffic answers one narrow question about past exposure. A missing breakdown leaves that question open. Compare the published player with the exact local export, using the same speaker and screen where possible. The following commands describe the local streams, check decoding and sample the first three seconds at half-second intervals. Choose a fresh output name for each comparison.
+
+```bash
+ffprobe -v error -show_entries \
+  stream=index,codec_type,codec_name,width,height,avg_frame_rate:format=duration \
+  -of json bowl.mp4
+ffmpeg -v error -xerror -i bowl.mp4 -map 0:V:0 -map '0:a:0?' -f null -
+ffmpeg -n -v error -i bowl.mp4 -t 3 \
+  -vf "fps=2:start_time=0,scale=180:-2,tile=3x2" \
+  -frames:v 1 bowl-opening.png
+```
+
+## Read the pictures alongside the numbers
+
+Suppose the local file decodes cleanly and the contact sheet shows a dark first tile, three tiles of a studio logo and two of the teacher walking into position. The first moment of useful instruction happens after the sample ends. Nothing in the stream report flags this. A viewer looking for pottery advice has spent three seconds waiting to identify the subject.
+
+Now check sound. The teacher says “slide it underneath” before the cutting wire is visible. Muted playback removes the only clue that a technique is coming. A practical revision starts on the wire touching the base and places a brief caption above the hands. Let the viewer see the wire move before cutting to the lifted bowl. Preserve the awkward instant when the wet rim could buckle. That is the reason someone searched for this lesson.
+
+A different finding deserves a different response. If the local file has clear dialogue and the published version displays a sound removal notice, check the stated rights issue. If both versions freeze at exactly the same point, return to the edit and inspect the source clip across that cut. An error confined to a single player needs a second playback check before another render.
+
+## Build a comparison you can interpret
+
+Choose several recent lessons of similar length, style and audience. Compare them at the same age after publication. A day-old tutorial and a six-month-old clip have had different opportunities to accumulate search traffic. Write down watch time, completion and saves wherever those measures are available. Keep promoted posts separate. Note if a clip received a large share from another creator or covered a newly popular topic.
+
+Imagine the teacher’s earlier twenty-second lessons averaged nine seconds of viewing and the bowl clip averages five. Those averages suggest a problem worth investigating, but neither locates the moment of departure. Look at the retention curve if available. A drop during the logo supports cutting the introduction. A later drop when the camera changes sides suggests testing a clearer view of the wire instead.
+
+## Run one useful editorial experiment
+
+For the next original lesson, keep the familiar length, voice and camera setup. Open directly on the mistake the lesson will fix. Write a prediction before publishing. For example, viewers should be able to name the tool sooner, and early retention should improve relative to comparable lessons. Ask a colleague unfamiliar with the edit to watch the first few seconds once and name the tool. A wrong answer is useful feedback even before publication.
+
+Review the new post at the same observation age as the comparison group. If viewers stay longer but reach barely changes, keep the clearer teaching technique and leave the distribution question open. If several lessons show the same loss exactly where the hands disappear behind captions, move the captions and check again. Keep the original post and its analytics available so that each revision answers a question.
+
+## Verification checklist
+
+- Save the publication age, audience setting and any review message before editing.
+- Watch the published clip with sound and muted. Note the first frame that answers the viewer’s question.
+- Compare similar posts at the same age and document one change for the next lesson.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=tiktok-200-view-jail-technical-diagnosis)
+
+## Frequently asked questions
+
+### Does 200 views mean my account is restricted?
+
+A counter cannot establish account status. Check the notices on the post and account. Keep a record of any specific restriction and its review options.
+
+### Should I delete and repost the same clip?
+
+Deleting it sacrifices a useful comparison and may interrupt an investigation. Keep the evidence and apply a specific improvement to a fresh lesson.
+
+### What if the contact sheet looks fine?
+
+Play the clip in real time. Half-second samples can miss a one-frame flash, an abrupt sound edit or a caption that disappears too quickly to read.
+
+## Technical references
+
+- [How TikTok recommends content](https://support.tiktok.com/en/using-tiktok/exploring-videos/how-tiktok-recommends-content)
+
+- [TikTok content reviews, violations and appeals](https://support.tiktok.com/en/safety-hc/account-and-user-safety/content-violations-and-bans)
+
+- [TikTok post privacy settings](https://support.tiktok.com/en/account-and-privacy/account-privacy-settings/video-visibility)
+
+- [ffprobe options and output formats](https://ffmpeg.org/ffprobe.html)
+
+- [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+---
+
+# How to remove private video metadata while preserving AI disclosures
+
+> Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Decide what needs to stay
+
+A motion designer receives an AI-assisted background animation for a museum installation. The review copy has a comment containing a private project nickname and an internal screening date. The public copy needs the artist credit, the approved title and a clear explanation of how the background was made. Writing down those requirements first changes the task considerably. There is one comment to remove and several things to protect.
+
+People use “fingerprint” for quite different things. An editable container tag, a visible watermark, a signed statement about origin and a similarity score based on decoded frames serve different purposes. Removing a comment affects one field in a file. It provides no evidence that a platform will treat the work differently. Keep ownership marks and disclosures intact. If you lack permission to edit the master, ask the owner for a delivery copy.
+
+## Inventory the original before making a copy
+
+Work from a duplicate in a restricted folder. Keep the unmodified master, any sidecar files and the creator’s delivery notes together. Examine the format, individual streams and chapters. Look for a global comment, track titles, language codes, rotation data, caption streams and additional audio. The report itself can contain sensitive material, so inspect it locally and keep it out of public issue trackers.
+
+Ask the creator whether the asset has Content Credentials. Check it with a credential-aware verifier such as c2patool and review the validation result. A plain ffprobe listing cannot establish that a file is unsigned. If credentials exist or the result is uncertain, stop before remuxing. Use a supported editing and signing workflow that records the original as an ingredient, or obtain a corrected derivative from its issuer.
+
+The example below assumes a verified unsigned MP4 with one picture track, one audio track, no auxiliary assets and a sensitive global comment. Run the inspection separately before proceeding. The edit targets only that named tag. The final inspection becomes the basis of your release decision.
+
+```bash
+# Inspect the source and verify provenance separately before editing.
+ffprobe -v error -show_format -show_streams -show_chapters -of json review.mp4
+
+# Only for the approved unsigned copy described above.
+ffmpeg -n -v error -i review.mp4 -map 0 -c copy \
+  -metadata:g comment= public-candidate.mp4
+
+ffprobe -v error -show_format -show_streams -show_chapters \
+  -of json public-candidate.mp4
+```
+
+## Understand what stream copying changes
+
+FFmpeg reads the original container and writes a new one. With stream copying, encoded samples can pass through without another lossy encode. The new container can still differ in its timing tables, brands, metadata representation and handling of auxiliary information. A changed file size is unsurprising. Neither a small difference nor identical playback certifies that every required field survived.
+
+The example maps every input stream so an unsupported stream can raise an error instead of disappearing through automatic selection. If the muxer rejects a data track, identify its purpose. A production camera may carry timecode or information required later in postproduction. Dropping the track simply to finish the command creates a new problem for the next editor. Choose a compatible delivery format with the recipient or return to the originating application.
+
+For the museum copy, compare the two reports side by side. The private comment should be absent. The artist and title should match their approved spellings. Confirm that the number of audio tracks, language labels, presentation duration and image orientation still make sense. Check captions in a player if the actual project includes them. Missing credit is a reason to withhold the candidate.
+
+## Follow a comment that survives the edit
+
+Suppose a second report still displays the nickname beneath the audio stream. The global tag was cleared successfully, but the editor also named the mix after the project. Identify the stream by its index and language, then confirm the title has no required accessibility or attribution role. Correct that field in the project and export another unsigned review copy. Reinspect both levels before sharing.
+
+A separate possibility is that the nickname appears only in the player’s library. Some applications cache titles or display the filename. Open the candidate in a second player and check the actual filename before changing more metadata. A subtitle cue or burned-in slate requires an edit to the content itself. Check the opening, tail credits and any attached artwork for details the tag report never sees.
+
+## Preserve the record of authorship
+
+Make a short delivery note listing the original asset identifier, the approved change and the checks performed. Keep the private value out of the note. For a signed derivative, validate the resulting credential chain with the creator and retain the verification record. If the recipient needs further edits, send instructions for maintaining attribution through their own export process.
+
+Finally, review what the audience will see. A platform may provide a separate AI disclosure control, and TikTok requires labeling for realistic AI-generated images, audio and video. Apply the appropriate disclosure even if a tool also supplies an automatic label. Confirm the visible credit and description in the final preview. Treat any missing label or unexplained change in provenance as a delivery issue that needs resolution.
+
+## Verification checklist
+
+- Identify the exact sensitive field and who approved its removal.
+- Verify credentials separately and retain the original, its sidecars and required credits.
+- Compare the output inventory and preview the actual public description, labels and end credits.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ffmpeg-strip-ai-video-metadata-fingerprint)
+
+## Frequently asked questions
+
+### Will clearing a metadata field erase an AI fingerprint?
+
+A text field tells you little about what the pixels, sound or provenance record contain. Keep the original attribution and use editing tools only for authorized privacy corrections.
+
+### Why did an encoder tag appear in the new copy?
+
+A muxer can write its own identifying tag while creating the container. Check the sensitive value directly and review the new tag against the recipient’s requirements.
+
+### Can I restore a signature by copying its old value?
+
+A signature is bound to what was signed. Ask the issuer to produce a valid derivative through a credential-aware workflow and verify that result before delivery.
+
+## Technical references
+
+- [FFmpeg stream selection, metadata and error handling](https://ffmpeg.org/ffmpeg.html)
+
+- [ffprobe options and output formats](https://ffmpeg.org/ffprobe.html)
+
+- [Content Authenticity Initiative verification tool](https://opensource.contentauthenticity.org/docs/c2patool/)
+
+- [TikTok guidance on AI-generated content](https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content)
+
+---
+
+# Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS
+
+> Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Choose a target you can explain
+
+A cooking channel alternates between close-miked instructions and loud shots of food hitting a hot pan. The editor adjusts every upload until it sounds comfortable on studio speakers. Played in sequence on a phone, one recipe sounds distant and the next starts with a startling burst of oil. A consistent measurement gives the editor a repeatable starting point for comparing episodes.
+
+Use −14 LUFS integrated as an example house target for this series. It is a production choice, with no guarantee that Shorts or TikTok will play the result at that exact loudness. Integrated loudness summarizes the program using a gated measurement. True peak estimates the highest level of the reconstructed waveform. Loudness range describes variation over time and can be less informative on very short material. Each answers a different question about the mix.
+
+## Estimate the available headroom
+
+Suppose the finished stereo program measures −19 LUFS integrated with a true peak of −2.5 dBTP. Raising the whole mix by five decibels would put its estimated peak at +2.5 dBTP. The example ceiling is −1.5 dBTP, leaving a four-decibel conflict. A fixed gain adjustment alone cannot satisfy both goals. In this kitchen, the offending sound may be one metal spoon striking the pan.
+
+Listen at that moment before processing the entire program. Lower the spoon hit in the edit, keep enough attack to sound natural, then export a fresh mix. If the narration is already hard to hear under music, automate the bed around the words. Global loudness adjustment will move both elements together.
+
+The Python example uses FFmpeg on the command line. It expects one approved stereo mix on the first audio stream and MP4-compatible video. It writes a new viewing copy with a single video and audio track. Preserve captions and alternate languages separately if your delivery needs them.
+
+```python
+import json, math, re, subprocess
+
+target = "loudnorm=I=-14:TP=-1.5:LRA=11"
+
+def run(args):
+    result = subprocess.run(["ffmpeg", "-nostdin", "-hide_banner", *args],
+                            stderr=subprocess.PIPE, text=True)
+    if result.returncode:
+        raise RuntimeError(result.stderr[-1500:])
+    blocks = re.findall(r'\{\s*"input_i".*?\}', result.stderr, re.S)
+    if not blocks:
+        raise ValueError("Missing loudnorm report")
+    return json.loads(blocks[-1])
+
+def measure(path):
+    return run(["-i", path, "-map", "0:a:0", "-af",
+                target + ":print_format=json", "-f", "null", "-"])
+
+source, out = "recipe.mov", "recipe-check.mp4"
+first = measure(source)
+fields = {"measured_I":"input_i", "measured_LRA":"input_lra",
+          "measured_TP":"input_tp", "measured_thresh":"input_thresh",
+          "offset":"target_offset"}
+params = []
+for name, key in fields.items():
+    value = float(first[key])
+    if not math.isfinite(value):
+        raise ValueError("Check the source audio: " + key)
+    params.append(f"{name}={value}")
+effect = ":".join([target, *params, "linear=true", "print_format=json"])
+second = run(["-n", "-i", source, "-map", "0:V:0", "-map", "0:a:0",
+              "-c:v", "copy", "-af", effect, "-ar", "48000",
+              "-c:a", "aac", "-b:a", "192k", out])
+final = measure(out)
+print(second["normalization_type"], final["input_i"], "LUFS",
+      final["input_tp"], "dBTP")
+```
+
+## Read the second pass as a report
+
+The first run sends the filtered sound to a null output. FFmpeg prints a JSON block on its diagnostic stream containing measured input loudness, range, peak, gate threshold and a target offset. The second run supplies those measurements to the same filter with the same targets. Both runs must hear the same program from beginning to end. A trim, a new fade or a changed channel layout invalidates the first pass.
+
+Look at the second report’s normalization type. Requesting linear processing permits a uniform gain change when the input range and peak allow it. FFmpeg can fall back to dynamic normalization when those constraints cannot be satisfied. Listen for a bed that swells between sentences or a transient that loses its shape. If the dynamics sound unnatural, revisit the isolated event or choose a quieter integrated target.
+
+Dynamic processing can use a higher internal sample rate to estimate peaks. The example explicitly requests 48 kHz for the encoded output. That choice also makes it easier to compare episodes produced by different editors.
+
+## Measure the file that actually leaves the edit
+
+The final measurement reads the AAC delivery file. Inspect its input figures, which describe the newly decoded track before another normalization cycle. The output figures describe a hypothetical additional pass. Mixing these up can make every file appear to hit the target even when the delivered audio is too quiet.
+
+Lossy encoding can change the reconstructed peak. If the master meets the ceiling but the AAC file measures above it, leave more room in the processing target and repeat from the original mix. Record the change. For this series the editor might accept half a loudness unit either side of the target while reviewing every peak above the chosen ceiling. These are internal review criteria that the production team can change after listening.
+
+## Investigate measurements that make little sense
+
+A silent track can return a nonfinite loudness value. The script stops in that case. Confirm that the correct audio stream was selected, play it directly and check whether the intended sound begins after a long silent leader. For a tiny logo sting, judge its level inside the episode where it will actually play. A separate normalization pass on every sound effect can ruin the relative balance of the scene.
+
+Finish by matching playback volume across a few recent recipes. Listen once on headphones for distortion and then on a phone speaker for intelligibility. Pay attention to numbers and ingredients during the loudest cooking sounds. If “fifteen” still sounds like “fifty,” move the sizzle or rerecord the line. A precise integrated measurement cannot resolve an ambiguous instruction.
+
+## Verification checklist
+
+- Listen for the peak event and repair the mix before adding global gain.
+- Use identical audio, trims and channel layouts in both measurement and processing.
+- Read the decoded delivery file’s input loudness and true peak, then listen at a fixed volume.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ffmpeg-loudnorm-14-lufs-shorts-tiktok)
+
+## Frequently asked questions
+
+### Is −14 LUFS a mandatory upload setting?
+
+Treat it as a testable house reference. Confirm any explicit delivery specification with the recipient and prioritize intelligible speech across the series.
+
+### Why did the script report dynamic processing?
+
+The requested range or peak may prevent linear gain. Compare the predicted peak after gain with the ceiling and inspect any sharp sound that dominates the measurement.
+
+### Can this example handle a mono voice recording?
+
+Decide how the mono track will play in the intended layout. Build that mix first, or review the filter’s dual_mono option and apply the same choice consistently in both passes.
+
+## Technical references
+
+- [FFmpeg loudnorm options and modes](https://ffmpeg.org/ffmpeg-filters.html#loudnorm)
+
+- [FFmpeg stream selection, metadata and error handling](https://ffmpeg.org/ffmpeg.html)
+
+- [YouTube upload encoding recommendations](https://support.google.com/youtube/answer/1722171)
+
+---
+
+# How to test the first three seconds of a YouTube Short
+
+> Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Give the opening one job
+
+A repair channel has a useful lesson about a zipper that closes at the slider and opens again behind it. The original Short begins with the presenter introducing a new series. By the time the camera reaches the jacket, a viewer has to remember a greeting, a channel name and a list of tools. None of those details helps someone recognize the problem.
+
+Try a simple editing formula for the opening. Show a recognizable condition, reveal an unexpected change and give the viewer a reason to inspect the next shot. For the jacket, the condition is a closed zipper, the change is the teeth separating and the reason to stay is a close look at the slider. Three seconds is a convenient review window. YouTube describes its “Stayed to watch” measure using initial seconds without promising that this editorial window exactly matches its calculation.
+
+## Mark the action in frames
+
+Put the finished sequence on a timeline starting at zero. At 30 frames per second, the interval before three seconds contains frames zero through eighty-nine. Numbering from zero matters when you compare the exported file with an editing application that displays the first frame as one. At 24 frames per second the same interval contains seventy-two frames. Use the actual timeline rate when applying the worksheet.
+
+For the zipper lesson, hold the jacket against a contrasting background. Keep the teeth near the center so the viewer can follow the slider with one eye movement. Start with the pull already between two fingers. Let the split happen in the same shot. A cut at that instant might make a genuine mechanical failure look like a trick.
+
+Fill in the worksheet with what a stranger can see, including the sound that overlaps each action. The last column is a question to ask after playback. Keep it hidden from the person reviewing the cut.
+
+```bash
+# Save a muted opening for a blind review, then a second copy with audio.
+ffmpeg -n -v error -i zipper.mp4 -map 0:V:0 -t 3 -an \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p zipper-muted.mp4
+ffmpeg -n -v error -i zipper.mp4 -map 0:V:0 -map 0:a:0 -t 3 \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac zipper-sound.mp4
+
+# Opening review • 30 fps • end frames inclusive
+# Frames   Picture                  Sound                Recall question
+# 00–17    Closed teeth fill frame  One zipper pull      What object?
+# 18–47    Teeth split behind pull  Fabric movement      What failed?
+# 48–89    Finger points to slider  “Check this gap.”    What comes next?
+#
+# Muted viewer recalled:
+# Sound-on viewer recalled:
+# First frame of actual inspection:
+# One cue to change:
+# Same-age comparison group:
+# Stayed to watch / average view duration / traffic mix:
+```
+
+## Test recognition before asking for opinions
+
+Export the opening at normal speed. Show it once, muted, on a phone to someone unfamiliar with the repair. Ask what happened and what they expect next. A response such as “Someone is taking off a coat” tells you the split is too small or too brief. A response such as “The zipper came apart and they are going to inspect the pull” identifies both the fault and the implied next step.
+
+Repeat with another viewer who hears the audio. If only the second person understands, inspect the crop and caption placement. If both identify the fault but expect a product advertisement, listen for a brand name or an overly prominent package in the opening. Revise one cue and repeat with fresh eyes. A small review session can uncover ambiguity. It cannot estimate the percentage of strangers who will keep watching.
+
+## Separate the decision to stay from time spent watching
+
+In YouTube Studio, look at the Shorts content report and the individual video’s retention information when available. Stayed to watch describes the share of initial viewing decisions that continued. Engaged views counts qualifying views and excludes loops. Average view duration for Shorts reflects viewers who stayed, so a strong duration can coexist with many people swiping away early.
+
+Imagine two comparable twenty-second repair lessons. One shows 48 percent stayed to watch and a sixteen-second average view duration. Another shows 62 percent stayed and an eleven-second average. The second opening appears better at attracting attention, while its continuing audience watches less time on average. Check whether the explanation starts promptly after the visual promise. Multiplying these figures into a single score would hide that actionable difference.
+
+Use the retention graph cautiously. A spike can mean viewers revisited an interesting detail or struggled to understand it. Rewatch the slider close-up at normal size. If the presenter refers to a gap that is hidden by a finger, the graph has suggested a useful camera correction. Some short clips lack detailed highlighted moments, and reports can take time to process.
+
+## Make the next comparison fairer
+
+Record the traffic mix, publication age, runtime and topic alongside the results. A search visitor with a broken jacket arrives with different expectations from someone browsing the Shorts feed. Compare similar repair problems within the same traffic source where the interface allows. Avoid comparing yesterday’s upload against an older lesson that accumulated months of search traffic.
+
+For the next repair, change only the timing of the visible fault while retaining the familiar narration and framing. Decide in advance which result would change your mind. If more viewers stay but the point where the repair begins still loses people, tighten the transition into the demonstration. If recognition improves in the phone test and the platform data remains mixed, keep the clearer shot and repeat the experiment across another comparable lesson.
+
+## Verification checklist
+
+- Record the first frame where the actual problem becomes visible.
+- Collect unaided descriptions from separate muted and sound-on viewers.
+- Keep initial viewing decisions, duration and traffic sources in separate columns.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=youtube-shorts-0-3s-hook-retention-formula)
+
+## Frequently asked questions
+
+### Do I need three cuts in three seconds?
+
+One continuous shot can make cause and effect easier to trust. Cut when the next angle reveals a detail that the current frame cannot show.
+
+### What if the retention graph has no three-second label?
+
+Use the available curve at its displayed resolution. Keep frame-level observations in the edit worksheet and avoid assigning the graph precision it does not provide.
+
+### Can a looping ending distort my interpretation?
+
+Repeated viewing can affect the shape of retention and average percentage viewed. Review the transition back to the first frame and read engaged views separately from total starts.
+
+## Technical references
+
+- [YouTube Shorts analytics definitions](https://support.google.com/youtube/answer/12220281?hl=en)
+
+- [YouTube audience retention reports](https://support.google.com/youtube/answer/9314415?hl=en)
+
+---
+
+# Export short video with the right frame rate, GOP and BT.709 color
+
+> Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Separate motion problems from color problems
+
+A bicycle workshop records a wheel spinning under a work light. The editor adds a diagram over the spokes and exports a vertical lesson. On playback the rim seems to jump, the diagram sometimes arrives late and the black tire looks gray. Turning up the bitrate might reduce block artifacts, but it will leave timing errors and a misinterpreted color range unresolved.
+
+Keep the camera original, the edited master and the delivery copy available for comparison. Find one spoke with a bright sticker that you can track across frames. Also locate a stationary dark surface and a neutral highlight. The sticker gives you a motion reference. The other two patches help distinguish an actual exposure change from a shift in how a player interprets the signal. Make these comparisons in the same player first.
+
+## Inspect presentation times and source color
+
+A constant frame rate, or CFR, means successive pictures occupy a regular presentation schedule. Two matching rate fields in a stream summary are useful hints. They cannot reveal every gap between displayed pictures. Inspect decoded frame timestamps across the problem area. At 30 frames per second expect increments close to 0.033333 seconds, allowing for the precision of the time base. A sustained pattern of unequal intervals deserves investigation.
+
+Inspect the primaries, transfer characteristic, matrix and range independently. The example assumes the finished master already contains correctly graded limited-range BT.709 SDR video at an intended 30 frames per second, plus one mixed audio track. It also assumes even dimensions compatible with the chosen pixel format. Verify these conditions with the editor or source settings. If the source is HDR, wide gamut, full range or unidentified, pause before applying these flags.
+
+Run the inspection commands first. The export below is a compatibility example for this particular project. It preserves the existing dimensions and uses a maximum keyframe interval of sixty frames.
+
+```bash
+ffprobe -v error -select_streams V:0 -show_entries \
+  stream=width,height,r_frame_rate,avg_frame_rate,time_base,color_range,color_space,color_transfer,color_primaries \
+  -of json wheel.mov
+ffprobe -v error -select_streams V:0 -read_intervals '%+3' \
+  -show_frames -show_entries frame=best_effort_timestamp_time -of csv=p=0 wheel.mov
+
+# Only for a confirmed 30 fps, limited-range BT.709 SDR master.
+ffmpeg -n -v error -i wheel.mov -map 0:V:0 -map 0:a:0 \
+  -vf fps=30 -c:v libx264 -crf 18 -pix_fmt yuv420p -g 60 \
+  -colorspace bt709 -color_primaries bt709 -color_trc bt709 -color_range tv \
+  -c:a aac -ar 48000 -b:a 192k -movflags +faststart wheel-check.mp4
+ffprobe -v error -select_streams V:0 -skip_frame nokey -show_frames \
+  -show_entries frame=best_effort_timestamp_time -of csv=p=0 wheel-check.mp4
+```
+
+## Understand what a regular timeline can repair
+
+The fps filter selects, duplicates or drops frames to build the requested schedule. That can help when screen captures and phone footage must share an editing timeline. It cannot recreate a missing camera exposure. If the sticker remains in exactly the same place for two frames and then jumps, check the source at that point. A regular output clock can still contain repeated pictures.
+
+A spinning wheel can also appear to reverse direction through temporal aliasing. Look at the unique sticker instead of the repeated spokes. If its movement is consistent while the identical spokes seem to retreat, a new frame-rate flag is unlikely to fix the illusion. Consider a different wheel speed or capture rate on the next shoot.
+
+Preserve the original cadence when it fits the delivery brief. A master at 30000/1001 frames per second deserves that exact rational value in a matching export. Rounding it to thirty can introduce an occasional correction. Review sync near the end as well as the beginning, especially after mixing footage from multiple devices.
+
+## Choose keyframes for the actual delivery
+
+A group of pictures, or GOP, organizes frames that can depend on other frames for decoding. The example sets a maximum interval of sixty frames for libx264. At thirty frames per second that is roughly two seconds. Scene changes can trigger earlier keyframes. The interval is a convenient working choice for this handoff, and individual destinations can recommend different encoder settings.
+
+Inspect keyframe timestamps on the output. If the wheel close-up begins early with a new keyframe, that can be normal. If a packaging system requires independently decodable segments at exact boundaries, coordinate forced keyframes and closed GOP requirements with that system. A maximum interval alone cannot establish segment alignment. Test a seek across the diagram and compare the result with uninterrupted playback.
+
+## Verify color with actual picture content
+
+BT.709 tags describe how a decoder should interpret the image. Assigning those tags to pixels graded for another transfer function can produce a badly misleading result. For HDR material, create a deliberate SDR grade or use a validated tone-mapping and gamut-conversion workflow. Check highlight detail on the polished rim and shadow texture in the tire before making the SDR derivative.
+
+If only one player lifts the blacks, examine that player’s color management and output range. If the edited master and every derivative share the problem, inspect the timeline’s input interpretation. Compare scopes for the same stationary patch on both files while accounting for range and decoding settings. A black rubber tire still contains texture, so forcing the darkest part of it to zero by eye may hide a legitimate reflection.
+
+Finish with a full-speed phone playback. Watch the sticker cross the diagram, listen for the mechanic’s spoken cue and seek back into the close-up. Keep a short note about the chosen cadence, range and interval so another editor can reproduce the result.
+
+## Verification checklist
+
+- Inspect timestamp spacing and follow one uniquely identifiable moving object.
+- Verify the intended SDR grade, matrix, transfer, primaries and range before signaling them.
+- Measure keyframe spacing on the encoded output and test uninterrupted playback and seeking.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=short-video-cfr-gop-color-space-bt709-export)
+
+## Frequently asked questions
+
+### Should I convert every vertical clip to 60 fps?
+
+Preserve the intended motion cadence where possible. Duplicating pictures to reach sixty does not capture new motion and may increase encoding work.
+
+### Does a two-second GOP improve reach?
+
+The interval concerns compression, seeking and delivery requirements. Choose it for your workflow and use the destination’s current encoding guidance.
+
+### Can I fix a washed-out HDR clip with BT.709 tags alone?
+
+Prepare a proper SDR version with suitable tone and gamut handling. Verify actual shadow and highlight detail before attaching matching SDR metadata.
+
+## Technical references
+
+- [YouTube upload encoding recommendations](https://support.google.com/youtube/answer/1722171)
+
+- [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+- [FFmpeg libx264 encoder settings](https://ffmpeg.org/ffmpeg-codecs.html#libx264_002c-libx264rgb)
+
+- [ffprobe options and output formats](https://ffmpeg.org/ffprobe.html)
+
+---
+
+# TikTok shows zero views after a desktop upload. What can you verify?
+
+> Trace a desktop upload through scheduling, publication, visibility and playback without changing VPN regions or guessing at a hidden restriction.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Locate the last confirmed event
+
+A small theater schedules a rehearsal excerpt from a desktop browser. At noon the producer opens the scheduling dashboard, sees a thumbnail with zero views and remembers that the office uses a VPN. The immediate question is whether the excerpt has actually been published. A thumbnail proves the dashboard has something to display. It does not establish that a viewer can play a public post.
+
+Keep the current connection and account session intact while you collect basic observations. A zero counter alone cannot reveal a hidden sandbox or identify a VPN as the cause. Switching networks, creating accounts or repeatedly resubmitting the clip would change the conditions and risk duplicate posts. If the connection is managed by an employer, leave its security controls in place.
+
+Write down the local time, the time zone displayed in the scheduling interface and the most recent status text. Distinguish the moment the file transfer finished from the intended publication time. Those events can be hours apart.
+
+## Create one record for the same post
+
+Find the entry in the desktop publishing interface and the corresponding item in the owner’s mobile app. Match the date, caption and opening frame. Where available, use the same post link or identifier internally. A draft that happens to share a thumbnail with yesterday’s rehearsal is an easy source of false reports. Keep identifying details out of screenshots you plan to share publicly.
+
+The worksheet separates observations from guesses. Fill in only what appears in the interface. Leave fields marked unknown when a screen is unavailable. For a private production, ask an authorized team member who already belongs to the intended audience to check playback. Never widen the audience of a confidential rehearsal merely to obtain a diagnostic result.
+
+In this example the producer is looking at a schedule expressed in UTC. The office clock is two hours ahead. A scheduled time of noon UTC corresponds to two in the afternoon at that office on the stated date. At local noon the team still has two hours to wait.
+
+Use the commands to check the local copy if you suspect a transfer or playback failure. The first reports file size in bytes and stream types. The second attempts a decode. Neither command queries the account or verifies what was uploaded.
+
+```bash
+# Inspect the local file only. Publication status lives in the platform interface.
+ffprobe -v error -show_entries \
+  format=duration,size,format_name:stream=index,codec_type,codec_name \
+  -of json rehearsal.mp4
+ffmpeg -nostdin -v error -xerror -i rehearsal.mp4 \
+  -map 0:V:0 -map '0:a:0?' -f null -
+
+# Rehearsal excerpt • example incident record
+# Office clock             12:00 UTC+02:00
+# Scheduler                12:00 UTC on the same date
+# Expected local release   14:00 UTC+02:00
+# Desktop state            Scheduled
+# Owner app                No published entry yet
+# Audience                 Approved production team
+# Review or error text     None displayed
+# Next observation         After 14:00 local time
+# Publication confirmed    Unknown
+# Intended viewer result   Pending publication
+# Action                   Keep existing schedule and connection
+```
+
+## Branch on what the interface says
+
+A scheduled entry belongs in the scheduling workflow. Confirm the date as well as the offset, especially around midnight and daylight saving changes. If the chosen time is correct, check again after it passes. If it is wrong, use the scheduling controls available to the owner and confirm that only one intended entry remains.
+
+An upload that never receives confirmation is a different case. Look for an explicit failure message and check whether a published or scheduled entry appeared before retrying. Save the browser version, approximate file size and the stage at which progress stopped. If the same file fails to play locally, get a clean export from the editor before spending time on network diagnostics.
+
+For a post marked under review, read the notice and check for requested action. For a specific restriction, use the stated review or appeal process if appropriate. A feed eligibility decision and a failed file transfer have different remedies. Replacing a connection cannot answer a policy notice.
+
+## Test playback without generating artificial activity
+
+Once the owner sees a published entry, check the audience setting and any relevant account privacy restrictions. Ask one legitimate viewer who should have access to open the exact post once. Record whether the page opens, the picture plays and audio is available. A sign-in prompt on a public web page is inconclusive. Use an authorized signed-in viewer where the audience rules permit it.
+
+If the viewer can play the excerpt while the desktop dashboard still shows zero, you have established that playback is possible for that viewer. You have learned very little about wider recommendation traffic. Compare the owner’s mobile and desktop displays again later, recording observation times and the names of the metrics. Avoid collecting repeated plays from colleagues as a substitute for a working analytics report.
+
+If both interfaces show a published item but the intended viewer receives an error, capture the exact wording. Check whether the viewer belongs to the selected audience and whether other approved posts open normally. This comparison helps narrow a post-specific access issue without changing security settings.
+
+## Escalate a reproducible discrepancy
+
+For a desktop-only display problem, save the work first and refresh the dashboard. Check for browser updates under the organization’s usual procedures. On mobile, follow TikTok’s troubleshooting guidance. Preserve local drafts before taking any step that could remove application data. When ordinary pages or transfers also fail, ask the network administrator to investigate connectivity using the existing approved configuration.
+
+A useful support report fits in a few sentences. State the expected publication time with its offset, the actual status on each interface, what an intended viewer observed and the exact error if any. Provide the post reference only through the appropriate private support channel. Omit session cookies, private network details and unrelated account information. If the post is accessible and only reach is low, close the upload investigation and review content performance separately.
+
+## Verification checklist
+
+- Match the post across interfaces and convert the scheduled time to the correct local date.
+- Separate a transfer failure, a pending review, an audience restriction and a stale counter.
+- Collect one authorized playback observation and redact sensitive details from any report.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=desktop-vpn-zero-views-tiktok-sandbox-fix)
+
+## Frequently asked questions
+
+### Does a VPN automatically put desktop uploads in a sandbox?
+
+A zero count cannot establish that diagnosis. Verify transfer completion, publication, access and any account notices before drawing conclusions about the connection.
+
+### Should I repost immediately from my phone?
+
+Check whether the existing entry is scheduled, processing, published or under review. A second submission can leave two copies and obscure which one produced the original symptom.
+
+### What if a colleague can watch but analytics is empty?
+
+Record the successful playback and the report’s observation time. Recheck the same metric later and contact support if a reproducible discrepancy persists.
+
+## Technical references
+
+- [TikTok troubleshooting steps](https://support.tiktok.com/en/using-tiktok/troubleshooting/first-steps)
+
+- [TikTok post privacy settings](https://support.tiktok.com/en/account-and-privacy/account-privacy-settings/video-visibility)
+
+- [TikTok content reviews, violations and appeals](https://support.tiktok.com/en/safety-hc/account-and-user-safety/content-violations-and-bans)
+
+- [Report a problem to TikTok](https://support.tiktok.com/en/using-tiktok/report-a-problem/report-a-problem)
+
+---
+
+# Audit cut density in an AI-assisted product story
+
+> Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Ask what the audience needs to see
+
+A twenty-four-second vertical ad follows a stagehand trying to find a missing costume button. The story uses generated establishing shots and a filmed demonstration of a compartment organizer. In the rough cut, a fast sequence of drawers and worried faces gives way to a close-up of the product. The client likes the energy but cannot explain how the organizer kept the buttons separate.
+
+Start with three questions for a first-time viewer. What went wrong backstage? Which action solved it? What did the camera actually show about the product? These questions give each shot a purpose. A reaction can make the deadline feel urgent. A continuous view of the latch can show how a compartment opens. A third angle of a hand moving toward the same drawer may contribute very little.
+
+Separate fictional context from evidence about the actual item. If a generated insert shows a divider bending or a latch closing in a way the real product cannot reproduce, replace the insert with a genuine demonstration. A faster cut will only make the discrepancy harder to inspect.
+
+## Count boundaries consistently
+
+Watch the exported file once at normal speed. On a second pass mark the start of every new shot in seconds. Count a hard cut as one boundary and choose a consistent point, such as the midpoint, for each dissolve. Do not count the first frame as a cut. An animated caption over a continuous take deserves a separate annotation because it can compete for attention without changing the shot.
+
+With thirteen shots in a twenty-four-second clip, twelve internal boundaries produce thirty cuts per minute. Mean shot length is twenty-four divided by thirteen, or about 1.85 seconds. The denominators differ because the video starts with a shot already on screen. Neither statistic tells you whether the important action received enough time.
+
+The example groups boundaries into three eight-second windows using a half-open interval. A cut exactly at eight seconds belongs to the middle window. Replace the numbers with your own shot starts and set the duration to the end of the final shot.
+
+```python
+from statistics import mean, median
+
+duration = 24.0
+starts = [0, 3.1, 5.8, 8, 8.7, 9.2, 9.7, 10.8, 12.4, 14.9, 16, 19, 21.5]
+if not starts or starts[0] != 0 or starts != sorted(set(starts)) or starts[-1] >= duration:
+    raise ValueError("Use increasing shot starts from zero to before the end")
+lengths = [b - a for a, b in zip(starts, starts[1:] + [duration])]
+cuts = starts[1:]
+print("Cuts/min", round(60 * len(cuts) / duration, 2))
+print("Mean / median shot (s)", round(mean(lengths), 2), round(median(lengths), 2))
+left = 0
+while left < duration:
+    right = min(left + 8, duration)
+    print(left, right, "cuts", sum(left <= t < right for t in cuts))
+    left = right
+```
+
+## Find the overloaded interval
+
+The sample produces two cuts in the opening window, seven in the middle and three in the last. The middle section is where the stagehand opens the organizer, selects a button and closes the compartment. A single average would hide the fact that the audience has the most visual work to do precisely when it needs to inspect the mechanism.
+
+Look at the half-second interval from 9.2 to 9.7 seconds. On the first pass the thumb covers the latch. The next angle starts after the lid is open. The missing information is the moment pressure releases the catch. Extending either obstructed shot adds time without revealing the mechanism. Replace both with an uninterrupted take that begins before contact and ends once the compartment is visibly open.
+
+Keep an eye on the surrounding action. In the previous shot the stagehand holds a blue button in the left hand. In a generated reaction insert the button turns silver and moves to the right. That change can lead viewers to infer a second missing item. A reaction framed above the hands may preserve emotional continuity while the live demonstration carries the object through the scene.
+
+## Audit the sound and text on separate passes
+
+Listen without looking. Mark the word that names the latch and the audible click. Then play the clip silently and mark the first frame showing the lid moving. If the click precedes visible contact, viewers may associate it with a different action. Move it into sync with the filmed event. Keep a genuine mechanical sound where a dramatic effect could overstate the product’s construction.
+
+Turn on the final captions and preview them at phone size. The middle section may now ask someone to read a product name, follow a finger and notice a tiny moving tab simultaneously. Move the product name earlier or delay secondary text until the selected button is visible. Retain clear commercial disclosures and any required AI labels. TikTok provides separate guidance for commercial relationships and AI-generated media. Check both when the same post involves both.
+
+## Compare revisions by comprehension
+
+Prepare a second cut with the same runtime. Borrow time from a redundant drawer search and give it to the continuous latch demonstration. Keep the music, offer and final card stable. Show each version to different people unfamiliar with the edit, then ask them to describe the mechanism without suggesting the answer. Record incorrect explanations alongside correct ones.
+
+A viewer who describes a spring-loaded release when the real mechanism is a sliding catch has given you a useful revision note. Review the angle, the sound effect and the narration before adjusting the overall pace. If viewers describe the product correctly but lose track of the backstage problem, restore a brief view of the unfastened costume before the demonstration.
+
+Save the shot timings and the answers with each cut. Use them to explain the editorial decision to the client. The defensible result is a clearer depiction of the action. Any claim about purchases needs separate evidence from actual audience behavior.
+
+## Verification checklist
+
+- Mark real shot changes separately from overlays, camera motion and generated continuity errors.
+- Check whether the physical cause and effect are visible in a continuous product demonstration.
+- Review the final audio, captions, commercial disclosures and AI labels on a phone.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ai-drama-commerce-pacing-cut-density-audit)
+
+## Frequently asked questions
+
+### What is the ideal number of cuts per minute?
+
+The useful density depends on the information in each shot. Compare similar sequences and test whether a new viewer can describe the action accurately.
+
+### Can automated scene detection replace the timing pass?
+
+Lighting flashes can trigger false boundaries and similar angles can conceal actual cuts. Use detection to propose timestamps, then confirm them against the exported sequence.
+
+### Should I shorten the disclosure to keep the ending fast?
+
+Preserve the required disclosure and make it readable. Recover time from repeated reactions or decorative transitions before shortening information viewers need to understand the promotion.
+
+## Technical references
+
+- [TikTok commercial content disclosures](https://support.tiktok.com/en/business-and-creator/creator-and-business-accounts/promoting-a-brand-product-or-service)
+
+- [TikTok guidance on AI-generated content](https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content)
+
+- [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+---
+
+# Build an automated ffprobe preflight for short-video exports
+
+> Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.
+
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+
+## Write a delivery brief a script can test
+
+An editor delivers a folder of narrated language lessons every Friday. Last week one lesson arrived without narration, another had a square cover image where the picture should have been, and a third froze just before the answer. All three filenames ended in MP4. A helpful preflight needs to detect different kinds of failure and tell the editor which file needs attention.
+
+For this example the team accepts one ordinary H.264 video stream, one AAC audio stream and a positive container duration no longer than sixty seconds. It requires a stored portrait raster with square pixels and no rotation. Attached artwork does not count as the lesson video. The team handles subtitles in a separate review. These rules belong to this particular handoff. A bilingual archive with multiple soundtracks needs a different brief.
+
+Decide what the script should say when information is missing. Here, an unknown duration or unspecified pixel aspect ratio sends the lesson to review. A successful result means the file passed these technical checks. It still needs a human to listen to the language and confirm the answer.
+
+## Inspect the container and decode the program
+
+ffprobe can describe streams and container fields without playing every frame. Its JSON output is easier to handle than a formatted terminal listing. In the example, the program separates audio and video streams, excludes attached pictures from the picture count and checks the display rotation when present. It looks at stored width and height only after establishing that the delivery expects an upright raster.
+
+A second process asks FFmpeg to decode the selected picture and audio into a null output. This reads the program without creating another media file. The error policy stops the run on reported errors, and a timeout prevents one stuck file from holding the entire batch indefinitely. Some damaged files can still decode through error concealment, so keep a visual review of the ending.
+
+Save the example as preflight.py and run it with Python 3 and one or more trusted local filenames as arguments. Install both command-line programs first. Use a folder of completed exports. A partially written file can produce a misleading failure while the editor is still rendering.
+
+```python
+import json, math, subprocess, sys
+from pathlib import Path
+
+def run(args):
+    return subprocess.run(args, capture_output=True, check=True,
+                          text=True, timeout=120)
+
+def inspect(path):
+    stage = "probe"
+    try:
+        data = json.loads(run(["ffprobe", "-v", "error", "-show_streams",
+                               "-show_format", "-of", "json", str(path)]).stdout)
+        streams = data.get("streams", [])
+        video = [s for s in streams if s.get("codec_type") == "video"
+                 and not s.get("disposition", {}).get("attached_pic")]
+        audio = [s for s in streams if s.get("codec_type") == "audio"]
+        issues = []
+        if len(video) != 1:
+            issues.append("video_count")
+        if len(audio) != 1:
+            issues.append("audio_count")
+        if issues:
+            return issues
+        v, a = video[0], audio[0]
+        if v.get("codec_name") != "h264" or a.get("codec_name") != "aac":
+            issues.append("codec")
+        if not 0 < v.get("width", 0) < v.get("height", 0):
+            issues.append("portrait")
+        if v.get("sample_aspect_ratio") != "1:1":
+            issues.append("pixel_aspect")
+        rotations = [v.get("tags", {}).get("rotate", 0)]
+        rotations += [s.get("rotation", 0) for s in v.get("side_data_list", [])]
+        if any(float(r) % 360 for r in rotations):
+            issues.append("rotation")
+        duration = float(data.get("format", {}).get("duration", "nan"))
+        if not math.isfinite(duration) or not 0 < duration <= 60:
+            issues.append("duration")
+        stage = "decode"
+        run(["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", str(path),
+             "-map", f"0:{v['index']}", "-map", f"0:{a['index']}", "-f", "null", "-"])
+        return issues
+    except subprocess.TimeoutExpired:
+        return [stage + "_timeout"]
+    except subprocess.CalledProcessError:
+        return [stage + "_error"]
+    except OSError:
+        return [stage + "_tool_error"]
+    except (ValueError, KeyError, TypeError):
+        return ["invalid_metadata"]
+
+if len(sys.argv) < 2:
+    sys.exit("Usage: python3 preflight.py lesson.mp4 [more files]")
+failed = False
+for arg in sys.argv[1:]:
+    path = Path(arg).absolute()
+    issues = inspect(path) if path.is_file() else ["missing_file"]
+    print(json.dumps({"file": path.name, "issues": issues}))
+    failed |= bool(issues)
+sys.exit(int(failed))
+```
+
+## Read each result as an assignment
+
+Suppose the batch contains greeting.mp4, numbers.mp4 and directions.mp4. The first returns an empty issue list. The second reports an audio count problem, so the editor checks whether the narration bus was routed to the master. The third passes stream inspection but fails during decoding. Play the last few seconds of the original timeline and compare the delivered file with the export at the source. A truncated transfer and a broken source clip require different repairs.
+
+The script deliberately prints the basename and short reason codes. Full probe reports can contain working titles, comments and other material inappropriate for a shared log. If two folders contain files with identical names, assign unique job identifiers before collecting the reports centrally. Keep detailed diagnostics in a restricted workspace and run the failed command interactively there when you need the exact decoder message.
+
+The process exits with a nonzero status if any file needs attention. A scheduler can use that result to hold the batch for review. The script never replaces, deletes or publishes a file. A corrected version should go through the same checks as the original.
+
+## Test the checker with deliberate failures
+
+Keep a small collection of fixtures with known outcomes. Start with a good portrait lesson. Make a separate copy containing only its video track and expect an audio count issue. Supply a plain text file with an MP4 extension and expect a probe error. Include a landscape clip carrying rotation information to verify that the stored-raster rule catches it even if a phone displays it upright.
+
+A file with silent AAC audio should pass the stream count test. That result exposes the limits of the policy. If silent lessons are a recurring problem, add a separately calibrated loudness or silence analysis step. A language lesson might intentionally leave five seconds for the learner to answer. Flagging every pause would quickly train the editor to ignore the warnings.
+
+Test tool availability and time limits as well. A missing executable is an environment problem. A timeout might indicate a slow storage device or an unreasonable processing budget. Keep those outcomes distinguishable from a media file that FFmpeg explicitly rejected.
+
+## Close the gap between decoding and delivery
+
+After the batch passes, have a reviewer play the opening instruction, a mid-lesson question and the final answer on the intended device. Check subtitle timing, visible accents and whether the narration actually matches the on-screen vocabulary. Verify that the opening thumbnail and the selected lesson agree. A fully decodable export of yesterday’s lesson can satisfy every technical rule above.
+
+When the team changes the delivery specification, version the rules and rerun the fixture collection. Document which previously acceptable files should now fail and why. Keep a small sample of passed lessons in the human review queue so you can discover blind spots before they reach a classroom. The most useful new check often comes from a concrete mistake that escaped the previous version.
+
+## Verification checklist
+
+- Confirm the stream, display and duration rules against the actual delivery brief.
+- Run a known good clip, a missing-audio sample and an unreadable file before enabling batch checks.
+- Review the words, subtitles and final answer on the playback device even after a clean decode.
+
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=automated-ffprobe-preflight-qa-pipeline)
+
+## Frequently asked questions
+
+### Why run FFmpeg after ffprobe succeeds?
+
+A readable container can describe a damaged stream. Decoding the selected tracks exercises much more of the file and can reveal failures near the end.
+
+### Can I process hundreds of lessons in parallel?
+
+Measure disk throughput and decoding cost with a small batch first. Use a bounded worker pool and watch for timeouts under load before increasing concurrency.
+
+### Does an empty issue list guarantee the narration is audible?
+
+The audio stream may contain silence, the wrong language or an unusable mix. Add an appropriate signal check and retain a listening pass for meaning and pronunciation.
+
+## Technical references
+
+- [ffprobe options and output formats](https://ffmpeg.org/ffprobe.html)
+
+- [FFmpeg stream selection, metadata and error handling](https://ffmpeg.org/ffmpeg.html)
+
+- [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+---
+
+# Stripe webhook idempotency in PostgreSQL
+
+> Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Why a single invoice produced two credit grants
+
+A design studio buys a monthly allowance of 400 exports. Its dashboard shows 800 after renewal. The payment processor shows a single invoice and the correct charge. An engineer compares the two successful database commits and sees the same invoice ID, two different worker IDs and a gap of eleven seconds. Refunding the payment would create a second incident. The duplicate is in the entitlement service.
+
+Start with the identifiers attached to each grant. If both carry the same Stripe event ID, a repeated delivery or queue retry passed through the handler. If the IDs differ, follow each event to the economic action it represents. Two routes in the application might both award the same allowance. Each route can have a perfect record of handling every event once and still issue two grants.
+
+For this product one eligible renewal invoice buys exactly one allowance. That rule determines the second unique key. A product offering several independent plans per invoice should identify each qualifying line or service period separately. Decide that scope before designing the insert.
+
+## Commit the receipt and queue entry together
+
+Verify the signature against the raw request body with the appropriate endpoint secret before trusting identifiers. Resolve the owning account from verified context, distinguish test from live data, and validate the event type. The example uses a synthetic test account. A production handler supplies bound values from the verified event and records enough information to retrieve the invoice later.
+
+The first statement after table creation inserts the receipt and queues the new work in a single operation. A repeated receipt produces no returned row, so nothing flows into the queue. Wait for the transaction to commit before returning a successful HTTP response. If persistence fails, leave delivery eligible for retry. Keep invoice lookups and expensive downstream calls outside the request.
+
+The separate grant table is the authoritative local list of awards. Its key represents the product rule. The worker example assumes that a trusted lookup has already established eligibility and the amount. Use this example in a fresh schema and run the two operations again to observe the different conflict boundaries.
+
+```sql
+CREATE TABLE stripe_receipt (
+  account_ref text, live boolean, event_ref text,
+  invoice_ref text NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_ref, live, event_ref)
+);
+CREATE TABLE award_job (
+  account_ref text, live boolean, event_ref text,
+  PRIMARY KEY (account_ref, live, event_ref),
+  FOREIGN KEY (account_ref, live, event_ref)
+    REFERENCES stripe_receipt
+);
+CREATE TABLE export_grant (
+  account_ref text, live boolean, invoice_ref text,
+  exports integer NOT NULL CHECK (exports > 0),
+  PRIMARY KEY (account_ref, live, invoice_ref)
+);
+
+WITH fresh AS (
+  INSERT INTO stripe_receipt
+    (account_ref, live, event_ref, invoice_ref)
+  VALUES ('studio', false, 'event_7', 'invoice_12')
+  ON CONFLICT DO NOTHING
+  RETURNING account_ref, live, event_ref
+)
+INSERT INTO award_job SELECT * FROM fresh
+RETURNING *;
+
+-- Worker, after checking the invoice and plan
+INSERT INTO export_grant VALUES ('studio', false, 'invoice_12', 400)
+ON CONFLICT DO NOTHING
+RETURNING *;
+```
+
+## Read a conflict before marking work complete
+
+A worker retrieves the invoice in the correct Stripe account, checks the customer mapping and paid status, and maps the applicable price to the allowance promised at purchase. Persist the customer and pricing decision alongside the grant in a real implementation. Treat unmatched prices and missing account mappings as explicit review cases. A default allowance can turn a catalog migration into a costly mass grant.
+
+If the grant insert returns no row, read the existing grant in a subsequent statement under Read Committed. Compare its beneficiary, amount and reason against the intended action. An exact match completes the job. A disagreement needs investigation. Record that outcome and the queue transition in the same transaction as the insert. The example leaves the queue entry intact so you can inspect it during replay.
+
+A worker can die after committing a grant but before acknowledging a broker message. On redelivery the grant key still exists. If another service must apply the award, write an outbox record with the grant in the same transaction and pass a stable operation identifier to that service. Each consumer needs a durable way to recognize its own completed work.
+
+## Recover an invoice without deleting evidence
+
+During an incident, group grants by account, mode and invoice, then inspect the receipt history and queue state for the affected group. A receipt without a job can indicate that an earlier implementation committed those writes separately. A job without a grant can represent an ineligible invoice, a worker failure or a lookup still in progress. Distinguish these outcomes before replaying anything.
+
+Repair a missing job from a verified receipt through an audited recovery path. Replaying the original HTTP request alone will hit the receipt constraint and skip the queue insert. If an extra grant already exists in a legacy table, record a compensating adjustment linked to that grant and account for any exports already consumed. Preserve the original records for support.
+
+Track the age of the oldest unresolved eligible invoice alongside duplicate receipt counts. A burst of duplicates during a service restart may be harmless. A single old paid invoice with no award represents a customer waiting for something they purchased.
+
+## Verification checklist
+
+- Submit the same verified event concurrently from two sessions. Confirm that one receipt and one pending job remain after both commits.
+- Change only the event reference and repeat the worker operation. Expect two receipts and exactly 400 exports in total.
+- Interrupt processing after the receipt commit. Verify that a restarted worker discovers the pending invoice without another webhook delivery.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=stripe-webhook-idempotency-postgresql)
+
+## Frequently asked questions
+
+### Can I use the Stripe API idempotency key here?
+
+An outbound request key helps Stripe recognize a repeated API operation. Your webhook endpoint still needs its own durable receipt and your application needs a rule for uniquely identifying each award.
+
+### Should I keep complete webhook payloads forever?
+
+Keep the fields required for replay and investigation under an explicit retention policy. Restrict access to any retained payloads and preserve business identifiers for as long as duplicate grants remain possible.
+
+### What if a customer pays two invoices on the same day?
+
+Two qualifying invoices create two awards under this policy. If the contract caps exports per calendar month, use a separately enforced customer and period key and define the applicable timezone.
+
+## Technical references
+
+- [Stripe webhook delivery and duplicate handling](https://docs.stripe.com/webhooks)
+
+- [PostgreSQL INSERT and ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html)
+
+---
+
+# A double-entry ledger schema for PostgreSQL
+
+> Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Follow the missing three dollars
+
+A marketplace collects 100 dollars for a seller. The processor retains three dollars and increases the platform balance by 97. The seller agreement makes the platform responsible for the fee, so the seller is still owed 100. A transfer table with a single amount forces a choice between what the seller earned and what the platform received. Either choice leaves one report unexplained.
+
+Record the collection as one journal with three lines. Using positive numbers for debits and negative numbers for credits, debit processor clearing by 9,700 cents, debit processing expense by 300 and credit seller payable by 10,000. The signed total is zero. A later bank deposit moves value from clearing to cash in another journal. The deposit has no effect on seller payable.
+
+This example assumes one legal entity, one currency per journal and a fixed interpretation of the seller agreement. Different contracts can change which accounts absorb fees. Write down the economic explanation for each line and review it with the person responsible for the books before adopting an account mapping.
+
+## Put the invariant at the transaction boundary
+
+Each posting knows its journal, account, currency and signed amount. Two composite foreign keys force the currency to agree with both parent records. Repeating the currency on the posting gives the database a straightforward way to reject a dollar posting against a euro account. A unique external reference protects the journal against accidental replay.
+
+A row check can reject zero amounts. Balance depends on every line, including lines that have yet to arrive during a transaction. The deferred constraint trigger below reads the completed journal at commit. A second trigger on header creation catches empty journals. Both assume an append-only application role that cannot update, delete or truncate these tables.
+
+Run the script as a schema owner in an isolated database. The sample deliberately separates the insertion of the header from the insertion of its lines. Turn off any client behavior that commits each statement independently inside an explicit transaction.
+
+```sql
+CREATE TABLE book_account (
+  account text, currency text,
+  PRIMARY KEY (account, currency)
+);
+CREATE TABLE journal (
+  ref text PRIMARY KEY,
+  currency text NOT NULL,
+  UNIQUE (ref, currency)
+);
+CREATE TABLE posting (
+  ref text, line integer, currency text NOT NULL,
+  account text NOT NULL, cents bigint NOT NULL CHECK (cents <> 0),
+  PRIMARY KEY (ref, line),
+  FOREIGN KEY (ref, currency) REFERENCES journal (ref, currency),
+  FOREIGN KEY (account, currency) REFERENCES book_account
+);
+CREATE FUNCTION check_balance() RETURNS trigger
+LANGUAGE plpgsql AS $$
+BEGIN
+  IF (SELECT count(*) < 2 OR sum(cents) <> 0
+      FROM posting WHERE ref = NEW.ref) THEN
+    RAISE EXCEPTION 'Unbalanced journal %', NEW.ref;
+  END IF;
+  RETURN NULL;
+END;
+$$;
+CREATE CONSTRAINT TRIGGER check_header AFTER INSERT ON journal
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION check_balance();
+CREATE CONSTRAINT TRIGGER check_line AFTER INSERT ON posting
+  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW
+  EXECUTE FUNCTION check_balance();
+
+BEGIN;
+INSERT INTO book_account VALUES
+  ('clearing','USD'), ('expense','USD'), ('seller','USD');
+INSERT INTO journal VALUES ('collection_8','USD');
+INSERT INTO posting VALUES
+  ('collection_8',1,'USD','clearing',9700),
+  ('collection_8',2,'USD','expense',300),
+  ('collection_8',3,'USD','seller',-10000);
+COMMIT;
+```
+
+## Keep a balanced journal closed
+
+The example enforces balance for inserts. By itself it allows a later pair of balanced lines to be added to an existing journal. If a journal must be permanently sealed, expose a posting function that always creates a new header, accepts all lines together and rejects an existing reference. Revoke direct writes from ordinary application roles. Grant only the execution privileges needed for that function and secure its object lookup path.
+
+A unique reference also deserves a content comparison. If the same collection arrives with a fee of 350 cents on retry, treating the conflict as success hides a material discrepancy. Compare the incoming normalized lines with the recorded set and retain the mismatch for review. A confirmed fee correction belongs in a new journal with its own source reference.
+
+Deferred row triggers may scan a large journal repeatedly. The primary key beginning with the journal reference helps those scans, but the work still increases rapidly with line count. Benchmark representative settlements before loading an entire month into one header. Small journals per source movement often make investigations easier too.
+
+## Trace balances back to their sources
+
+Sum signed postings by account and currency to produce a trial balance. In this convention the liability appears as negative 10,000. A seller dashboard can display a positive amount owed by reversing that sign at presentation time. Keep the original accounting convention consistent across exports so the totals can be reconstructed without guessing which screen generated each number.
+
+A balanced journal can still describe the wrong seller or duplicate a real payment under a new reference. Compare clearing movements to external statements and reconcile liabilities to the seller subledger. For the example, a bank deposit of 9,700 cents should clear the processor asset while leaving the seller liability untouched. If the liability falls when the deposit arrives, inspect the destination account mapping.
+
+For historical reports, add both economic effective time and database recording time. An adjustment entered today for an earlier period changes a restated balance. Retaining both timestamps lets a reviewer reconstruct what operators actually knew when they closed that period.
+
+## Verification checklist
+
+- Remove the expense line in a fresh run. The commit should fail and leave no partial collection in the database.
+- Attempt a posting against the same account name in an unregistered currency. Confirm that the foreign key rejects it immediately.
+- Connect with the application role and verify that updates, deletes, truncation and direct additions to sealed journals all fail.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=double-entry-ledger-schema-postgresql)
+
+## Frequently asked questions
+
+### Why store signed amounts instead of debit and credit columns?
+
+A signed amount makes summation simple and prevents a line from containing both sides. Two columns also work if a constraint requires exactly one positive side and the other side to be zero.
+
+### Can one journal record a foreign exchange conversion?
+
+This design uses a separate balanced journal for each currency. Link the journals with a conversion reference and retain the agreed rate, fee and rounding details. Never add nominal amounts across currencies.
+
+### How do I correct a posting to the wrong seller?
+
+Record a linked correction that removes the obligation from the incorrect payable account and establishes it on the correct one. Check for prior disbursements before allowing either seller to withdraw funds.
+
+## Technical references
+
+- [PostgreSQL constraints and foreign keys](https://www.postgresql.org/docs/current/ddl-constraints.html)
+
+- [PostgreSQL deferred constraint triggers](https://www.postgresql.org/docs/current/sql-createtrigger.html)
+
+---
+
+# Prevent AI credit wallet race conditions with SQL
+
+> Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Reproduce the overspend with two browser tabs
+
+An illustration service offers a team 100 rendering credits. Two designers submit different jobs costing up to 70 credits each. Both API workers read 100 available, approve their jobs and send work to the renderer. A minute later the service has promised 140 credits and only collected enough for 100.
+
+Look at the balance after both handlers finish. A value of 30 suggests that each handler wrote its independently calculated answer over the previous one. A value of negative 40 suggests that both deductions were applied after a separate availability check. These symptoms have different arithmetic but the same cause. The decision to admit a job happened outside the operation that secured its budget.
+
+Reproduce the issue with a barrier between reading the balance and submitting work. Give the jobs distinct request identifiers so duplicate suppression cannot accidentally hide the race. Record both admission results and the number of renderer submissions. A dashboard showing a plausible balance can conceal a second expensive job already running.
+
+## Turn admission into a conditional debit
+
+Represent available credits as a nonnegative integer. Each accepted job owns a reservation for its maximum authorized cost. A single conditional update deducts that amount only if enough credits remain. At PostgreSQL Read Committed isolation, a conflicting updater waits and checks the condition again against the committed row. After the first reservation leaves 30 available, the second request for 70 affects no rows.
+
+The example also handles retries. It inserts the reservation key first, so two copies of the same request cannot both deduct credits. A failed balance check raises an exception and rolls back the new reservation. A matching retry returns the existing state. Reusing a key with a different amount raises an error because the caller has changed the operation.
+
+Use a stable job identifier owned by the authenticated team. Bind it to a request fingerprint as well when model selection, output dimensions or other options can change without changing the quoted price. Only a newly accepted reservation should produce a dispatch record.
+
+```sql
+CREATE TABLE wallet (
+  team text PRIMARY KEY,
+  available bigint NOT NULL CHECK (available >= 0)
+);
+CREATE TABLE render_hold (
+  team text REFERENCES wallet, job text,
+  ceiling bigint NOT NULL CHECK (ceiling > 0),
+  state text NOT NULL DEFAULT 'held',
+  PRIMARY KEY (team, job)
+);
+CREATE FUNCTION reserve_render(t text, j text, n bigint)
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE prior render_hold%ROWTYPE;
+BEGIN
+  INSERT INTO render_hold(team, job, ceiling) VALUES (t, j, n)
+  ON CONFLICT DO NOTHING;
+  IF NOT FOUND THEN
+    SELECT * INTO STRICT prior FROM render_hold
+      WHERE team = t AND job = j;
+    IF prior.ceiling IS DISTINCT FROM n THEN
+      RAISE EXCEPTION 'Changed quote for existing job';
+    END IF;
+    RETURN 'existing: ' || prior.state;
+  END IF;
+  UPDATE wallet SET available = available - n
+    WHERE team = t AND available >= n;
+  IF NOT FOUND THEN
+    RAISE EXCEPTION 'Insufficient credits';
+  END IF;
+  RETURN 'new reservation';
+END;
+$$;
+INSERT INTO wallet VALUES ('design', 100);
+SELECT reserve_render('design', 'landscape', 70);
+SELECT reserve_render('design', 'landscape', 70);
+SELECT available FROM wallet WHERE team = 'design';
+```
+
+## Settle the hold exactly once
+
+Suppose the accepted render actually uses 46 credits. The reservation already removed 70 from availability. In one transaction, change the reservation from held to settled, store the final consumption and return the unused 24 to the wallet. The team now has 54 credits available. Deducting another 46 at completion would charge some usage twice.
+
+Guard the transition with a condition on the current state and return the changed row. Only a successful transition may release the difference. A duplicate completion should find the recorded result and leave the wallet alone. A second completion claiming 51 credits deserves investigation against the provider record. Save enough information to reconstruct the original quote and settlement.
+
+A maximum quote protects the system only when execution respects it. Enforce model output limits, account for additional tools and stop or obtain a new reservation before exceeding the authorized budget. Decide in advance who absorbs any cost the provider can impose beyond the limit. The balance constraint cannot recover money already spent upstream.
+
+## Recover from dispatch and cancellation failures
+
+Write an outbox item in the admission transaction and dispatch it after commit. If the worker crashes before sending anything, another worker can safely find pending work. If it crashes after sending but before recording the provider response, determine whether the provider accepted the job before resubmitting it. A local reservation protects customer credits while a repeated remote submission can still increase infrastructure costs.
+
+Treat an expired hold as a request to investigate. A long render may continue after an HTTP timeout. Releasing all expired holds immediately gives the team a chance to spend credits still backing live work. Query the provider using a durable job reference, record confirmed cancellation or completion, and route ambiguous cases to a bounded review queue.
+
+For high traffic teams, measure lock wait time separately from inference latency. Keep each transaction short, acquire multiple wallet locks in a consistent order and retry complete transactions on serialization failures. Never hold a database lock while generating the image. A slow provider should consume reservation time without monopolizing the wallet row.
+
+## Verification checklist
+
+- Pause a transaction after its first reservation and submit a different job from another connection. Commit the first transaction and verify the second request fails.
+- Roll back the first transaction in a separate run. Verify the waiting job succeeds and the abandoned reservation disappears.
+- Submit simultaneous cancellation and completion callbacks. Confirm only one transition from held succeeds and reconcile its credit movement to the final wallet.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=prevent-ai-credit-wallet-race-conditions-sql)
+
+## Frequently asked questions
+
+### What should the API return for insufficient credits?
+
+Map the known reservation failure to a clear business response with a refreshed available balance. Keep lock timeouts and connectivity errors distinguishable so clients can retry uncertain operations with their original identifiers.
+
+### Can a Redis lock replace the conditional update?
+
+A lock can reduce contention, but a lease may expire during a pause. Keep the durable balance check wherever the money is committed so a delayed worker cannot bypass the budget.
+
+### Should rejected requests keep their identifiers?
+
+This example rolls them back, which permits a later retry after a top up. Products promising permanent replay of the original rejection need a separate durable request outcome and an explicit retry policy.
+
+## Technical references
+
+- [PostgreSQL Read Committed behavior](https://www.postgresql.org/docs/current/transaction-iso.html)
+
+- [PostgreSQL row locks and deadlocks](https://www.postgresql.org/docs/current/explicit-locking.html)
+
+---
+
+# Reconcile a Stripe payout CSV with orders using SQL
+
+> Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Explain a deposit that looks too small
+
+An online store ships two orders for 120 dollars and 80 dollars. The bank receives 169 dollars. The owner expects 200 and asks which order failed. The itemized automatic payout report shows both sales, four dollars in fees on the first, two on the second and a refund of 25 dollars against an older order. Everything in that deposit can be explained without finding a failed payment.
+
+The bank total is only the first control. A missing refund of 25 dollars and an unrelated missing credit of the same size would cancel in the aggregate. To verify completeness, examine individual balance movements, then compare their combined net amount with the payout and confirm the corresponding bank entry independently.
+
+Choose one Stripe account, settlement currency and automatic payout ID for the first investigation. A date filter on order creation will miss older adjustments and can include sales whose funds are still pending. Stripe’s payout reconciliation report is designed for automatic payouts. A manual transfer requires a separate reconstruction of available balance activity and the amount selected for withdrawal.
+
+## Normalize the report before joining orders
+
+Download the itemized export with automatic payout ID, balance transaction ID, currency, gross, fee, net and relevant source identifiers. Preserve the original file and a record of its report parameters. Parse CSV fields by header using a CSV reader. A comma inside a quoted description can shift every numeric field in a naive split.
+
+The report expresses these amounts in major currency units. Parse decimal text exactly, apply the verified scale for that currency and reject any nonintegral result before casting to a minor unit integer. For this dollar example, 116.00 becomes 11,600. Avoid multiplying API amounts by the same factor when they already use minor units. Normalize the fee sign explicitly so the imported convention is gross less fee equals net.
+
+The query models a normalized CSV and an independently maintained order settlement table for one payout. Each side has exactly one row per balance transaction. The fixture deliberately omits the earlier refund from the local table. Substitute validated staging tables for the two value lists when working with your own export.
+
+```sql
+WITH report(tx, gross, fee, net) AS (
+  VALUES ('sale_a',12000,400,11600),
+         ('sale_b', 8000,200, 7800),
+         ('refund_c',-2500,0,-2500)
+), local_moves(tx, order_ref, gross, fee, net) AS (
+  VALUES ('sale_a','order_51',12000,400,11600),
+         ('sale_b','order_52', 8000,200, 7800)
+), compared AS (
+  SELECT coalesce(r.tx,l.tx) AS movement, l.order_ref,
+         r.net AS report_net, l.net AS local_net,
+         CASE
+           WHEN r.tx IS NULL THEN 'local only'
+           WHEN r.gross - r.fee <> r.net THEN 'check CSV signs'
+           WHEN l.tx IS NULL THEN 'report only'
+           WHEN (r.gross,r.fee,r.net) IS DISTINCT FROM
+                (l.gross,l.fee,l.net) THEN 'amount mismatch'
+         END AS issue
+  FROM report r FULL JOIN local_moves l ON l.tx = r.tx
+)
+SELECT * FROM compared WHERE issue IS NOT NULL
+ORDER BY movement;
+```
+
+## Investigate the unmatched refund
+
+The result contains a single report-only movement for negative 2,500 cents. Trace its refund reference to the parent charge, then follow the stored charge mapping to the older order. Inspect the refund request history and any fulfillment records before adding the missing settlement entry. The customer may already have received the money. Initiating another refund would duplicate the remedy.
+
+Once the local movement is recorded, rerun the exception query and compare the total net of 16,900 cents with the payout amount. Verify the actual bank credit separately using the payout reference, bank trace information when available and currency. A report date describes processing activity. Weekends, holidays and bank posting delays can move the deposit into another reporting period.
+
+If a report row instead represents a reserve adjustment, platform transfer or standalone fee, classify it to the appropriate clearing account. Assigning every movement to the nearest order creates false links and distorts order profitability. Maintain an explicit list of supported categories and keep unfamiliar ones visible for review.
+
+## Control join cardinality and repeated imports
+
+A single charge can pay for several orders. Joining its entire net amount to every order multiplies the payout. Store one movement in the settlement table and a separate allocation table for individual orders. Check that allocated shares sum to the original movement, including any residual cent assigned by the rounding policy. Perform the movement comparison before expanding allocations.
+
+For repeated downloads, enforce uniqueness on the account, mode and balance transaction reference in the normalized store. Keep import membership separately so overlapping exports can be explained. An identical repeated row is expected. A changed currency, amount or payout assignment under the same reference deserves a comparison with the original file and the processor record.
+
+Check that the local population was scoped independently. If the local query starts by filtering to IDs present in the CSV, it cannot discover local-only rows. Use a recorded payout assignment or separately retrieved payout membership, and report unresolved assignments in another queue. A clean join means little if the selection logic removed its hardest cases.
+
+## Verification checklist
+
+- Reject blank movement identifiers, missing amounts and duplicate keys before comparing totals. Record the original row numbers for every rejected record.
+- Add the missing refund to the local fixture and confirm that the exception list clears. Change equal amounts in gross and fee to exercise a mismatch with unchanged net.
+- Reconcile each settlement currency independently and retain the bank reference alongside the payout evidence for the completed review.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=reconcile-stripe-payout-csv-with-orders-sql)
+
+## Frequently asked questions
+
+### Can I match a payment by amount and date?
+
+Those fields help narrow a search when references are missing. Two customers can pay the same amount within seconds, so require independent evidence before persisting an order association.
+
+### What if the customer paid in euros but I received dollars?
+
+Compare the settlement amounts in dollars and retain the original euro values separately. Investigate the recorded conversion rate and any conversion fees before attributing a difference to the order.
+
+### Why does the report omit a recent sale?
+
+Check the balance transaction availability date, payout membership and report interval. A successful charge may enter a later payout. Keep the movement in clearing until its settlement can be identified.
+
+## Technical references
+
+- [Stripe payout reconciliation report columns](https://docs.stripe.com/reports/payout-reconciliation)
+
+- [Stripe balance transaction fields](https://docs.stripe.com/api/balance_transactions/object)
+
+- [PostgreSQL joined tables](https://www.postgresql.org/docs/current/queries-table-expressions.html)
+
+---
+
+# Handle out-of-order Stripe webhooks without rolling back access
+
+> Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## How a paid renewal became overdue again
+
+At 09:00 a subscription renewal attempt fails. The customer updates a card and pays at 09:04. The application processes the successful payment first and restores access. Five minutes later an older failure notification arrives. A handler copies the old invoice status into the customer record and sends a collection message to someone who has already paid.
+
+Check the event IDs before assuming duplicate delivery. Both events are legitimate and each may have arrived exactly once. The problem is the meaning assigned to an old snapshot. It tells you what Stripe observed when the event was created. It cannot establish that the same condition still holds when a worker finally runs.
+
+Sorting the messages by creation time introduces another failure. Distinct Stripe snapshot events can share a creation second, and an application cannot know whether an older delivery is still in transit. Event IDs distinguish receipts but do not provide a documented sequence for sorting changes. Preserve the historical facts and refresh the current access decision separately.
+
+## Make each new receipt request a refresh
+
+Choose the object that owns the decision. Here a subscription controls access to one workspace. Resolve invoice and subscription notifications to the same subscription key using the verified account context and the relevant API version. A customer with several subscriptions must never lose every workspace because one renewal failed.
+
+The queue below stores a requested generation and the last applied generation. A verified, previously unseen receipt increments the requested value in the same transaction as receipt persistence. A worker reads that value, releases the database connection and retrieves the current subscription and any necessary invoice details from Stripe. It then attempts a conditional update using the generation it originally read.
+
+The script simulates two notifications and two responses arriving in reverse order. The first worker holds generation one. The second worker applies generation two before the older worker finishes. The final update affects zero rows. The stored decision remains active. These numbers track local refresh requests and have no relationship to Stripe event timestamps.
+
+```sql
+CREATE TABLE access_refresh (
+  scope text, subscription text,
+  requested bigint NOT NULL DEFAULT 1,
+  applied bigint NOT NULL DEFAULT 0,
+  decision text,
+  PRIMARY KEY (scope, subscription),
+  CHECK (applied BETWEEN 0 AND requested)
+);
+-- First receipt. Worker A reads generation 1.
+INSERT INTO access_refresh(scope, subscription)
+VALUES ('shop_test','sub_42')
+ON CONFLICT (scope, subscription) DO UPDATE
+SET requested = access_refresh.requested + 1
+RETURNING requested;
+
+-- A second distinct receipt arrives while A is fetching.
+UPDATE access_refresh SET requested = requested + 1
+WHERE scope = 'shop_test' AND subscription = 'sub_42'
+RETURNING requested;
+
+-- Worker B commits its refresh first.
+UPDATE access_refresh SET decision = 'active', applied = 2
+WHERE scope = 'shop_test' AND subscription = 'sub_42'
+  AND requested = 2 AND applied < 2
+RETURNING decision;
+
+-- Worker A's stale response must affect zero rows.
+UPDATE access_refresh SET decision = 'overdue', applied = 1
+WHERE scope = 'shop_test' AND subscription = 'sub_42'
+  AND requested = 1 AND applied < 1
+RETURNING decision;
+
+SELECT * FROM access_refresh WHERE requested > applied;
+```
+
+## Handle races that the generation cannot see
+
+An update affecting zero rows can mean another worker already completed the generation or that a newer receipt arrived during the API call. Read the row again. When requested exceeds applied, arrange another refresh. A periodic scan of outstanding rows makes the system recoverable if a queue notification disappears after the database commit.
+
+A generation check cannot establish that a remote read reflects a change you have yet to hear about. Stripe can change the subscription after a worker retrieves it and before the local write. A later notification normally requests another refresh. Run a reconciliation sweep over recently changed subscriptions and a slower sweep over the rest to detect missed deliveries.
+
+Multiple workers may fetch the same generation. The condition allowing only one successful write prevents repeated updates but does not guarantee that the freshest of those responses wins. Coalesce concurrent reads with a short worker lease if duplicate requests become common. Record the retrieval time and source identifiers so suspicious decisions can be reproduced.
+
+## Separate customer messages from access changes
+
+A payment failure can merit a useful message even when the subscription still has a grace period. Store the failed attempt as history. Before dispatching an overdue reminder, confirm that the relevant invoice still requires payment and that its subscription belongs to the expected workspace. Give each reminder a unique key containing the invoice and the reminder stage.
+
+Handle lookup failures explicitly. A timeout should leave the refresh outstanding with a retry schedule. An unexpected missing resource may mean an account mapping error, a test event routed into production or a legitimately removed object. Check verified deletion evidence and account scope before interpreting absence as cancellation. Document how long existing access can continue while a lookup remains unresolved.
+
+Finally, test an invoice payment that arrives before any local subscription record exists. Create a pending association from trusted references, fetch the missing dependencies and attach the workspace only after validating ownership. Alert on associations that remain unresolved past the support target. Losing the first notification during signup is especially painful because the customer has paid and has never been able to use the product.
+
+## Verification checklist
+
+- Replay a failure after a successful payment and verify the customer retains access when the current subscription still qualifies.
+- Delay the first API response until the second worker commits. Assert that the first worker produces neither an overwrite nor a reminder.
+- Simulate a worker crash after incrementing the requested generation. Confirm that the outstanding row can be discovered and completed without another event.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=handle-out-of-order-stripe-webhooks)
+
+## Frequently asked questions
+
+### Why not assign a permanent rank to each status?
+
+A subscription can move from overdue back to active and later become overdue again. A fixed ordering of status names prevents legitimate recovery or hides a later failure.
+
+### Do all webhooks require another API request?
+
+Historical records can often be stored from verified snapshots. Refresh the resources that determine current decisions, and combine closely spaced requests when the business tolerates a short delay.
+
+### What should happen when two invoices overlap?
+
+Keep payment history and reminder policy per invoice. Evaluate workspace access using the subscription and contract terms, including the relevant service period, instead of treating whichever invoice arrived last as authoritative.
+
+## Technical references
+
+- [Stripe event ordering and delivery](https://docs.stripe.com/webhooks)
+
+- [Stripe subscription webhook events](https://docs.stripe.com/billing/subscriptions/webhooks)
+
+- [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)
+
+---
+
+# Database design for usage-based AI token billing
+
+> Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Find the requests that disappeared at rounding time
+
+A document assistant processes ten thousand short summaries during a month. Each summary uses 800 ordinary input tokens, 200 cached input tokens and 150 output tokens. The contract charges two dollars per million ordinary inputs, fifty cents per million cached inputs and eight dollars per million outputs. These illustrative rates belong to the customer contract and are independent of provider pricing.
+
+One summary costs 0.0016 dollars for ordinary input, 0.0001 for cached input and 0.0012 for output. Together they cost 0.0029 dollars. Rounding each request to the nearest cent produces a bill of zero. Keeping the fractional amounts through aggregation produces 29 dollars. Both calculations can appear perfectly consistent when inspected one request at a time.
+
+Before investigating missing webhooks or provider outages, compare the total measured quantities with the total rated charges at full precision. If quantities match and small jobs consistently generate zero revenue, inspect the first conversion to integer cents. The earliest rounding boundary often explains the entire discrepancy.
+
+## Keep observed usage separate from the price decision
+
+Create an immutable usage fact per billable attempt and category. Store a customer reference, internal operation, provider attempt, event time, measurement source and pricing revision. Decide whether the customer pays for every provider attempt or only one successful user operation. Infrastructure retries still belong in cost reporting even when they are excluded from customer billing.
+
+A provider may return a total input count that already includes cached input. Under that convention, 1,000 total inputs with 200 cached means 800 ordinary inputs. Preserve the reported fields and the normalization rule so a future adapter change can be audited. Reject negative differences and quarantine unknown measurement categories until their meaning is established.
+
+The example uses exact decimal dollars per million tokens. It generates ten thousand synthetic requests and joins every category to an immutable rate revision. A left join keeps missing prices visible. The final amount remains null if any price is absent. This is a deliberate stop for invoice review because an incomplete rate card should never silently create free usage.
+
+```sql
+WITH rates(rev, category, usd_per_million) AS (
+  VALUES (1,'ordinary',2.00::numeric),
+         (1,'cached',0.50::numeric),
+         (1,'output',8.00::numeric)
+), usage_fact AS (
+  SELECT job, 1 AS rev, u.category, u.qty
+  FROM generate_series(1,10000) AS jobs(job)
+  CROSS JOIN (VALUES ('ordinary',800),('cached',200),('output',150))
+    AS u(category,qty)
+), rated AS (
+  SELECT f.*, r.usd_per_million,
+         f.qty * r.usd_per_million AS millionths_usd
+  FROM usage_fact f
+  LEFT JOIN rates r USING (rev, category)
+)
+SELECT count(DISTINCT job) AS requests,
+       count(*) FILTER (WHERE usd_per_million IS NULL) AS unpriced,
+       CASE WHEN count(*) = count(usd_per_million)
+            THEN round(sum(millionths_usd) / 1000000, 2)
+       END AS invoice_usd
+FROM rated;
+```
+
+## Freeze the right revision and invoice period
+
+Select the applicable pricing revision using the contract and the time the usage occurred. A report rebuilt after a price increase must still reproduce an earlier invoice. Keep old rate rows available, limit modification privileges and require a new revision for a change. If an amendment applies retroactively, record the adjustment and the agreement that authorized it.
+
+Specify the billing timezone and use a period starting at an inclusive instant and ending at an exclusive instant. Persist both occurrence time and ingestion time. A stream that starts before midnight and completes after midnight needs an explicit allocation rule. For example, the contract might attribute all usage to completion time. Apply that same rule to reconciliation and support exports.
+
+At close, save the included usage identifiers, normalized quantities, applied rates and rounding policy. A later measurement can then be recognized as a late arrival instead of changing a previously issued invoice in place. Define whether such usage goes into the next statement or requires a separately approved correction.
+
+## Compare the meter with the invoice
+
+If Stripe handles metering, decide which system owns rating. Sending raw category quantities to separately priced meters is one option. Maintain a mapping between your internal category and the configured meter, including any aggregation behavior. Sending an already calculated monetary amount into a meter priced per token can multiply the charge a second time.
+
+Generate stable export identifiers, record accepted submissions and reconcile them to the usage facts they represent. Stripe processes meter events asynchronously. An immediate difference between an accepted submission and a summary can reflect processing delay. Compare quantities again after the chosen observation window and investigate explicit validation failures independently.
+
+Streaming creates a different blind spot. A disconnected client may miss the final usage message even when upstream work completed. Record an unresolved measurement, recover the authoritative usage where possible and track its age. Substituting zero hides provider cost. Substituting the maximum quote can overcharge the customer. Keep estimates clearly separate from final billable facts and document the correction process.
+
+## Verification checklist
+
+- Remove the cached rate from the fixture. Expect ten thousand unpriced facts and a null invoice amount, with no silent reduction in the billed quantity.
+- Enforce a unique rate per revision and category in the production table. Duplicate rate rows multiply usage even when all facts are unique.
+- Compare one large operation with equivalent smaller operations under aggregate rounding. Confirm both produce the same total for a linear price schedule.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=usage-based-ai-token-billing-database-design)
+
+## Frequently asked questions
+
+### Should I use floating point for fractional cents?
+
+Exact decimal arithmetic or a sufficiently fine integer unit makes monetary calculations reproducible. Select precision for the smallest contractual price and the largest expected aggregation, then document how ties are rounded.
+
+### How should free allowances be represented?
+
+Preserve all measured usage. Allocate the included quantity using a deterministic order and store that allocation separately. This lets a customer reconcile total activity with the smaller quantity that reached the paid tier.
+
+### Can I deduplicate using the user prompt?
+
+Identical prompts can represent legitimate separate purchases. Use explicit operation and attempt identifiers. Avoid retaining sensitive prompt content in billing tables when identifiers and measured quantities answer the accounting question.
+
+## Technical references
+
+- [PostgreSQL exact numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html)
+
+- [Stripe recording usage and meter processing](https://docs.stripe.com/billing/subscriptions/usage-based/recording-usage-api)
+
+---
+
+# SQL queries to audit silent SaaS revenue leakage
+
+> Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Start with what the customer was entitled to receive
+
+A collaboration product reports steady active seats and no payment processor errors. Recurring billings still fall after a plan migration. The invoice dashboard looks healthy because every invoice that exists was paid. The missing customers never entered the invoice population. A report built only from invoices has no way to find them.
+
+Construct an independent set of expected charges from signed subscription terms, effective seat history and service periods. For each workspace, identify the billable product, quantity, price revision, currency and any approved concession. Preserve the contract or approval reference behind each exception. An active workspace alone is insufficient evidence that money is owed. Trials, internal tenants and negotiated free periods can all grant real access.
+
+Begin with a closed period and one currency. In this example three workspaces each owe 90 dollars after contractual adjustments. North has no matching billed line. East has two lines totaling 60 dollars. West has a complete 90 dollar invoice that remains unpaid. The first two cases suggest 120 dollars of potential underbilling. West belongs to collections and contributes nothing to that estimate.
+
+## Compare both sides at the same level of detail
+
+Choose a key shared by the contract calculation and the invoicing pipeline. The example uses one monthly plan per workspace, so workspace and period are enough. A real catalog often needs a subscription item, product dimension and currency as well. Carry those fields through the grouping and join. Keep invoice identifiers available in the underlying detail for investigation.
+
+Aggregate legitimate split lines before comparing them with expected charges. Joining one expected line directly to two billed fragments duplicates the expectation. Separately validate the uniqueness of source line identifiers before aggregation. A duplicated import can make an underbilled account appear fully billed and hide the defect you hoped to find.
+
+The first query compares finalized billable amounts with expectations. The second presents a separate collection queue using invoice balances. These sample values exclude tax, and all decisions use the same reporting cutoff. In production, normalize discounts, credits and prorations consistently on both sides and retain draft invoices in a separate timing report.
+
+```sql
+WITH expected(workspace, period, due) AS (
+  VALUES ('north', DATE '2026-04-01', 9000),
+         ('east',  DATE '2026-04-01', 9000),
+         ('west',  DATE '2026-04-01', 9000)
+), billed_line(workspace, period, cents) AS (
+  VALUES ('east', DATE '2026-04-01', 4000),
+         ('east', DATE '2026-04-01', 2000),
+         ('west', DATE '2026-04-01', 9000)
+), billed AS (
+  SELECT workspace, period, sum(cents) AS actual
+  FROM billed_line GROUP BY workspace, period
+)
+SELECT workspace, period, due, actual,
+       coalesce(due,0) - coalesce(actual,0) AS gap,
+       CASE WHEN due IS NULL THEN 'unexpected billing'
+            WHEN actual IS NULL THEN 'missing line'
+            WHEN actual < due THEN 'underbilled'
+            ELSE 'overbilled' END AS issue
+FROM expected FULL JOIN billed USING (workspace, period)
+WHERE due IS DISTINCT FROM actual;
+
+WITH invoices(workspace, status, due_on, remaining) AS (
+  VALUES ('west','open',DATE '2026-05-05',9000)
+)
+SELECT * FROM invoices
+WHERE status = 'open' AND remaining > 0
+  AND due_on < DATE '2026-05-10';
+```
+
+## Trace the three exceptions to different owners
+
+For North, follow the subscription item through the migration mapping, billing scheduler and invoice generation logs. If the old item was closed before the replacement became eligible, a gap in effective dates may explain the missing month. Check later invoices for a catch-up charge before requesting a correction. Save the exact affected period to prevent the repair from billing the current month twice.
+
+For East, inspect the seat snapshots behind the two billed fragments. Suppose an administrator added seats halfway through the month and a migration dropped the corresponding proration. Recompute the period using the agreed day count and timezone. A missing approval record for a temporary discount can produce the same numerical gap, so compare the sales agreement before classifying the difference as recoverable.
+
+For West, examine the remaining balance, due date, payment attempts and any pending settlement. A finalized invoice with a future due date is ordinary receivables. An overdue amount may require follow-up, while a credit already applied elsewhere can indicate a synchronization issue. Route these cases separately so collections staff never chase an amount that was never invoiced.
+
+## Measure recovery without inflating the result
+
+Save one case per business key and discrepancy type. Record the expected amount, observed amount, source evidence, detection date and responsible team. A nightly scan should update the observation history for an unresolved case. Summing every daily observation would turn one missing 90 dollar invoice into thousands of dollars of fictional opportunity.
+
+Track confirmed contractual gaps, approved corrections, issued adjustments and collected cash as distinct measures. If an account receives a courtesy waiver after investigation, retain the original finding and the resolution. This keeps an operational defect visible even when recovery would be inappropriate. Record overbilling findings separately and prioritize customer remediation.
+
+After repairing the migration, rerun the original closed period and at least one later period. Compare the affected population with an unchanged plan cohort. A repair that fills one missing month but adds a second recurring item will surface as an unexpected charge in the next cycle. Review the scope of the fix before running any automated billing action.
+
+## Verification checklist
+
+- Verify that North and East contribute gaps of 9,000 and 3,000 cents respectively. Confirm that West appears only in the overdue invoice query.
+- Introduce an invoice for a workspace outside the contract population. The full join should expose the unexpected charge for review.
+- Rebuild expectations from a frozen contract extract and compare the row count with independently recorded subscription items before trusting a clean report.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=audit-silent-revenue-leakage-saas-queries)
+
+## Frequently asked questions
+
+### Should an unpaid invoice count as lost revenue?
+
+An unpaid invoice represents a different operational problem from a missing charge. Keep outstanding balances separate and follow the organization’s accounting policy for recognizing revenue, impairment or write-offs.
+
+### How can I avoid false alerts during a billing run?
+
+Use an explicit completion marker or a measured processing window for each billing cohort. Show pending drafts and delayed runs separately so a slow batch cannot silently suppress the audit indefinitely.
+
+### What if the contract and invoice use different product identifiers?
+
+Maintain an effective-dated crosswalk and report unmatched identifiers before comparing amounts. Review ambiguous mappings individually. A fallback based on similar product names can combine separate obligations or hide retired plans.
+
+## Technical references
+
+- [Stripe invoice status and remaining balance](https://docs.stripe.com/api/invoices/object)
+
+- [PostgreSQL grouping and outer joins](https://www.postgresql.org/docs/current/queries-table-expressions.html)
+
+---
+
+# Record refunds, chargebacks and reversals in an immutable ledger
+
+> Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.
+
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+
+## Reconstruct the cash movements before changing an order
+
+A merchant collects 150 dollars for a workshop and later refunds 30 for a canceled session. The customer disputes the remaining 120. The processor withdraws that amount and assesses a separate 15 dollar fee. Several weeks later the merchant wins and the processor restores 120. The fee in this example remains charged. Ignoring initial processing fees, the merchant has 105 dollars left.
+
+An order row with a single status cannot explain this history. Setting it to refunded hides the dispute. Setting it to won hides the earlier refund and makes it easy to assume the full 150 is available. An engineer investigating a missing 45 dollars needs the original movements, the links between them and the specific amounts that returned.
+
+Start with the processor balance activity for the charge and trace each associated refund, dispute and fee. Record the currency and account on every movement. The example assumes a single dollar balance with no conversion. When settlement currency differs from the customer payment currency, reconcile the two histories separately and retain the conversion details.
+
+## Represent each movement with its own reference
+
+The compact ledger below models every movement as a positive transfer between a debit account and a credit account. Each row therefore represents two equal postings. Processor clearing is an asset in this example. Debits increase it and credits decrease it. The other accounts illustrate how a merchant might track sales, returns, disputed funds and fees. Confirm the appropriate recognition policy for your books.
+
+The dispute withdrawal moves value from processor clearing into a dispute suspense account while the case is unresolved. The reinstatement moves the same principal back. Its reference points to the withdrawal it offsets. The fee is recorded independently and remains visible after the principal returns. The original collection and refund never change.
+
+Run the script in a fresh schema. The final query expands every transfer into signed account lines and calculates balances. The clearing result should be 10,500 cents and dispute suspense should be zero. The table models movements for a single account and currency. Add both dimensions to identifiers and foreign keys before using the pattern across merchant accounts.
+
+```sql
+CREATE TABLE money_move (
+  movement text PRIMARY KEY,
+  charge_ref text NOT NULL,
+  related_to text REFERENCES money_move(movement),
+  debit text NOT NULL,
+  credit text NOT NULL,
+  cents bigint NOT NULL CHECK (cents > 0),
+  CHECK (debit <> credit),
+  CHECK (related_to IS DISTINCT FROM movement)
+);
+INSERT INTO money_move VALUES
+  ('sale','workshop',NULL,'clearing','sales',15000),
+  ('refund','workshop','sale','returns','clearing',3000),
+  ('withdrawal','workshop','sale','suspense','clearing',12000),
+  ('case_fee','workshop','withdrawal','fees','clearing',1500),
+  ('restored','workshop','withdrawal','clearing','suspense',12000);
+
+WITH lines AS (
+  SELECT charge_ref, debit AS account, cents AS signed_cents
+  FROM money_move
+  UNION ALL
+  SELECT charge_ref, credit, -cents FROM money_move
+)
+SELECT charge_ref, account, sum(signed_cents) AS balance_cents
+FROM lines GROUP BY charge_ref, account
+ORDER BY charge_ref, account;
+```
+
+## Distinguish requested actions from posted money
+
+A refund request can remain pending or fail. Keep the requested amount, approval and provider status in an operational record. Recognize actual processor balance movements when confirmed and link them back to that request. If money is removed and later returned following a failure, preserve both movements. A failed status alone does not tell you whether an earlier balance change needs an offset.
+
+A dispute can also overlap a refund already in flight. Before initiating any further return, inspect the existing refund state, the disputed amount and the processor’s current options for that payment. Flag overlapping exposure for review. A local rule that blindly caps recorded withdrawals at the original sale amount can discard a real processor debit and leave clearing out of balance.
+
+Use the provider movement identifier to suppress repeated imports. A case identifier alone is too coarse because one case may generate multiple withdrawals, fees and reinstatements. When one processor movement combines several components, store a parent movement and unique component references. Verify that their signed sum agrees with the parent before posting the batch.
+
+## Close the case without erasing the loss
+
+A favorable dispute decision is evidence about the case. Confirm the corresponding balance entry before declaring the money restored. If only 100 dollars returns against a withdrawal of 120, suspense still contains 20 dollars. Determine whether another installment is expected or whether a confirmed loss should be transferred to the designated expense account. Record the decision and supporting evidence.
+
+Protect the ledger with an application role that can execute an approved posting routine and cannot update, delete or truncate historical entries. The sample foreign key confirms that a linked reference exists. The routine must also validate the original charge, movement type, currency and cumulative amount of corrections. Serialize competing allocations against the same source when enforcing those limits.
+
+At close, group open suspense balances by case and age. Compare each group with processor activity and the latest case outcome. A zero overall balance can conceal equal unresolved amounts in different cases. Retain the original report alongside corrections so support can explain the timeline without reconstructing it from changing dashboard labels.
+
+## Verification checklist
+
+- Replay the reinstatement under the same movement reference. Confirm the primary key blocks a second restoration and the recorded clearing amount remains unchanged.
+- Reduce the restored amount to 10,000 cents in a fresh fixture. Expect 2,000 cents in suspense and 8,500 cents in clearing.
+- Model a separately confirmed fee return with a new debit to clearing and credit to fees. Verify that the original fee remains available for inspection.
+
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=chargeback-refund-reversal-immutable-ledger)
+
+## Frequently asked questions
+
+### Does winning automatically return the dispute fee?
+
+Fee treatment can depend on the applicable arrangement. Use the processor’s actual balance activity for the case and record a fee return only when supported by a distinct confirmed amount.
+
+### What if the customer withdraws the dispute?
+
+Keep tracking the case until the processor reports its resolution and any funds movement can be reconciled. A customer message is useful evidence but insufficient to establish the balance available for payout.
+
+### How do I repair a duplicate historical refund entry?
+
+First verify that only one external refund occurred. Post a linked compensating transfer against the erroneous local entry and preserve the investigation reference. A bookkeeping correction should never initiate another customer refund.
+
+## Technical references
+
+- [Stripe refund states and failed refunds](https://docs.stripe.com/refunds)
+
+- [Stripe dispute lifecycle](https://docs.stripe.com/disputes/how-disputes-work)
+
+- [Stripe balance transaction object](https://docs.stripe.com/api/balance_transactions/object)

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Engineering guides | StackCheck</title>
+<meta name="description" content="Practical guides to coding agents, FFmpeg video preflight, Stripe webhooks and PostgreSQL ledgers.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/index.html">
+<link rel="alternate" type="text/markdown" href="index.md">
+<meta property="og:title" content="Engineering guides">
+<meta property="og:description" content="Practical guides to coding agents, FFmpeg video preflight, Stripe webhooks and PostgreSQL ledgers.">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/index.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "CollectionPage",
+  "name": "Engineering guides",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/index.html",
+  "hasPart": [
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/claude-md-anti-slop-rules.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-200-view-jail-technical-diagnosis.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.html"
+    },
+    {
+      "@type": "TechArticle",
+      "url": "https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.html"
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><div class="wrap catalog"><a href="../index.html">Browser tools</a>
+<h1>Engineering guides</h1><p>24 practical guides with runnable examples, failure analysis and verification checklists.</p>
+<h2 id="agents">AI coding &amp; agent architecture</h2><div class="directory">
+<a class="guide-link" href="claude-md-anti-slop-rules.html"><strong>CLAUDE.md rules that catch plausible but wrong code</strong>
+<p>Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.</p></a>
+<a class="guide-link" href="cursor-rules-minimal-diff-discipline.html"><strong>Cursor rules for smaller, easier-to-review diffs</strong>
+<p>Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.</p></a>
+<a class="guide-link" href="stateless-multi-agent-wal-memory.html"><strong>Stateless agents with a write-ahead work log</strong>
+<p>Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.</p></a>
+<a class="guide-link" href="agents-md-codex-claude-shared-config.html"><strong>Share AGENTS.md between Codex and Claude Code</strong>
+<p>Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.</p></a>
+<a class="guide-link" href="stop-llm-context-rot-3kb-budget.html"><strong>Use a 3 KB handoff to reduce context drift</strong>
+<p>Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.</p></a>
+<a class="guide-link" href="mcp-server-token-cost-circuit-breaker.html"><strong>Build a token budget for noisy MCP tools</strong>
+<p>Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.</p></a>
+<a class="guide-link" href="ai-agent-pre-completion-test-gate.html"><strong>A pre-completion test gate for coding agents</strong>
+<p>Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.</p></a>
+<a class="guide-link" href="vibe-coding-production-refactor-checklist.html"><strong>A production refactor checklist for a vibe-coded app</strong>
+<p>Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.</p></a>
+</div>
+<h2 id="video">Short video &amp; FFmpeg</h2><div class="directory">
+<a class="guide-link" href="tiktok-200-view-jail-technical-diagnosis.html"><strong>Why your TikTok stalled near 200 views</strong>
+<p>Check eligibility, inspect playback and compare similar posts before blaming a view cap or rebuilding an export.</p></a>
+<a class="guide-link" href="ffmpeg-strip-ai-video-metadata-fingerprint.html"><strong>How to remove private video metadata while preserving AI disclosures</strong>
+<p>Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.</p></a>
+<a class="guide-link" href="ffmpeg-loudnorm-14-lufs-shorts-tiktok.html"><strong>Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS</strong>
+<p>Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.</p></a>
+<a class="guide-link" href="youtube-shorts-0-3s-hook-retention-formula.html"><strong>How to test the first three seconds of a YouTube Short</strong>
+<p>Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.</p></a>
+<a class="guide-link" href="short-video-cfr-gop-color-space-bt709-export.html"><strong>Export short video with the right frame rate, GOP and BT.709 color</strong>
+<p>Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.</p></a>
+<a class="guide-link" href="desktop-vpn-zero-views-tiktok-sandbox-fix.html"><strong>TikTok shows zero views after a desktop upload. What can you verify?</strong>
+<p>Trace a desktop upload through scheduling, publication, visibility and playback without changing VPN regions or guessing at a hidden restriction.</p></a>
+<a class="guide-link" href="ai-drama-commerce-pacing-cut-density-audit.html"><strong>Audit cut density in an AI-assisted product story</strong>
+<p>Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.</p></a>
+<a class="guide-link" href="automated-ffprobe-preflight-qa-pipeline.html"><strong>Build an automated ffprobe preflight for short-video exports</strong>
+<p>Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.</p></a>
+</div>
+<h2 id="ledger">Payments &amp; AI-credit billing</h2><div class="directory">
+<a class="guide-link" href="stripe-webhook-idempotency-postgresql.html"><strong>Stripe webhook idempotency in PostgreSQL</strong>
+<p>Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.</p></a>
+<a class="guide-link" href="double-entry-ledger-schema-postgresql.html"><strong>A double-entry ledger schema for PostgreSQL</strong>
+<p>Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.</p></a>
+<a class="guide-link" href="prevent-ai-credit-wallet-race-conditions-sql.html"><strong>Prevent AI credit wallet race conditions with SQL</strong>
+<p>Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.</p></a>
+<a class="guide-link" href="reconcile-stripe-payout-csv-with-orders-sql.html"><strong>Reconcile a Stripe payout CSV with orders using SQL</strong>
+<p>Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.</p></a>
+<a class="guide-link" href="handle-out-of-order-stripe-webhooks.html"><strong>Handle out-of-order Stripe webhooks without rolling back access</strong>
+<p>Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.</p></a>
+<a class="guide-link" href="usage-based-ai-token-billing-database-design.html"><strong>Database design for usage-based AI token billing</strong>
+<p>Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.</p></a>
+<a class="guide-link" href="audit-silent-revenue-leakage-saas-queries.html"><strong>SQL queries to audit silent SaaS revenue leakage</strong>
+<p>Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.</p></a>
+<a class="guide-link" href="chargeback-refund-reversal-immutable-ledger.html"><strong>Record refunds, chargebacks and reversals in an immutable ledger</strong>
+<p>Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.</p></a>
+</div>
+</div></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

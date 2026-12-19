@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Stripe webhook idempotency in PostgreSQL | StackCheck</title>
+<meta name="description" content="Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.html">
+<link rel="alternate" type="text/markdown" href="stripe-webhook-idempotency-postgresql.md">
+<meta property="og:title" content="Stripe webhook idempotency in PostgreSQL">
+<meta property="og:description" content="Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Stripe webhook idempotency in PostgreSQL",
+  "description": "Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://docs.stripe.com/webhooks",
+    "https://www.postgresql.org/docs/current/sql-insert.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I use the Stripe API idempotency key here?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An outbound request key helps Stripe recognize a repeated API operation. Your webhook endpoint still needs its own durable receipt and your application needs a rule for uniquely identifying each award."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I keep complete webhook payloads forever?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep the fields required for replay and investigation under an explicit retention policy. Restrict access to any retained payloads and preserve business identifiers for as long as duplicate grants remain possible."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if a customer pays two invoices on the same day?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Two qualifying invoices create two awards under this policy. If the contract caps exports per calendar month, use a separately enforced customer and period key and define the applicable timezone."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Stripe webhook idempotency in PostgreSQL</h1><p class="lead">Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>Why a single invoice produced two credit grants</h2>
+<p>A design studio buys a monthly allowance of 400 exports. Its dashboard shows 800 after renewal. The payment processor shows a single invoice and the correct charge. An engineer compares the two successful database commits and sees the same invoice ID, two different worker IDs and a gap of eleven seconds. Refunding the payment would create a second incident. The duplicate is in the entitlement service.</p>
+<p>Start with the identifiers attached to each grant. If both carry the same Stripe event ID, a repeated delivery or queue retry passed through the handler. If the IDs differ, follow each event to the economic action it represents. Two routes in the application might both award the same allowance. Each route can have a perfect record of handling every event once and still issue two grants.</p>
+<p>For this product one eligible renewal invoice buys exactly one allowance. That rule determines the second unique key. A product offering several independent plans per invoice should identify each qualifying line or service period separately. Decide that scope before designing the insert.</p>
+<h2>Commit the receipt and queue entry together</h2>
+<p>Verify the signature against the raw request body with the appropriate endpoint secret before trusting identifiers. Resolve the owning account from verified context, distinguish test from live data, and validate the event type. The example uses a synthetic test account. A production handler supplies bound values from the verified event and records enough information to retrieve the invoice later.</p>
+<p>The first statement after table creation inserts the receipt and queues the new work in a single operation. A repeated receipt produces no returned row, so nothing flows into the queue. Wait for the transaction to commit before returning a successful HTTP response. If persistence fails, leave delivery eligible for retry. Keep invoice lookups and expensive downstream calls outside the request.</p>
+<p>The separate grant table is the authoritative local list of awards. Its key represents the product rule. The worker example assumes that a trusted lookup has already established eligibility and the amount. Use this example in a fresh schema and run the two operations again to observe the different conflict boundaries.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">CREATE TABLE stripe_receipt (
+  account_ref text, live boolean, event_ref text,
+  invoice_ref text NOT NULL,
+  received_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (account_ref, live, event_ref)
+);
+CREATE TABLE award_job (
+  account_ref text, live boolean, event_ref text,
+  PRIMARY KEY (account_ref, live, event_ref),
+  FOREIGN KEY (account_ref, live, event_ref)
+    REFERENCES stripe_receipt
+);
+CREATE TABLE export_grant (
+  account_ref text, live boolean, invoice_ref text,
+  exports integer NOT NULL CHECK (exports &gt; 0),
+  PRIMARY KEY (account_ref, live, invoice_ref)
+);
+
+WITH fresh AS (
+  INSERT INTO stripe_receipt
+    (account_ref, live, event_ref, invoice_ref)
+  VALUES (&#x27;studio&#x27;, false, &#x27;event_7&#x27;, &#x27;invoice_12&#x27;)
+  ON CONFLICT DO NOTHING
+  RETURNING account_ref, live, event_ref
+)
+INSERT INTO award_job SELECT * FROM fresh
+RETURNING *;
+
+-- Worker, after checking the invoice and plan
+INSERT INTO export_grant VALUES (&#x27;studio&#x27;, false, &#x27;invoice_12&#x27;, 400)
+ON CONFLICT DO NOTHING
+RETURNING *;</code></pre></div>
+<h2>Read a conflict before marking work complete</h2>
+<p>A worker retrieves the invoice in the correct Stripe account, checks the customer mapping and paid status, and maps the applicable price to the allowance promised at purchase. Persist the customer and pricing decision alongside the grant in a real implementation. Treat unmatched prices and missing account mappings as explicit review cases. A default allowance can turn a catalog migration into a costly mass grant.</p>
+<p>If the grant insert returns no row, read the existing grant in a subsequent statement under Read Committed. Compare its beneficiary, amount and reason against the intended action. An exact match completes the job. A disagreement needs investigation. Record that outcome and the queue transition in the same transaction as the insert. The example leaves the queue entry intact so you can inspect it during replay.</p>
+<p>A worker can die after committing a grant but before acknowledging a broker message. On redelivery the grant key still exists. If another service must apply the award, write an outbox record with the grant in the same transaction and pass a stable operation identifier to that service. Each consumer needs a durable way to recognize its own completed work.</p>
+<h2>Recover an invoice without deleting evidence</h2>
+<p>During an incident, group grants by account, mode and invoice, then inspect the receipt history and queue state for the affected group. A receipt without a job can indicate that an earlier implementation committed those writes separately. A job without a grant can represent an ineligible invoice, a worker failure or a lookup still in progress. Distinguish these outcomes before replaying anything.</p>
+<p>Repair a missing job from a verified receipt through an audited recovery path. Replaying the original HTTP request alone will hit the receipt constraint and skip the queue insert. If an extra grant already exists in a legacy table, record a compensating adjustment linked to that grant and account for any exports already consumed. Preserve the original records for support.</p>
+<p>Track the age of the oldest unresolved eligible invoice alongside duplicate receipt counts. A burst of duplicates during a service restart may be harmless. A single old paid invoice with no award represents a customer waiting for something they purchased.</p>
+<h2>Verification checklist</h2><ul>
+<li>Submit the same verified event concurrently from two sessions. Confirm that one receipt and one pending job remain after both commits.</li>
+<li>Change only the event reference and repeat the worker operation. Expect two receipts and exactly 400 exports in total.</li>
+<li>Interrupt processing after the receipt commit. Verify that a restarted worker discovers the pending invoice without another webhook delivery.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=stripe-webhook-idempotency-postgresql">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I use the Stripe API idempotency key here?</h3><p>An outbound request key helps Stripe recognize a repeated API operation. Your webhook endpoint still needs its own durable receipt and your application needs a rule for uniquely identifying each award.</p>
+<h3>Should I keep complete webhook payloads forever?</h3><p>Keep the fields required for replay and investigation under an explicit retention policy. Restrict access to any retained payloads and preserve business identifiers for as long as duplicate grants remain possible.</p>
+<h3>What if a customer pays two invoices on the same day?</h3><p>Two qualifying invoices create two awards under this policy. If the contract caps exports per calendar month, use a separately enforced customer and period key and define the applicable timezone.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.stripe.com/webhooks">Stripe webhook delivery and duplicate handling</a></li>
+<li><a href="https://www.postgresql.org/docs/current/sql-insert.html">PostgreSQL INSERT and ON CONFLICT</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="chargeback-refund-reversal-immutable-ledger.html">Record refunds, chargebacks and reversals in an immutable ledger</a></li>
+<li><a href="double-entry-ledger-schema-postgresql.html">A double-entry ledger schema for PostgreSQL</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

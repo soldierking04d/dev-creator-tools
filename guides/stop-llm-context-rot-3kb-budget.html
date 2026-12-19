@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Use a 3 KB handoff to reduce context drift | StackCheck</title>
+<meta name="description" content="Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.html">
+<link rel="alternate" type="text/markdown" href="stop-llm-context-rot-3kb-budget.md">
+<meta property="og:title" content="Use a 3 KB handoff to reduce context drift">
+<meta property="og:description" content="Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Use a 3 KB handoff to reduce context drift",
+  "description": "Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "AI coding & agent architecture",
+  "citation": [
+    "https://docs.python.org/3/library/pathlib.html",
+    "https://platform.claude.com/docs/en/build-with-claude/context-windows"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why count bytes instead of words?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Bytes are easy to measure consistently on disk across languages. Word boundaries vary, and model token counts depend on the tokenizer. Use the provider’s own accounting when you need a cost estimate or a context limit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What belongs outside the handoff?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep full traces, lengthy design discussions and completed experiments in durable references with appropriate access controls. Preserve enough information in the summary to decide which reference matters without loading all of them."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if two agents update the summary together?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Assign one editor or require a version check before replacement. Parallel workers can submit independent observations for that editor to reconcile. A strict size limit cannot prevent the last writer from accidentally erasing another worker’s discovery."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
+<h1>Use a 3 KB handoff to reduce context drift</h1><p class="lead">Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.</p>
+<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<h2>When a rejected theory keeps coming back</h2>
+<p>A mobile reader opens on the wrong chapter after a restart. The first debugging session suspects that the app stores the wrong chapter number. A trace later shows the correct value in storage. Several screens of logs follow. By the next session, the assistant is proposing another rewrite of the storage layer. Somewhere in the handoff, an early guess acquired more prominence than the observation that ruled it out.</p>
+<p>You can treat this as a retrieval problem. A new collaborator needs a small set of current facts and a way to inspect the underlying evidence. They rarely need every failed experiment in chronological order. A short handoff makes it easier to notice when a theory has outlived its evidence and when two apparently consistent observations refer to different builds.</p>
+<p>Use 3,000 UTF-8 bytes as an editorial constraint for the working summary. This is a convenient target for the example. It has no special relationship to a model’s context window, its tokenizer or a guaranteed level of accuracy. A smaller or larger budget can work if the next person can reconstruct the decision.</p>
+<h2>Give every line a distinct job</h2>
+<p>Create handoff.md with one line for each field in the checker below. Goal describes what a reader should see after reopening the app. Revision identifies the tested build and any relevant uncommitted change. Observed records a specific sequence and outcome. Ruled out names a hypothesis and the observation that weakens it. Evidence points to the smallest useful artifact. Next describes one experiment and the distinction it should reveal.</p>
+<p>For the reader bug, write that reopening chapter seven briefly shows seven before returning to chapter one. Record that storage contained seven immediately before the visible jump. Link to the test trace around the navigation event. Ask the next worker to compare the timestamps of state restoration and the initial chapter selection callback.</p>
+<p>Run the checker from the directory containing the handoff. It measures bytes before decoding, so punctuation, multilingual text and line endings count exactly as stored. It also rejects an empty field or a duplicate heading. A passing result says nothing about the truth of the claims inside.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">from pathlib import Path
+import sys
+
+limit = 3000
+raw = Path(&quot;handoff.md&quot;).read_bytes()
+if len(raw) &gt; limit:
+    sys.exit(f&quot;Over budget by {len(raw) - limit} bytes&quot;)
+
+lines = raw.decode(&quot;utf-8&quot;).splitlines()
+required = (&quot;Goal&quot;, &quot;Revision&quot;, &quot;Observed&quot;, &quot;Ruled out&quot;, &quot;Evidence&quot;, &quot;Next&quot;)
+for key in required:
+    values = [line.partition(&quot;:&quot;)[2].strip()
+              for line in lines if line.startswith(key + &quot;:&quot;)]
+    if len(values) != 1 or not values[0]:
+        sys.exit(f&quot;Expected exactly one nonempty {key} line&quot;)
+print(f&quot;Handoff fits: {len(raw)} of {limit} bytes&quot;)</code></pre></div>
+<h2>Cut the transcript without losing the decision</h2>
+<p>Begin with the longest pasted artifact. A trace containing thousands of unrelated rendering events can become a reference to one test case and the event interval that matters. Preserve the event order in plain language. If the trace will expire, save a small sanitized fixture in a location the next worker can access before deleting the excerpt from the summary.</p>
+<p>Compress debate by recording the decision and its reversal condition. The current evidence rules out an incorrect stored value during this particular restart. It does not rule out a write failure on another device or a second write after navigation. That qualification is worth keeping. It prevents a concise summary from turning a narrow observation into a universal claim.</p>
+<p>Remove repeated instructions already supplied by the project. Keep unusual constraints that change the experiment, such as having to simulate a cold launch instead of merely hiding the reader. If the handoff still exceeds the limit, separate unrelated investigations. Two active bugs with different reproduction steps deserve separate summaries and a small index.</p>
+<h2>Measure whether the next session improves</h2>
+<p>Try a blind restart. Give a fresh worker only the project instructions and the handoff. Ask what is known, which conclusion remains uncertain and what action would discriminate between the remaining explanations. A useful answer should mention event ordering and the visible chapter change. If the worker starts by redesigning persistence, inspect the wording of the rejection and verify the evidence link.</p>
+<p>Run the proposed experiment in a development build. If delaying the default chapter callback prevents the jump, record that result alongside the build revision. A timing change can mask a race, so keep the causal claim tentative until a deterministic test controls both event orders. Replace the previous Next line with that test and move the old experiment into the history.</p>
+<p>Periodically check the burden of using the summary. Count unnecessary repeat investigations and the number of artifacts a new worker opens before its first useful action. If everyone needs the same missing detail, spend some of the budget on it. The point of compression is faster, more accurate recovery.</p>
+<h2>Verification checklist</h2><ul>
+<li>Measure the saved file as bytes, including line endings, and confirm each required field occurs once.</li>
+<li>Open the referenced evidence from the receiving workspace and verify that it corresponds to the recorded revision.</li>
+<li>Ask a fresh reader to state the rejected hypothesis and its exact limits without seeing the earlier discussion.</li>
+<li>Check that the next experiment distinguishes two plausible explanations and can run without a production account.</li>
+</ul>
+<aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=stop-llm-context-rot-3kb-budget">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Why count bytes instead of words?</h3><p>Bytes are easy to measure consistently on disk across languages. Word boundaries vary, and model token counts depend on the tokenizer. Use the provider’s own accounting when you need a cost estimate or a context limit.</p>
+<h3>What belongs outside the handoff?</h3><p>Keep full traces, lengthy design discussions and completed experiments in durable references with appropriate access controls. Preserve enough information in the summary to decide which reference matters without loading all of them.</p>
+<h3>What if two agents update the summary together?</h3><p>Assign one editor or require a version check before replacement. Parallel workers can submit independent observations for that editor to reconcile. A strict size limit cannot prevent the last writer from accidentally erasing another worker’s discovery.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.python.org/3/library/pathlib.html">Python pathlib file operations</a></li>
+<li><a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Claude context windows</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="agents-md-codex-claude-shared-config.html">Share AGENTS.md between Codex and Claude Code</a></li>
+<li><a href="mcp-server-token-cost-circuit-breaker.html">Build a token budget for noisy MCP tools</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 490 230" fill="none">
+<defs>
+ <pattern id="lattice" width="52" height="26" patternUnits="userSpaceOnUse"><path d="M0 0 52 26M0 26 52 0" stroke="#3865ba" stroke-opacity=".35" stroke-width=".7"/><circle cx="26" cy="13" r="1.15" fill="#5f93ff"/></pattern>
+ <radialGradient id="halo"><stop stop-color="#165bfa" stop-opacity=".37"/><stop offset="1" stop-color="#165bfa" stop-opacity="0"/></radialGradient>
+ <radialGradient id="fade"><stop offset=".25" stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+ <mask id="edges"><ellipse cx="246" cy="115" rx="245" ry="115" fill="url(#fade)"/></mask>
+ <linearGradient id="edge"><stop stop-color="#1249b6"/><stop offset=".45" stop-color="#438aff"/><stop offset=".5" stop-color="#8df4ff"/><stop offset=".53" stop-color="#2268ee"/><stop offset="1" stop-color="#163874"/></linearGradient>
+ <linearGradient id="top" x2=".9" y2=".7"><stop stop-color="#244791"/><stop offset=".45" stop-color="#183b89"/><stop offset="1" stop-color="#091a46"/></linearGradient>
+ <filter id="glow" x="-50%" y="-100%" width="200%" height="300%"><feGaussianBlur stdDeviation="4"/></filter>
+ <path id="plate" d="M-102 0q0-4 7-7l84-42q11-5 22 0L95-7q14 7 0 14L11 49q-11 5-22 0L-95 7q-7-3-7-7Z"/>
+ <g id="slice"><use href="#plate" y="8" stroke="#198cff" stroke-width="4" filter="url(#glow)"/><path d="M-102 0v9q0 4 7 7l84 42q11 5 22 0l84-42q7-3 7-7V0" fill="url(#edge)" stroke="#579dff"/><use href="#plate" fill="url(#top)" stroke="#79beff" stroke-width="1.5"/><use href="#plate" transform="scale(.9)" stroke="#438aff"/><path d="m-81 15 17 8.5m-12-6 3 1.5M76 18l3-1.5m4-2 3-1.5" stroke="#b2faff" stroke-width="2.5"/></g>
+ <g id="node"><circle r="7" fill="#3083ff" filter="url(#glow)"/><circle r="3" fill="#98dfff" stroke="#398bff"/></g>
+</defs>
+<ellipse cx="255" cy="124" rx="217" ry="108" fill="url(#halo)"/>
+<g mask="url(#edges)"><path fill="url(#lattice)" d="M0 0h490v230H0z"/><g stroke="#407dfd" stroke-width="1.2"><path d="M-5 100l78 39h49l106-53M25 202l82-41h38l58-29m55-17 122-61h38l52-26M310 128l82 41h34l73 36M99 32l84 42m194 124-98-49M340 99l32 16h38l70-35"/><path d="m13 68 90 45h30l58-29m174 45 86-43M133 209l92-46" stroke-dasharray="4 5"/></g></g>
+<use href="#node" x="122" y="139"/><use href="#node" x="380" y="54"/><use href="#node" x="392" y="169"/><use href="#node" x="145" y="161"/>
+<g transform="translate(256 77)">
+ <use href="#slice" y="62" opacity=".8"/><use href="#slice" y="31"/><use href="#slice"/>
+ <use href="#plate" transform="scale(.8)" fill="url(#lattice)" opacity=".55"/>
+ <path id="pulse" d="m-53-1 22 11 12-6 7 19L3-21 13 6l11-6 20 10" stroke="#aeebff" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+ <use href="#pulse" stroke="#419eff" filter="url(#glow)"/>
+</g>
+<path d="M121 75v12m-6-6h12m232 52v10m-5-5h10m51-50v8m-4-4h8M188 164v8m-4-4h8" stroke="#659aff" stroke-width="1.4"/>
+</svg>
