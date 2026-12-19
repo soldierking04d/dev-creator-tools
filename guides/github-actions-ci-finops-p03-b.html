@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why npm downloads again after a BuildKit cache hit</title>
+<meta name="description" content="Distinguish a cached install layer from a warm npm cache mount on GitHub Actions. Read interleaved BuildKit events and measure whether mount transfer pays off.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-b.html">
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#101c2a;--line:#28394b;--fg:#eef4fa;--body:#c3d0dd;--soft:#99afc4;--accent:#65dfbf;--blue:#93c5fd;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--fg)}
+:focus-visible{outline:3px solid #ffbe74;outline-offset:4px}
+.skip{position:absolute;left:8px;top:-100px;background:var(--panel);padding:8px;z-index:1}.skip:focus{top:10px}
+.wrap{width:min(1152px,90%);margin:auto}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.series,.eyebrow,.meta,.file,.file>span,button,.fighead,.kits a,footer .wrap{display:flex;align-items:center}
+.bar,.file,.fighead,footer .wrap{justify-content:space-between}
+.bar{min-height:74px;gap:20px}
+.brand{gap:10px;color:var(--fg);text-decoration:none;font-size:19px;letter-spacing:-.6px;font-weight:720}
+.brand span{border-left:1px solid #415065;padding-left:16px;margin-left:6px;font-weight:450;letter-spacing:0;font-size:14px;color:var(--soft)}
+.series{gap:6px}
+.series a{color:var(--soft);font-size:14px;text-decoration:none;padding:7px 13px;border:1px solid transparent;border-radius:7px;font-weight:550}
+.series a[aria-current],.series a:hover{color:var(--accent);background:#102824;border-color:#27504a}
+.hero{background:linear-gradient(105deg,#101b2b 0%,#0f1927 57%,#0e1f29);border-bottom:1px solid var(--line)}
+.intro{padding:62px 0 57px;display:grid;grid-template-columns:1.52fr 1fr;align-items:center;gap:6%}
+.eyebrow,.meta,.fighead,.rail strong,.num,.out span,.kitmark{font:600 12px/1.5 var(--mono);letter-spacing:1.35px;text-transform:uppercase}
+.eyebrow{gap:12px;color:var(--accent);flex-wrap:wrap}
+.eyebrow b{color:var(--soft);font-weight:500}
+h1,h2,h3{color:var(--fg);text-wrap:balance}
+h1{margin:18px 0;font-size:clamp(36px,3.85vw,55px);line-height:1.09;letter-spacing:-.045em;font-weight:730}
+.lead{margin:0 0 24px;font-size:18px;line-height:1.6;color:#c4d1df;max-width:61ch}
+.meta{color:#a6bace;font-size:12px;text-transform:none;letter-spacing:0;gap:10px;flex-wrap:wrap;font-weight:450}
+.meta svg,.brand svg,.file svg{color:var(--accent)}
+figure{margin:0;border:1px solid #304656;border-radius:13px;overflow:hidden;background:#0c1722;box-shadow:0 16px 34px #0002}
+.fighead{padding:14px 19px;font-size:11px;letter-spacing:1px;border-bottom:1px solid #223544;background:#142230}
+.fighead span{color:var(--accent)}
+figure svg{display:block;width:100%;height:auto;font:14px var(--mono)}
+.layout{display:grid;grid-template-columns:225px minmax(0,778px);gap:7%;padding:58px 0 80px;justify-content:start}
+.rail{align-self:start;position:sticky;top:36px}
+.rail strong{display:block;color:var(--soft);margin:0 0 17px}
+.rail a{font-size:14px;display:block;border-left:2px solid var(--line);padding:8px 0 8px 16px;text-decoration:none;color:#afc1d3}
+.rail a:hover,.rail .active{border-left-color:var(--accent);color:var(--accent)}
+.rail a span{font:12px var(--mono);padding-right:10px;color:#8298af}
+article{min-width:0}
+section+section{border-top:1px solid var(--line);margin-top:48px;padding-top:43px}
+h2{font-size:clamp(26px,2.4vw,33px);line-height:1.24;letter-spacing:-.032em;margin:0 0 19px}
+.num{display:block;color:var(--accent);margin-bottom:10px}
+p{margin:0 0 19px;overflow-wrap:anywhere}
+section>:last-child{margin-bottom:0}
+table{border-spacing:0;table-layout:fixed;width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15.5px;line-height:1.55;margin:24px 0;background:#0f1926}
+th,td{text-align:left;vertical-align:top;padding:15px 18px;overflow-wrap:anywhere}
+th{background:#172537;font-size:14px;color:#e2ecf6}
+th:first-child{width:35%}
+td:first-child{color:#e0ebf7;font-weight:550}
+td{border-top:1px solid var(--line)}
+.note{border-left:3px solid var(--accent);background:#10242b;border-radius:0 8px 8px 0;padding:17px 21px;margin:24px 0;font-size:16px}
+.note strong{display:block;color:var(--accent);margin-bottom:4px}
+.lab{background:#080f18;border:1px solid #304155;border-radius:11px;overflow:hidden;margin:26px 0}
+.file{padding:9px 14px 9px 18px;background:#162335;border-bottom:1px solid var(--line);font:13px var(--mono);color:#d4dfeb;gap:6px}
+.file>span,button{gap:9px}
+button{background:#203247;color:#e4edf7;font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;border:1px solid #3c5368;border-radius:6px;padding:7px 11px;cursor:pointer}
+button:hover{background:#2b465e}
+pre,.out samp{font:14px/1.65 var(--mono);tab-size:4}
+pre{padding:20px;margin:0;overflow:auto}
+pre:focus-visible{outline-offset:-4px}
+code{font:inherit;color:#dce6f4}
+.out{padding:15px 19px;background:#0c1b22;border-top:1px solid #223b42}
+.out span{display:block;color:var(--accent);font-size:11px;margin-bottom:7px}
+.out samp{display:block;color:#c5dfda;white-space:pre-wrap;overflow-wrap:anywhere}
+.kw{color:#cfabff}.lit{color:#a9dfb2}.fun{color:#86caff}.val{color:#ffc18c}.com{color:#95aabd}
+h3{font-size:19px;letter-spacing:-.02em;line-height:1.38;margin:25px 0 7px}
+.faq p{font-size:16px}
+.refs{padding-left:21px;font-size:16px}.refs li{margin:9px 0}
+.refs li::marker{color:var(--accent)}
+.kits{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.kits a{justify-content:space-between;gap:12px;color:var(--fg);text-decoration:none;font-size:15px;line-height:1.45;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:16px}
+.kits a:hover{border-color:var(--accent)}
+.kits a:first-child{grid-column:1/-1;background:#12302f;border-color:#28534e}
+.kitmark{display:block;color:var(--soft);font-size:10px;margin-bottom:4px}
+.kits b{color:var(--accent);font-size:20px;font-weight:400}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}footer .wrap{padding:25px 0;gap:15px}
+@media(max-width:960px){
+.intro{gap:4%;grid-template-columns:1.28fr 1fr;padding:46px 0}.layout{gap:4%;grid-template-columns:188px minmax(0,1fr)}.rail a{font-size:13px;padding-left:10px}.rail a span{padding-right:6px}.lead{font-size:17px}.brand span{display:none}}
+@media(max-width:760px){
+.intro,.layout{display:block}.intro{padding:36px 0}.wrap{width:min(91%,640px)}.bar{min-height:63px;gap:6px}.brand{font-size:17px;gap:5px}.brand svg{width:24px}.series{gap:0}.series a{padding:6px 8px;font-size:13px}
+figure{margin:26px auto 0;max-width:430px}.layout{padding:32px 0 52px}.rail{position:static;margin-bottom:36px}.rail nav{display:flex;flex-wrap:wrap;gap:10px 16px}.rail a{border:0;padding:0;color:var(--blue)}.rail strong{margin-bottom:10px}
+.eyebrow{font-size:11px;gap:8px}h1{font-size:clamp(34px,7.5vw,42px)}.lead{margin-bottom:18px}
+body{font-size:16px}.kits{grid-template-columns:1fr}pre,.out samp{font-size:13px}pre{padding:15px}.file{padding:8px 10px}.file>span{gap:6px}.fighead{font-size:10px;padding:11px 14px}
+td,th{font-size:14px;padding:12px 10px}th:first-child{width:36%}section+section{margin-top:35px;padding-top:32px}}
+@media(max-width:420px){.series a{font-size:12px;padding:6px 5px}.brand{font-size:15px}.brand svg{width:21px}.meta{font-size:11px}.rail a span{display:none}.fighead{letter-spacing:.6px}.eyebrow{letter-spacing:.7px}}
+@media print{.rail,header,footer,button,.skip{display:none}.intro,.layout{display:block}figure{max-width:360px;margin-top:18px}.lab,table,figure{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}body{print-color-adjust:exact}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why npm downloads again after a BuildKit cache hit", "description": "Distinguish a cached install layer from a warm npm cache mount on GitHub Actions. Read interleaved BuildKit events and measure whether mount transfer pays off.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-b.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Layer caching", "proficiencyLevel": "Expert"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Does a successful cache import prove npm was warm?", "acceptedAnswer": {"@type": "Answer", "text": "No. It proves that BuildKit reached an external cache. Inspect the install vertex first, then package fetches if that vertex executed."}}, {"@type": "Question", "name": "Does mode=max include the npm cache directory?", "acceptedAnswer": {"@type": "Answer", "text": "The option broadens the set of build results exported. GitHub Actions cache exports still omit mutable cache mounts by default."}}, {"@type": "Question", "name": "Why does the same setup work on a laptop?", "acceptedAnswer": {"@type": "Answer", "text": "A persistent local builder can retain mount contents between solves. A disposable CI builder needs its own source of those files after an install layer misses."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#article">Skip to article</a>
+<header><div class="wrap bar"><a class="brand" href="#top"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5z" fill="#65dfbf" stroke="none"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>StackCheck<span>Engineering guides</span></a>
+<nav class="series" aria-label="Batch 3 guides"><a href="github-actions-ci-finops-p03-a.html">Matrix</a><a href="github-actions-ci-finops-p03-b.html" aria-current="page">BuildKit</a><a href="github-actions-ci-finops-p03-c.html">Git index</a></nav></div></header>
+<main><div class="hero"><div class="wrap intro">
+<div><div class="eyebrow">CI FinOps <b>/</b> 03.B <b>/ Layer caching</b></div>
+<h1>Why npm downloads again after a BuildKit cache hit</h1><p class="lead">The cache manifest imports successfully. A repeat build flies. Then a one-line lockfile edit brings back a long npm install. Check which data survived the move to a fresh builder.</p>
+<div class="meta"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>Python 3.10+ · SQLite 3</div></div>
+<figure><figcaption class="fighead"><span>FIG. 02</span>Fresh builder</figcaption><svg viewBox="0 0 420 232" role="img" aria-label="An unchanged install can reuse a layer. Changed inputs rerun the install against a potentially empty npm cache mount."><defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="0.8" fill="#253c4c"/></pattern></defs><rect width="420" height="232" fill="url(#dots)"/><rect x="22" y="22" width="376" height="41" rx="7" stroke="#345064" fill="#142537"/><text x="210" y="48" fill="#9ccafa" font-size="15" text-anchor="middle">Imported build results</text><path d="M210 63v17H111v35m99-35h99v35" stroke="#527283" stroke-width="1.8" fill="none"/><rect x="39" y="85" width="144" height="26" rx="7" stroke="#0c1722" fill="#0c1722"/><text x="111" y="103" fill="#a8bbce" font-size="14" text-anchor="middle">Same lock</text><rect x="237" y="85" width="144" height="26" rx="7" stroke="#0c1722" fill="#0c1722"/><text x="309" y="103" fill="#a8bbce" font-size="14" text-anchor="middle">New lock</text><rect x="22" y="120" width="178" height="48" rx="7" stroke="#285953" fill="#10302f"/><text x="111" y="150" fill="#68e4c1" font-size="16" text-anchor="middle">Layer reused</text><rect x="220" y="120" width="178" height="48" rx="7" stroke="#78573a" fill="#30261f"/><text x="309" y="150" fill="#ffc080" font-size="16" text-anchor="middle">Install runs</text><text x="111" y="198" fill="#a8bbce" font-size="14" text-anchor="middle">npm skipped</text><text x="309" y="198" fill="#ffc080" font-size="14" text-anchor="middle">Mount may be cold</text></svg></figure></div></div>
+<div class="wrap layout"><aside class="rail"><strong>On this page</strong><nav aria-label="Table of contents"><a href="#diagnosis"><span>01</span>Separate the caches</a><a href="#trace-lab"><span>02</span>Read the trace</a><a href="#measurement"><span>03</span>Run a paired trial</a><a href="#repair"><span>04</span>Choose a repair</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><a href="#resources"><span>07</span>Tools &amp; kits</a></nav></aside>
+<article id="article" aria-label="Why npm downloads again after a BuildKit cache hit"><section id="diagnosis"><h2><span class="num">01 / Separate the caches</span>Identify exactly what was reused</h2><p>An imported manifest tells BuildKit where to look for build results. A cached install vertex means it could reuse the result without running the package manager. Neither observation tells you how many package archives would be available if the install had to execute.</p><table><thead><tr><th scope="col">Storage</th><th scope="col">What survives a new builder?</th></tr></thead><tbody><tr><td>Install layer</td><td>An exported, accessible result can be reused when the instruction, parent and relevant inputs match.</td></tr><tr><td>Mutable cache mount</td><td>The builder can reuse files across local executions. Docker’s GitHub Actions cache backend does not export this directory by default.</td></tr><tr><td>Installed packages</td><td>Files written into the stage outside the mount can be part of its result. Files written only under the cache target disappear from the stage view after the instruction.</td></tr></tbody></table><p>Consider an install running as root with npm’s download directory mounted at /root/.npm. On an identical rebuild the install may never run. After a lockfile change, a fresh builder has to execute it, and that directory may start empty. An install that runs as a different user may also write to a different cache path.</p><aside class="note"><strong>Inspect the target</strong>Check the effective npm cache directory inside the install stage under the actual user and configuration. Mount the download cache there. Mounting node_modules instead can hide the installed tree from later stages.</aside></section>
+<section id="trace-lab"><h2><span class="num">02 / Read the trace</span>Follow the install vertex by ID</h2><p>Capture plain progress for one platform and one solve. Keep the input manifest version, builder identity and lockfile digest with the trace. In parallel output, a CACHED line next to an install header may belong to another vertex.</p><p>The following synthetic excerpts show an exact repeat, a changed input and an interrupted log. The parser binds terminal events to the numbered deps step. In the middle case, vertex 8 is cached while vertex 7 takes 18 seconds.</p><div class="lab"><div class="file"><span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>trace.py</span><button type="button" data-copy="trace"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4q0-1-2-1H5Q3 3 3 5v9q0 2 2 2h1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre role="region" tabindex="0" aria-label="trace.py"><code id="trace" data-lang="python"><span class="kw">import</span> re
+
+<span class="com"># Plain progress excerpts, one solve per string.</span>
+runs = {
+    <span class="lit">&quot;</span><span class="lit">repeat</span><span class="lit">&quot;</span>: <span class="lit">&quot;&quot;&quot;</span><span class="lit">#5 importing cache manifest from gha</span><span class="lit">
+</span><span class="lit">#5 DONE 0.2s</span><span class="lit">
+</span><span class="lit">#9 [deps 2/2] RUN --mount=type=cache,target=/root/.npm npm ci</span><span class="lit">
+</span><span class="lit">#9 CACHED</span><span class="lit">&quot;&quot;&quot;</span>,
+    <span class="lit">&quot;</span><span class="lit">changed</span><span class="lit">&quot;</span>: <span class="lit">&quot;&quot;&quot;</span><span class="lit">#7 [deps 2/2] RUN --mount=type=cache,target=/root/.npm npm ci</span><span class="lit">
+</span><span class="lit">#8 [other 1/1] COPY src .</span><span class="lit">
+</span><span class="lit">#8 CACHED</span><span class="lit">
+</span><span class="lit">#7 0.6 npm http fetch GET 200 example.tgz (cache miss)</span><span class="lit">
+</span><span class="lit">#7 DONE 18.0s</span><span class="lit">&quot;&quot;&quot;</span>,
+    <span class="lit">&quot;</span><span class="lit">partial</span><span class="lit">&quot;</span>: <span class="lit">&quot;&quot;&quot;</span><span class="lit">#4 [deps 2/2] RUN --mount=type=cache,target=/root/.npm npm ci</span><span class="lit">&quot;&quot;&quot;</span>
+}
+
+<span class="kw">def</span> <span class="fun">classify</span>(log):
+    ids = <span class="fun">set</span>(re.findall(<span class="lit">r</span><span class="lit">&quot;</span><span class="lit">^#(</span><span class="lit">\</span><span class="lit">d+) </span><span class="lit">\</span><span class="lit">[deps [^]]+</span><span class="lit">\</span><span class="lit">] RUN .*npm ci$</span><span class="lit">&quot;</span>, log, re.M))
+    <span class="kw">if</span> <span class="fun">len</span>(ids) != <span class="val">1</span>:
+        <span class="kw">return</span> <span class="lit">&quot;</span><span class="lit">unknown</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-</span><span class="lit">&quot;</span>
+    prefix = <span class="lit">&quot;</span><span class="lit">^#</span><span class="lit">&quot;</span> + ids.pop() + <span class="lit">&quot;</span><span class="lit"> </span><span class="lit">&quot;</span>
+    end = re.findall(prefix + <span class="lit">r</span><span class="lit">&quot;</span><span class="lit">(CACHED|DONE (</span><span class="lit">\</span><span class="lit">d+(?:</span><span class="lit">\</span><span class="lit">.</span><span class="lit">\</span><span class="lit">d+)?)s)$</span><span class="lit">&quot;</span>, log, re.M)
+    <span class="kw">if</span> <span class="fun">len</span>(end) != <span class="val">1</span>:
+        <span class="kw">return</span> <span class="lit">&quot;</span><span class="lit">unknown</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-</span><span class="lit">&quot;</span>
+    status, seconds = end[<span class="val">0</span>]
+    <span class="kw">return</span> (<span class="lit">&quot;</span><span class="lit">cached</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-</span><span class="lit">&quot;</span>) <span class="kw">if</span> status == <span class="lit">&quot;</span><span class="lit">CACHED</span><span class="lit">&quot;</span> <span class="kw">else</span> (<span class="lit">&quot;</span><span class="lit">executed</span><span class="lit">&quot;</span>, <span class="lit">f</span><span class="lit">&quot;</span><span class="lit">{</span><span class="fun">float</span>(seconds)<span class="lit">:</span><span class="lit">g</span><span class="lit">}</span><span class="lit">&quot;</span>)
+
+<span class="kw">for</span> label, log <span class="kw">in</span> runs.items():
+    state, duration = classify(log)
+    <span class="fun">print</span>(<span class="lit">f</span><span class="lit">&quot;</span><span class="lit">{</span>label<span class="lit">:</span><span class="lit">7</span><span class="lit">}</span><span class="lit"> </span><span class="lit">{</span>state<span class="lit">}</span><span class="lit"> </span><span class="lit">{</span>duration<span class="lit">}</span><span class="lit">&quot;</span>)</code></pre>
+<div class="out"><span>Expected output</span><samp>repeat  cached -
+changed executed 18
+partial unknown -</samp></div></div><p>Adapt the stage and instruction matcher to your build. Strip CI timestamps and terminal colors first. This small parser expects a single matching vertex and durations in seconds. It leaves missing or ambiguous evidence unknown. Check failures in the full job log before classifying a run as slow.</p><p>An executed vertex can still use cached tarballs. Compare npm fetch records for identical packages across runs. Separate registry metadata, audit requests and lifecycle script downloads from actual archive misses. A package fetched for the first time is an expected miss.</p></section>
+<section id="measurement"><h2><span class="num">03 / Run a paired trial</span>Measure the full cost of moving the mount</h2><p>Seed a trusted baseline build. Keep its layer export available to both variants. For each pair, start two isolated builders with the same base digest, toolchain and target commit. Give only the second variant a restored package cache from the baseline. Include extraction, injection and saving in elapsed time.</p><p>Make one cohort repeat the seed inputs. In the other, change a single locked dependency while keeping most archives reusable. Alternate which variant runs first. For a control, also repeat the changed build on a persistent builder with a populated mount.</p><div class="lab"><div class="file"><span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>paired-runs.sql</span><button type="button" data-copy="pairs"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4q0-1-2-1H5Q3 3 3 5v9q0 2 2 2h1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre role="region" tabindex="0" aria-label="paired-runs.sql"><code id="pairs" data-lang="sql"><span class="kw">WITH</span> trials(pair_id, cohort, variant, seconds) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span>
+    (<span class="val">1</span>,<span class="lit">&#x27;changed&#x27;</span>,<span class="lit">&#x27;base&#x27;</span>,<span class="val">48</span>), (<span class="val">1</span>,<span class="lit">&#x27;changed&#x27;</span>,<span class="lit">&#x27;mount&#x27;</span>,<span class="val">31</span>),
+    (<span class="val">2</span>,<span class="lit">&#x27;changed&#x27;</span>,<span class="lit">&#x27;base&#x27;</span>,<span class="val">44</span>), (<span class="val">2</span>,<span class="lit">&#x27;changed&#x27;</span>,<span class="lit">&#x27;mount&#x27;</span>,<span class="val">33</span>),
+    (<span class="val">3</span>,<span class="lit">&#x27;repeat&#x27;</span>,<span class="lit">&#x27;base&#x27;</span>,<span class="val">12</span>),  (<span class="val">3</span>,<span class="lit">&#x27;repeat&#x27;</span>,<span class="lit">&#x27;mount&#x27;</span>,<span class="val">16</span>),
+    (<span class="val">4</span>,<span class="lit">&#x27;repeat&#x27;</span>,<span class="lit">&#x27;base&#x27;</span>,<span class="val">14</span>),  (<span class="val">4</span>,<span class="lit">&#x27;repeat&#x27;</span>,<span class="lit">&#x27;mount&#x27;</span>,<span class="val">16</span>),
+    (<span class="val">5</span>,<span class="lit">&#x27;changed&#x27;</span>,<span class="lit">&#x27;base&#x27;</span>,<span class="val">51</span>)
+), pairs <span class="kw">AS</span> (
+  <span class="kw">SELECT</span> pair_id, cohort,
+         <span class="kw">max</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> variant=<span class="lit">&#x27;base&#x27;</span> <span class="kw">THEN</span> seconds <span class="kw">END</span>) -
+         <span class="kw">max</span>(<span class="kw">CASE</span> <span class="kw">WHEN</span> variant=<span class="lit">&#x27;mount&#x27;</span> <span class="kw">THEN</span> seconds <span class="kw">END</span>) <span class="kw">AS</span> saved
+  <span class="kw">FROM</span> trials
+  <span class="kw">GROUP</span> <span class="kw">BY</span> pair_id, cohort
+  <span class="kw">HAVING</span> <span class="kw">count</span>(*)=<span class="val">2</span> <span class="kw">AND</span> <span class="kw">count</span>(seconds)=<span class="val">2</span>
+     <span class="kw">AND</span> <span class="kw">sum</span>(variant=<span class="lit">&#x27;base&#x27;</span>)=<span class="val">1</span> <span class="kw">AND</span> <span class="kw">sum</span>(variant=<span class="lit">&#x27;mount&#x27;</span>)=<span class="val">1</span>
+)
+<span class="kw">SELECT</span> cohort, <span class="kw">count</span>(*), round(<span class="kw">avg</span>(saved), <span class="val">1</span>)
+<span class="kw">FROM</span> pairs <span class="kw">GROUP</span> <span class="kw">BY</span> cohort <span class="kw">ORDER</span> <span class="kw">BY</span> cohort;</code></pre>
+<div class="out"><span>Expected output</span><samp>changed|2|14.0
+repeat|2|-3.0</samp></div></div><p>These illustrative job times are in seconds. Positive means the transfer variant finished sooner. Pair 5 lacks a partner and drops out. Among complete pairs the changed cohort saves 14 seconds on average, while exact repeats lose 3. Track missing or failed pairs separately so timeouts cannot silently improve the result.</p><aside class="note"><strong>Break-even example</strong>If p is the share of changed builds, mean savings here are 14p − 3(1 − p) seconds. The crossover is 3/17, about 17.6%. At 10% changed builds you lose 1.3 seconds per run. Four pairs illustrate the calculation and cannot establish a production threshold.</aside></section>
+<section id="repair"><h2><span class="num">04 / Choose a repair</span>Fix the invalidation or the transfer</h2><table><thead><tr><th scope="col">Evidence</th><th scope="col">Smallest useful intervention</th></tr></thead><tbody><tr><td>Source-only edits rerun npm</td><td>Copy the lockfile and required manifests before application code. Include workspace manifests, install configuration and any files that lifecycle scripts actually read.</td></tr><tr><td>Same builder is warm, new builder is cold</td><td>Evaluate persistent builders or a separately saved mount. Exporting intermediate layers with mode=max alone does not transfer mount contents.</td></tr><tr><td>Mount is warm, step is slow</td><td>Inspect native compilation, package scripts, and network requests that bypass the package cache. Avoid expanding cache uploads without evidence.</td></tr></tbody></table><p>Keep untrusted builds separate from trusted writers. Restrict access to private package archives and keep credentials outside the cache. Rebuild once with an empty mount and verify the same tests and installed dependency versions. Correctness must survive eviction.</p><p>Roll back the extra transfer if comparable end-to-end times regress, if the slowest jobs worsen materially, or if cache writes fail often. Keep the layer cache in place while removing only the mount-transfer mechanism so the next comparison stays interpretable.</p></section>
+<section id="faq"><h2><span class="num">05 / FAQ</span>Frequently asked questions</h2><div class="faq"><h3>Does a successful cache import prove npm was warm?</h3><p>No. It proves that BuildKit reached an external cache. Inspect the install vertex first, then package fetches if that vertex executed.</p></div><div class="faq"><h3>Does mode=max include the npm cache directory?</h3><p>The option broadens the set of build results exported. GitHub Actions cache exports still omit mutable cache mounts by default.</p></div><div class="faq"><h3>Why does the same setup work on a laptop?</h3><p>A persistent local builder can retain mount contents between solves. A disposable CI builder needs its own source of those files after an install layer misses.</p></div></section>
+<section id="references"><h2><span class="num">06 / References</span>Primary documentation</h2><ul class="refs"><li><a href="https://docs.docker.com/build/ci/github-actions/cache/#cache-mounts">Docker · GitHub Actions cache mounts</a></li><li><a href="https://docs.docker.com/build/cache/optimize/">Docker · Ordering layers and optimizing cache use</a></li><li><a href="https://docs.docker.com/reference/dockerfile/#run---mounttypecache">Dockerfile reference · Cache mount behavior</a></li></ul></section>
+<section id="resources"><h2><span class="num">07 / Tools &amp; kits</span>Tools and optional kits</h2><p>The exercises above run independently. StackCheck offers browser diagnostics. The four paid kits on Gumroad cover other development and production workflows.</p><div class="kits"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-b"><span><span class="kitmark">Tool directory</span>StackCheck browser diagnostics</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-b"><span><span class="kitmark">Gumroad</span>Agent handoff &amp; memory kit</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-b"><span><span class="kitmark">Gumroad</span>Payment ledger &amp; billing kit</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-b"><span><span class="kitmark">Gumroad</span>ShortVideo export kit</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-b"><span><span class="kitmark">Gumroad</span>ShortForge video QA CLI</span><b aria-hidden="true">↗</b></a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>StackCheck &nbsp; / &nbsp; CI FinOps &nbsp; · &nbsp; 03.B</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const source = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(source.textContent);
+      copied = true;
+    } catch {
+      const field = document.createElement('textarea');
+      field.value = source.textContent;
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try { copied = document.execCommand('copy'); } catch {}
+      field.remove();
+      button.focus({preventScroll:true});
+    }
+    if (!copied) {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    label.textContent = copied ? 'Copied' : 'Selected';
+    clearTimeout(timer);
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 1800);
+  });
+}
+const items = Array.from(document.querySelectorAll('.rail a'));
+function highlight() {
+  let active = items[0];
+  for (const link of items) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 95) active = link;
+  }
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2)
+    active = items[items.length-1];
+  for (const link of items) link.classList.toggle('active', link === active);
+}
+window.addEventListener('scroll', highlight, {passive:true});
+highlight();
+</script>
+</body></html>

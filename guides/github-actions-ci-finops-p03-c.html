@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch executable-bit changes before a Git commit</title>
+<meta name="description" content="Reproduce a zero-line permission change, inspect staged Git modes safely, and block unexpected executable transitions before they break a Linux runner.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-c.html">
+<style>:root{color-scheme:dark;--bg:#0c131e;--panel:#101c2a;--line:#28394b;--fg:#eef4fa;--body:#c3d0dd;--soft:#99afc4;--accent:#65dfbf;--blue:#93c5fd;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--fg)}
+:focus-visible{outline:3px solid #ffbe74;outline-offset:4px}
+.skip{position:absolute;left:8px;top:-100px;background:var(--panel);padding:8px;z-index:1}.skip:focus{top:10px}
+.wrap{width:min(1152px,90%);margin:auto}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.series,.eyebrow,.meta,.file,.file>span,button,.fighead,.kits a,footer .wrap{display:flex;align-items:center}
+.bar,.file,.fighead,footer .wrap{justify-content:space-between}
+.bar{min-height:74px;gap:20px}
+.brand{gap:10px;color:var(--fg);text-decoration:none;font-size:19px;letter-spacing:-.6px;font-weight:720}
+.brand span{border-left:1px solid #415065;padding-left:16px;margin-left:6px;font-weight:450;letter-spacing:0;font-size:14px;color:var(--soft)}
+.series{gap:6px}
+.series a{color:var(--soft);font-size:14px;text-decoration:none;padding:7px 13px;border:1px solid transparent;border-radius:7px;font-weight:550}
+.series a[aria-current],.series a:hover{color:var(--accent);background:#102824;border-color:#27504a}
+.hero{background:linear-gradient(105deg,#101b2b 0%,#0f1927 57%,#0e1f29);border-bottom:1px solid var(--line)}
+.intro{padding:62px 0 57px;display:grid;grid-template-columns:1.52fr 1fr;align-items:center;gap:6%}
+.eyebrow,.meta,.fighead,.rail strong,.num,.out span,.kitmark{font:600 12px/1.5 var(--mono);letter-spacing:1.35px;text-transform:uppercase}
+.eyebrow{gap:12px;color:var(--accent);flex-wrap:wrap}
+.eyebrow b{color:var(--soft);font-weight:500}
+h1,h2,h3{color:var(--fg);text-wrap:balance}
+h1{margin:18px 0;font-size:clamp(36px,3.85vw,55px);line-height:1.09;letter-spacing:-.045em;font-weight:730}
+.lead{margin:0 0 24px;font-size:18px;line-height:1.6;color:#c4d1df;max-width:61ch}
+.meta{color:#a6bace;font-size:12px;text-transform:none;letter-spacing:0;gap:10px;flex-wrap:wrap;font-weight:450}
+.meta svg,.brand svg,.file svg{color:var(--accent)}
+figure{margin:0;border:1px solid #304656;border-radius:13px;overflow:hidden;background:#0c1722;box-shadow:0 16px 34px #0002}
+.fighead{padding:14px 19px;font-size:11px;letter-spacing:1px;border-bottom:1px solid #223544;background:#142230}
+.fighead span{color:var(--accent)}
+figure svg{display:block;width:100%;height:auto;font:14px var(--mono)}
+.layout{display:grid;grid-template-columns:225px minmax(0,778px);gap:7%;padding:58px 0 80px;justify-content:start}
+.rail{align-self:start;position:sticky;top:36px}
+.rail strong{display:block;color:var(--soft);margin:0 0 17px}
+.rail a{font-size:14px;display:block;border-left:2px solid var(--line);padding:8px 0 8px 16px;text-decoration:none;color:#afc1d3}
+.rail a:hover,.rail .active{border-left-color:var(--accent);color:var(--accent)}
+.rail a span{font:12px var(--mono);padding-right:10px;color:#8298af}
+article{min-width:0}
+section+section{border-top:1px solid var(--line);margin-top:48px;padding-top:43px}
+h2{font-size:clamp(26px,2.4vw,33px);line-height:1.24;letter-spacing:-.032em;margin:0 0 19px}
+.num{display:block;color:var(--accent);margin-bottom:10px}
+p{margin:0 0 19px;overflow-wrap:anywhere}
+section>:last-child{margin-bottom:0}
+table{border-spacing:0;table-layout:fixed;width:100%;border:1px solid var(--line);border-radius:10px;overflow:hidden;font-size:15.5px;line-height:1.55;margin:24px 0;background:#0f1926}
+th,td{text-align:left;vertical-align:top;padding:15px 18px;overflow-wrap:anywhere}
+th{background:#172537;font-size:14px;color:#e2ecf6}
+th:first-child{width:35%}
+td:first-child{color:#e0ebf7;font-weight:550}
+td{border-top:1px solid var(--line)}
+.note{border-left:3px solid var(--accent);background:#10242b;border-radius:0 8px 8px 0;padding:17px 21px;margin:24px 0;font-size:16px}
+.note strong{display:block;color:var(--accent);margin-bottom:4px}
+.lab{background:#080f18;border:1px solid #304155;border-radius:11px;overflow:hidden;margin:26px 0}
+.file{padding:9px 14px 9px 18px;background:#162335;border-bottom:1px solid var(--line);font:13px var(--mono);color:#d4dfeb;gap:6px}
+.file>span,button{gap:9px}
+button{background:#203247;color:#e4edf7;font:600 13px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;border:1px solid #3c5368;border-radius:6px;padding:7px 11px;cursor:pointer}
+button:hover{background:#2b465e}
+pre,.out samp{font:14px/1.65 var(--mono);tab-size:4}
+pre{padding:20px;margin:0;overflow:auto}
+pre:focus-visible{outline-offset:-4px}
+code{font:inherit;color:#dce6f4}
+.out{padding:15px 19px;background:#0c1b22;border-top:1px solid #223b42}
+.out span{display:block;color:var(--accent);font-size:11px;margin-bottom:7px}
+.out samp{display:block;color:#c5dfda;white-space:pre-wrap;overflow-wrap:anywhere}
+.kw{color:#cfabff}.lit{color:#a9dfb2}.fun{color:#86caff}.val{color:#ffc18c}.com{color:#95aabd}
+h3{font-size:19px;letter-spacing:-.02em;line-height:1.38;margin:25px 0 7px}
+.faq p{font-size:16px}
+.refs{padding-left:21px;font-size:16px}.refs li{margin:9px 0}
+.refs li::marker{color:var(--accent)}
+.kits{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:22px}
+.kits a{justify-content:space-between;gap:12px;color:var(--fg);text-decoration:none;font-size:15px;line-height:1.45;font-weight:600;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:16px}
+.kits a:hover{border-color:var(--accent)}
+.kits a:first-child{grid-column:1/-1;background:#12302f;border-color:#28534e}
+.kitmark{display:block;color:var(--soft);font-size:10px;margin-bottom:4px}
+.kits b{color:var(--accent);font-size:20px;font-weight:400}
+footer{border-top:1px solid var(--line);font-size:14px;color:var(--soft)}footer .wrap{padding:25px 0;gap:15px}
+@media(max-width:960px){
+.intro{gap:4%;grid-template-columns:1.28fr 1fr;padding:46px 0}.layout{gap:4%;grid-template-columns:188px minmax(0,1fr)}.rail a{font-size:13px;padding-left:10px}.rail a span{padding-right:6px}.lead{font-size:17px}.brand span{display:none}}
+@media(max-width:760px){
+.intro,.layout{display:block}.intro{padding:36px 0}.wrap{width:min(91%,640px)}.bar{min-height:63px;gap:6px}.brand{font-size:17px;gap:5px}.brand svg{width:24px}.series{gap:0}.series a{padding:6px 8px;font-size:13px}
+figure{margin:26px auto 0;max-width:430px}.layout{padding:32px 0 52px}.rail{position:static;margin-bottom:36px}.rail nav{display:flex;flex-wrap:wrap;gap:10px 16px}.rail a{border:0;padding:0;color:var(--blue)}.rail strong{margin-bottom:10px}
+.eyebrow{font-size:11px;gap:8px}h1{font-size:clamp(34px,7.5vw,42px)}.lead{margin-bottom:18px}
+body{font-size:16px}.kits{grid-template-columns:1fr}pre,.out samp{font-size:13px}pre{padding:15px}.file{padding:8px 10px}.file>span{gap:6px}.fighead{font-size:10px;padding:11px 14px}
+td,th{font-size:14px;padding:12px 10px}th:first-child{width:36%}section+section{margin-top:35px;padding-top:32px}}
+@media(max-width:420px){.series a{font-size:12px;padding:6px 5px}.brand{font-size:15px}.brand svg{width:21px}.meta{font-size:11px}.rail a span{display:none}.fighead{letter-spacing:.6px}.eyebrow{letter-spacing:.7px}}
+@media print{.rail,header,footer,button,.skip{display:none}.intro,.layout{display:block}figure{max-width:360px;margin-top:18px}.lab,table,figure{break-inside:avoid}pre{white-space:pre-wrap;overflow-wrap:anywhere}body{print-color-adjust:exact}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Catch executable-bit changes before a Git commit", "description": "Reproduce a zero-line permission change, inspect staged Git modes safely, and block unexpected executable transitions before they break a Linux runner.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-c.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Pre-commit guards", "proficiencyLevel": "Expert"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-c.html#faq", "mainEntity": [{"@type": "Question", "name": "Will setting core.fileMode to false fix the commit?", "acceptedAnswer": {"@type": "Answer", "text": "It can suppress worktree noise on a filesystem with unreliable executable bits. It does not repair a wrong mode already staged or committed."}}, {"@type": "Question", "name": "Why disable rename detection?", "acceptedAnswer": {"@type": "Answer", "text": "Without rename detection, the parser can rely on a single path per ordinary record. The stricter policy intentionally asks for review on both sides of an executable move."}}, {"@type": "Question", "name": "Does the hook cover a fresh CI checkout?", "acceptedAnswer": {"@type": "Answer", "text": "A staged comparison there usually sees no changes. Compare the relevant commit trees in CI and keep the policy in a trusted revision."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#article">Skip to article</a>
+<header><div class="wrap bar"><a class="brand" href="#top"><svg aria-hidden="true" width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 7 10-5 10 5-10 5z" fill="#65dfbf" stroke="none"/><path d="m2 12 10 5 10-5M2 17l10 5 10-5"/></svg>StackCheck<span>Engineering guides</span></a>
+<nav class="series" aria-label="Batch 3 guides"><a href="github-actions-ci-finops-p03-a.html">Matrix</a><a href="github-actions-ci-finops-p03-b.html">BuildKit</a><a href="github-actions-ci-finops-p03-c.html" aria-current="page">Git index</a></nav></div></header>
+<main><div class="hero"><div class="wrap intro">
+<div><div class="eyebrow">CI FinOps <b>/</b> 03.C <b>/ Pre-commit guards</b></div>
+<h1>Catch executable-bit changes before a Git commit</h1><p class="lead">The pull request shows no added or deleted lines, yet the release script fails with permission denied. Compare the staged file modes before reviewing the script body.</p>
+<div class="meta"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>Python 3.10+ · Git 2.30+ · POSIX</div></div>
+<figure><figcaption class="fighead"><span>FIG. 03</span>Staged change</figcaption><svg viewBox="0 0 420 232" role="img" aria-label="The blob stays identical as the mode changes from 100644 to 100755. A line-count guard sees zero edits."><defs><pattern id="dots" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="7" cy="7" r="0.8" fill="#253c4c"/></pattern></defs><rect width="420" height="232" fill="url(#dots)"/><text x="101" y="34" fill="#a8bbce" font-size="13" text-anchor="middle">HEAD</text><text x="319" y="34" fill="#a8bbce" font-size="13" text-anchor="middle">INDEX</text><rect x="23" y="49" width="156" height="54" rx="7" stroke="#345064" fill="#142537"/><rect x="241" y="49" width="156" height="54" rx="7" stroke="#78573a" fill="#30261f"/><text x="101" y="83" fill="#9ccafa" font-size="23" text-anchor="middle">100644</text><text x="319" y="83" fill="#ffc080" font-size="23" text-anchor="middle">100755</text><path d="M183 76h51m-8-7 8 7-8 7M101 103v30h218v-30m-109 30v23" stroke="#527283" stroke-width="1.8" fill="none"/><rect x="75" y="156" width="270" height="46" rx="7" stroke="#285953" fill="#10302f"/><text x="210" y="184" fill="#68e4c1" font-size="16" text-anchor="middle">Same blob  ·  +0 / −0</text></svg></figure></div></div>
+<div class="wrap layout"><aside class="rail"><strong>On this page</strong><nav aria-label="Table of contents"><a href="#diagnosis"><span>01</span>Inspect the modes</a><a href="#replay"><span>02</span>Reproduce the drift</a><a href="#guard-lab"><span>03</span>Install the guard</a><a href="#rollout"><span>04</span>Test and recover</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><a href="#resources"><span>07</span>Tools &amp; kits</a></nav></aside>
+<article id="article" aria-label="Catch executable-bit changes before a Git commit"><section id="diagnosis"><h2><span class="num">01 / Inspect the modes</span>Why zero changed lines can still break CI</h2><p>A Git tree entry records a mode alongside the object ID. Two entries can point to the same file contents and disagree about whether the file is executable. A line-count budget cannot see that change. On a Linux runner, invoking a script directly requires execute permission even when passing it to an interpreter would still work.</p><table><thead><tr><th scope="col">Old → new</th><th scope="col">Operational effect</th></tr></thead><tbody><tr><td>100755 → 100644</td><td>A direct invocation can fail before the script starts. Check the entry in the commit the runner actually checked out.</td></tr><tr><td>100644 → 100755</td><td>A previously ordinary file becomes executable. Review whether it belongs in a directory whose tools discover executables.</td></tr><tr><td>100644 → 120000</td><td>A regular file becomes a symbolic link. Review the target and any packaging step that follows it.</td></tr></tbody></table><p>If both entries already have mode 100755, inspect the checkout filesystem, container copy step, mount options and interpreter path. An executable bit in Git cannot guarantee that a later artifact preserved permissions or that the interpreter exists.</p></section>
+<section id="replay"><h2><span class="num">02 / Reproduce the drift</span>Change the index without touching the blob</h2><p>This POSIX fixture creates a disposable repository, commits a regular file, and changes only the executable bit in the index. Its isolated environment drops inherited Git repository variables so the demonstration cannot accidentally select a parent index. Run it with a modern Git installation and ordinary local defaults.</p><div class="lab"><div class="file"><span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>reproduce.py</span><button type="button" data-copy="mode"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4q0-1-2-1H5Q3 3 3 5v9q0 2 2 2h1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre role="region" tabindex="0" aria-label="reproduce.py"><code id="mode" data-lang="python"><span class="kw">import</span> os
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+<span class="kw">from</span> subprocess <span class="kw">import</span> check_output
+<span class="kw">from</span> tempfile <span class="kw">import</span> TemporaryDirectory
+
+env = {k: v <span class="kw">for</span> k, v <span class="kw">in</span> os.environ.items() <span class="kw">if</span> <span class="kw">not</span> k.startswith(<span class="lit">&quot;</span><span class="lit">GIT_</span><span class="lit">&quot;</span>)}
+<span class="kw">with</span> TemporaryDirectory() <span class="kw">as</span> root:
+    <span class="kw">def</span> <span class="fun">git</span>(*args):
+        <span class="kw">return</span> check_output([<span class="lit">&quot;</span><span class="lit">git</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-c</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">core.hooksPath=/dev/null</span><span class="lit">&quot;</span>,
+                             <span class="lit">&quot;</span><span class="lit">-c</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">commit.gpgSign=false</span><span class="lit">&quot;</span>, *args], cwd=root, env=env)
+
+    git(<span class="lit">&quot;</span><span class="lit">init</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-q</span><span class="lit">&quot;</span>)
+    Path(root, <span class="lit">&quot;</span><span class="lit">deploy file</span><span class="lit">&quot;</span>).write_text(<span class="lit">&quot;</span><span class="lit">example</span><span class="lit">\n</span><span class="lit">&quot;</span>)
+    git(<span class="lit">&quot;</span><span class="lit">add</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">deploy file</span><span class="lit">&quot;</span>)
+    git(<span class="lit">&quot;</span><span class="lit">update-index</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--chmod=-x</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">deploy file</span><span class="lit">&quot;</span>)
+    git(<span class="lit">&quot;</span><span class="lit">-c</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">user.name=Fixture</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-c</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">user.email=fixture.invalid</span><span class="lit">&quot;</span>,
+        <span class="lit">&quot;</span><span class="lit">commit</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-qm</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">baseline</span><span class="lit">&quot;</span>)
+    git(<span class="lit">&quot;</span><span class="lit">update-index</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--chmod=+x</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">deploy file</span><span class="lit">&quot;</span>)
+    counts = git(<span class="lit">&quot;</span><span class="lit">diff</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--cached</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--numstat</span><span class="lit">&quot;</span>).split(<span class="lit">b</span><span class="lit">&quot;</span><span class="lit">\t</span><span class="lit">&quot;</span>)
+    raw = git(<span class="lit">&quot;</span><span class="lit">diff</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--cached</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--raw</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-z</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--no-abbrev</span><span class="lit">&quot;</span>)
+    before, after, old, new, status = raw.split(<span class="lit">b</span><span class="lit">&quot;</span><span class="lit">\0</span><span class="lit">&quot;</span>)[<span class="val">0</span>][<span class="val">1</span>:].split()
+    <span class="kw">assert</span> status == <span class="lit">b</span><span class="lit">&quot;</span><span class="lit">M</span><span class="lit">&quot;</span> <span class="kw">and</span> old == new
+    <span class="fun">print</span>(<span class="lit">&quot;</span><span class="lit">lines=</span><span class="lit">&quot;</span> + <span class="lit">b</span><span class="lit">&quot;</span><span class="lit">/</span><span class="lit">&quot;</span>.join(counts[:<span class="val">2</span>]).decode(),
+          <span class="lit">&quot;</span><span class="lit">mode=</span><span class="lit">&quot;</span> + before.decode() + <span class="lit">&quot;</span><span class="lit">-&gt;</span><span class="lit">&quot;</span> + after.decode(),
+          <span class="lit">&quot;</span><span class="lit">same_blob=</span><span class="lit">&quot;</span> + <span class="fun">str</span>(old == new))</code></pre>
+<div class="out"><span>Expected output</span><samp>lines=0/0 mode=100644-&gt;100755 same_blob=True</samp></div></div><p>The two zero counts describe text churn. Identical full object IDs establish that the bytes stayed the same. The staged mode is now 100755 even though the working file was never made executable. Reversing the two modes models a script that loses permission.</p><aside class="note"><strong>Inspect the right tree</strong>A pre-commit check should compare the proposed index with HEAD. A filesystem stat can see unrelated unstaged work. A plain working-tree diff can even report the reverse of what the commit will record.</aside></section>
+<section id="guard-lab"><h2><span class="num">03 / Install the guard</span>Read raw records without splitting filenames</h2><p>Save the next file as mode_guard.py and invoke it with Python from your existing pre-commit hook at the repository root. Preserve Git’s environment here, including an alternate index selected for a partial commit. Propagate the process exit status. The guard reads the proposed change and leaves the index untouched.</p><div class="lab"><div class="file"><span><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>mode_guard.py</span><button type="button" data-copy="guard"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M16 5V4q0-1-2-1H5Q3 3 3 5v9q0 2 2 2h1"/></svg><span aria-live="polite">Copy</span></button></div>
+<pre role="region" tabindex="0" aria-label="mode_guard.py"><code id="guard" data-lang="python"><span class="kw">import</span> os
+<span class="kw">import</span> subprocess
+
+<span class="kw">def</span> <span class="fun">check</span>():
+    data = subprocess.check_output([
+        <span class="lit">&quot;</span><span class="lit">git</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">diff</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--cached</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--raw</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">-z</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--no-renames</span><span class="lit">&quot;</span>,
+        <span class="lit">&quot;</span><span class="lit">--no-ext-diff</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--ignore-submodules=none</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">--</span><span class="lit">&quot;</span>
+    ])
+    <span class="kw">if</span> <span class="kw">not</span> data:
+        <span class="kw">return</span> <span class="val">0</span>
+    parts = data.split(<span class="lit">b</span><span class="lit">&quot;</span><span class="lit">\0</span><span class="lit">&quot;</span>)
+    <span class="kw">if</span> parts.pop() <span class="kw">or</span> <span class="fun">len</span>(parts) % <span class="val">2</span>:
+        <span class="kw">raise</span> ValueError(<span class="lit">&quot;</span><span class="lit">incomplete raw diff</span><span class="lit">&quot;</span>)
+    blocked = <span class="kw">False</span>
+    <span class="kw">for</span> i <span class="kw">in</span> <span class="fun">range</span>(<span class="val">0</span>, <span class="fun">len</span>(parts), <span class="val">2</span>):
+        header, path = parts[i:i+<span class="val">2</span>]
+        src, dst, _, _, status = header.split()
+        <span class="kw">if</span> <span class="kw">not</span> src.startswith(<span class="lit">b</span><span class="lit">&quot;</span><span class="lit">:</span><span class="lit">&quot;</span>) <span class="kw">or</span> status <span class="kw">not</span> <span class="kw">in</span> (<span class="lit">b</span><span class="lit">&quot;</span><span class="lit">A</span><span class="lit">&quot;</span>, <span class="lit">b</span><span class="lit">&quot;</span><span class="lit">D</span><span class="lit">&quot;</span>, <span class="lit">b</span><span class="lit">&quot;</span><span class="lit">M</span><span class="lit">&quot;</span>, <span class="lit">b</span><span class="lit">&quot;</span><span class="lit">T</span><span class="lit">&quot;</span>):
+            <span class="kw">raise</span> ValueError(<span class="lit">&quot;</span><span class="lit">unexpected index state</span><span class="lit">&quot;</span>)
+        old, new = src[<span class="val">1</span>:].decode(), dst.decode()
+        <span class="kw">if</span> (old != new <span class="kw">and</span> <span class="lit">&quot;</span><span class="lit">100755</span><span class="lit">&quot;</span> <span class="kw">in</span> (old, new)) <span class="kw">or</span> status == <span class="lit">b</span><span class="lit">&quot;</span><span class="lit">T</span><span class="lit">&quot;</span>:
+            <span class="fun">print</span>(<span class="lit">&quot;</span><span class="lit">REVIEW</span><span class="lit">&quot;</span>, ascii(os.fsdecode(path)), old, <span class="lit">&quot;</span><span class="lit">-&gt;</span><span class="lit">&quot;</span>, new)
+            blocked = <span class="kw">True</span>
+    <span class="kw">return</span> <span class="fun">int</span>(blocked)
+
+<span class="kw">if</span> __name__ == <span class="lit">&quot;</span><span class="lit">__main__</span><span class="lit">&quot;</span>:
+    <span class="kw">raise</span> SystemExit(check())</code></pre>
+<div class="out"><span>Review output · exit 1</span><samp>REVIEW &#x27;deploy file&#x27; 100644 -&gt; 100755</samp></div></div><p>The output above is for the staged promotion in the first experiment, evaluated before its temporary repository is removed. A review exits 1. A clean index or ordinary text edit exits 0 without output. Git errors or unexpected records also stop the hook. The script omits an explicit HEAD so Git can compare an initial commit with an empty tree.</p><p>Each raw header ends at a NUL byte, followed by one NUL-terminated path because rename detection is off. That choice treats an executable move as a removal and an addition. The printed path escapes tabs, newlines and undecodable bytes so one path cannot masquerade as several diagnostics.</p><p>The policy flags any transition into or out of 100755, including additions and deletions, plus file-type changes. A same-mode executable content edit passes. New symlinks, same-mode symlink target edits and ordinary submodule pointer updates need separate rules if they fall within your review policy.</p></section>
+<section id="rollout"><h2><span class="num">04 / Test and recover</span>Prove the hook blocks the right commit</h2><table><thead><tr><th scope="col">Test in a scratch repository</th><th scope="col">Expected decision</th></tr></thead><tbody><tr><td>Change only file contents, keep the mode</td><td>Allow. Verify the index tree is identical before and after the check.</td></tr><tr><td>Stage an executable addition on an unborn branch</td><td>Block. The old mode is 000000.</td></tr><tr><td>Stage a demotion and undo it only on disk</td><td>Block. The staged 100644 still wins.</td></tr><tr><td>Rename an executable to a name containing a tab</td><td>Block both records. The tab must appear escaped on a single diagnostic line.</td></tr></tbody></table><p>For accidental changes, restore only the executable bit in the index using Git’s update-index chmod option for the reviewed path. Match the direction to the intended mode. Recheck staged content and working-tree differences independently before committing. Avoid restaging the entire file if it contains unrelated edits.</p><p>For an intentional change, route the exact path, old mode, new mode and proposed revision through the team’s review process. A local hook can be bypassed. In required CI, compare the merge base and proposed commit using the same raw-record policy. A clean checkout’s staged diff is normally empty. Fetch enough history to resolve the base and stop if it cannot be determined.</p><aside class="note"><strong>Deployment check</strong>Test the real commit entry point in a disposable clone. A blocked commit must leave HEAD and the proposed index unchanged. If the rollout blocks legitimate releases, switch the local check to report-only while keeping the server review in force.</aside></section>
+<section id="faq"><h2><span class="num">05 / FAQ</span>Frequently asked questions</h2><div class="faq"><h3>Will setting core.fileMode to false fix the commit?</h3><p>It can suppress worktree noise on a filesystem with unreliable executable bits. It does not repair a wrong mode already staged or committed.</p></div><div class="faq"><h3>Why disable rename detection?</h3><p>Without rename detection, the parser can rely on a single path per ordinary record. The stricter policy intentionally asks for review on both sides of an executable move.</p></div><div class="faq"><h3>Does the hook cover a fresh CI checkout?</h3><p>A staged comparison there usually sees no changes. Compare the relevant commit trees in CI and keep the policy in a trusted revision.</p></div></section>
+<section id="references"><h2><span class="num">06 / References</span>Primary documentation</h2><ul class="refs"><li><a href="https://git-scm.com/docs/diff-format">Git · Raw diff records and NUL delimiters</a></li><li><a href="https://git-scm.com/docs/git-diff">Git · Staged comparisons on unborn branches</a></li><li><a href="https://git-scm.com/docs/git-update-index">Git · Updating index permissions</a></li><li><a href="https://git-scm.com/docs/githooks#_pre_commit">Git · Pre-commit exit behavior</a></li></ul></section>
+<section id="resources"><h2><span class="num">07 / Tools &amp; kits</span>Tools and optional kits</h2><p>The exercises above run independently. StackCheck offers browser diagnostics. The four paid kits on Gumroad cover other development and production workflows.</p><div class="kits"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-c"><span><span class="kitmark">Tool directory</span>StackCheck browser diagnostics</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-c"><span><span class="kitmark">Gumroad</span>Agent handoff &amp; memory kit</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-c"><span><span class="kitmark">Gumroad</span>Payment ledger &amp; billing kit</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-c"><span><span class="kitmark">Gumroad</span>ShortVideo export kit</span><b aria-hidden="true">↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p03&amp;utm_content=github-actions-ci-finops-p03-c"><span><span class="kitmark">Gumroad</span>ShortForge video QA CLI</span><b aria-hidden="true">↗</b></a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>StackCheck &nbsp; / &nbsp; CI FinOps &nbsp; · &nbsp; 03.C</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const source = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(source.textContent);
+      copied = true;
+    } catch {
+      const field = document.createElement('textarea');
+      field.value = source.textContent;
+      field.style.cssText = 'position:fixed;top:0;left:0;opacity:0';
+      document.body.append(field);
+      field.select();
+      try { copied = document.execCommand('copy'); } catch {}
+      field.remove();
+      button.focus({preventScroll:true});
+    }
+    if (!copied) {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+    }
+    label.textContent = copied ? 'Copied' : 'Selected';
+    clearTimeout(timer);
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 1800);
+  });
+}
+const items = Array.from(document.querySelectorAll('.rail a'));
+function highlight() {
+  let active = items[0];
+  for (const link of items) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 95) active = link;
+  }
+  if (window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 2)
+    active = items[items.length-1];
+  for (const link of items) link.classList.toggle('active', link === active);
+}
+window.addEventListener('scroll', highlight, {passive:true});
+highlight();
+</script>
+</body></html>
