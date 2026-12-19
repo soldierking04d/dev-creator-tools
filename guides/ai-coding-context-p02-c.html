@@ -1,0 +1,255 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why worktree subagents share a test database</title>
+<meta name="description" content="Reproduce a SQLite collision across Git worktrees, trace the actual database opened by each worker and prove isolation with a two-way sentinel test.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-c.html">
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#131f2f;--line:#2c3c50;--ink:#f2f6fc;--body:#c4d1e1;--muted:#9aafc8;--mint:#69e2c0;--blue:#97caff;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:var(--mint)}
+:focus-visible{outline:3px solid var(--mint);outline-offset:4px}
+.wrap{width:min(1136px,91%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#0a121d}
+.top,.brand,.tabs,.tabs a,.meta,figcaption,button,.trace h2,.tag,.bottom{display:flex;align-items:center}
+.top,.bottom,figcaption,.trace h2{justify-content:space-between}
+.top{min-height:74px;gap:12px}
+.brand{gap:11px;color:var(--ink);font-size:19px;font-weight:710;letter-spacing:-.5px}
+.brand svg{width:29px;color:var(--mint)}
+.brand small{font:14px/1.2 system-ui;color:var(--muted);letter-spacing:0;border-left:1px solid var(--line);padding-left:14px;margin-left:4px}
+.tabs{gap:6px}
+.tabs a{gap:8px;color:#b8c9db;text-decoration:none;font-size:13px;font-weight:540;padding:7px 12px;border:1px solid transparent;border-radius:7px}
+.tabs b{font:600 12px var(--mono);color:var(--muted)}
+.tabs a[aria-current],.tabs a:hover{background:#14332f;border-color:#29554d;color:var(--mint)}
+.tabs a[aria-current] b{color:inherit}
+.hero{display:grid;grid-template-columns:1.7fr 1fr;align-items:center;gap:6%;padding:60px 0 48px;border-bottom:1px solid var(--line)}
+.tag,.trace h2,.toc h2,.result b,.tools h2,.foot{font:600 12px/1.5 var(--mono);text-transform:uppercase;letter-spacing:1.45px;color:var(--mint)}
+.tag{gap:11px}.tag:before{content:'';height:2px;width:26px;background:var(--mint)}
+h1,h2,h3,p,dl,dd,figure,pre{margin:0}
+h1,h2,h3,strong,summary{color:var(--ink)}
+h1{font-size:clamp(36px,4.25vw,55px);line-height:1.08;letter-spacing:-.042em;text-wrap:balance;margin:20px 0}
+.lead{font-size:18px;line-height:1.62;color:#c1d0e0;max-width:63ch}
+.meta{gap:12px;flex-wrap:wrap;font:13px/1.55 var(--mono);color:var(--muted);margin-top:23px}
+.meta span{color:var(--mint)}
+.trace{background:linear-gradient(115deg,#162939,#131f30 70%);border:1px solid #36495e;border-radius:14px;overflow:hidden;box-shadow:0 18px 45px #050a111c}
+.trace h2{padding:17px 21px;border-bottom:1px solid #334659;color:var(--body)}
+.trace svg{width:62px;color:var(--mint)}
+.trace dl{margin:0 21px}
+.trace dl div{display:grid;grid-template-columns:1fr auto;padding:15px 0 15px 19px;position:relative;align-items:center;gap:3px 8px}
+.trace dl div+div{border-top:1px solid #2c4053}
+.trace dt{color:var(--muted);font-size:13px}
+.trace dt:before{position:absolute;left:0;top:23px;content:"";width:7px;height:7px;border-radius:50%;background:var(--mint)}
+.trace .bad dt:before{background:#ffad81}
+.trace dd{font:13px/1.45 var(--mono);color:var(--ink);overflow-wrap:anywhere}
+.trace .signal{grid-column:2;grid-row:1/3;color:var(--mint);font-weight:bold;font-size:12px}
+.trace .bad .signal{color:#ffb38d}
+.layout{display:grid;grid-template-columns:244px minmax(0,760px);gap:7%;padding:44px 0 72px}
+.toc{position:sticky;top:30px;align-self:start}
+.toc h2{margin-bottom:13px;color:var(--muted)}
+.toc a{display:flex;gap:11px;text-decoration:none;color:#aec0d6;line-height:1.5;font-size:14px;padding:9px 0}
+.toc a:hover,.toc a.active{color:var(--mint)}
+.toc span{font:12px/1.8 var(--mono);color:#839bb7}
+.toc p{font-size:14px;line-height:1.65;color:var(--muted);border-top:1px solid var(--line);padding-top:18px;margin-top:20px}
+.toc strong{display:block;color:var(--mint);margin-bottom:6px}
+article,section,.hero>*{min-width:0}
+article{overflow-wrap:anywhere}
+section+section{margin-top:46px;padding-top:39px;border-top:1px solid var(--line)}
+article h2{font-size:29px;line-height:1.22;letter-spacing:-.75px;margin-bottom:20px}
+article p+p,article ol+p{margin-top:17px}
+em{font: .94em var(--mono);color:#c4defd}
+.table,figure{margin:25px 0;border:1px solid #304157;border-radius:10px;overflow:hidden;background:#111d2b}
+table{border-spacing:0;width:100%;font-size:15px;line-height:1.58;text-align:left}
+th,td{padding:14px 16px;vertical-align:top;border-bottom:1px solid var(--line)}
+thead th{background:#1b2a3b;font:600 13px/1.5 system-ui;color:#d4e2f1}
+tbody th{width:22%;font-weight:600;color:var(--ink)}
+tbody tr:last-child>*{border-bottom:0}
+figure{background:#09111b}
+figcaption{padding:11px 17px;gap:10px;background:#182536;border-bottom:1px solid var(--line);font:600 13px/1.5 var(--mono);color:#dce9fa}
+button{cursor:pointer;gap:7px;color:var(--mint);background:#122532;border:1px solid #365966;border-radius:6px;padding:7px 11px;font:600 13px system-ui}
+button:hover{background:#1d4045}
+button svg{fill:none;width:15px;stroke:currentColor;stroke-width:1.5}
+pre{overflow:auto;padding:21px;tab-size:4;color:#dceafe;line-height:1.6;overscroll-behavior-inline:contain}
+pre:focus-visible{outline-offset:-3px}
+code,samp{font:14px/1.65 var(--mono)}
+.result{padding:16px 21px 19px;border-top:1px solid #273847;background:#0f1e28}
+.result b{display:block;margin-bottom:7px;font-size:11px}
+samp{display:block;white-space:pre-wrap;color:#cce9e5}
+.note{margin:24px 0;background:#122932;border-left:3px solid var(--mint);padding:17px 20px;border-radius:0 9px 9px 0}
+.note strong{display:block;color:var(--mint);margin-bottom:4px}
+ol{padding-left:23px}
+li+li{margin-top:13px}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{cursor:pointer;font-weight:600}
+summary::marker,li::marker{color:var(--mint)}
+details p{padding-top:12px}
+.refs a,.tools a{display:block;padding:5px 0;font-size:15px}
+.tools{background:var(--panel);padding:25px;border:1px solid var(--line);border-radius:12px}
+.tools h2{margin-bottom:10px}
+.tools .primary{display:inline-block;color:#07241d;background:var(--mint);font-weight:650;padding:10px 16px;border-radius:7px;text-decoration:none;margin:6px 0 13px}
+.tools .primary:hover{background:#99f1d9}
+.tools p{font-size:14px;color:var(--muted);margin:12px 0 6px}
+.bottom{border-top:1px solid var(--line);padding:26px 0 40px;gap:16px;font-size:14px}
+.foot{color:var(--muted);font-size:11px}
+.sr{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;white-space:nowrap}
+.skip:focus{position:absolute;top:6px;left:10px;padding:10px;background:var(--bg);clip-path:none;width:auto;height:auto}
+@media(max-width:970px){
+ .hero{grid-template-columns:1.4fr 1fr;gap:4%}
+ .layout{grid-template-columns:190px minmax(0,1fr);gap:5%}
+ .brand small{display:none}.tabs a{padding:7px}
+}
+@media(max-width:780px){
+ .wrap{width:min(92%,670px)}
+ .top{min-height:62px}.tabs a{min-width:38px;min-height:38px;justify-content:center;border-color:var(--line)}.tabs span{display:none}
+ .hero,.layout{display:block}.hero{padding:36px 0 28px}.trace{margin-top:24px}
+ .trace dl div{padding-block:10px}.trace dt:before{top:18px}.trace h2{padding-block:12px}
+ .layout{padding:25px 0 42px}.toc{position:static;margin-bottom:30px}
+ .toc nav{display:grid;grid-template-columns:1fr 1fr;gap:2px 14px}.toc a{padding:6px 0;font-size:13px;gap:7px}
+ .toc p{margin-top:12px}.toc strong{display:inline;margin-right:5px}
+ article h2{font-size:25px}.lead,body{font-size:16px}.tag,.meta{font-size:11px}
+ h1{margin:15px 0}.meta{margin-top:16px}
+}
+@media(max-width:560px){
+ .wrap{width:90%}.brand{font-size:17px;gap:7px}
+ .tabs{gap:4px}.tabs a{min-width:34px}.tag{letter-spacing:1px}
+ .table{background:transparent;border:0}table,tbody,tbody tr,td,tbody th{display:block}
+ thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}
+ tbody tr{background:#152233;padding:15px;border-radius:8px;margin-bottom:10px}
+ tbody th,td{border:0;padding:0;width:100%}td{margin-top:8px}
+ td:before{content:attr(data-label);display:block;font:600 12px/1.5 system-ui;color:var(--mint);margin-bottom:4px}
+ pre,.result{padding:15px}code,samp{font-size:13px}figcaption{padding:10px 12px;font-size:12px}
+ .tools{padding:18px}.bottom{flex-wrap:wrap}.trace dl{margin-inline:16px}
+}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-c.html#article", "headline": "Why worktree subagents share a test database", "description": "Reproduce a SQLite collision across Git worktrees, trace the actual database opened by each worker and prove isolation with a two-way sentinel test.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-c.html", "inLanguage": "en", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-c.html", "articleSection": "Worktree isolation", "dependencies": "Git · SQLite CLI · Bash", "proficiencyLevel": "Intermediate", "citation": ["https://git-scm.com/docs/git-worktree", "https://sqlite.org/pragma.html#pragma_database_list", "https://code.claude.com/docs/en/sub-agents", "https://developers.openai.com/codex/app/worktrees/", "https://cursor.com/docs/configuration/worktrees"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-c.html#faq", "inLanguage": "en", "mainEntity": [{"@type": "Question", "name": "Does every subagent get a worktree automatically?", "acceptedAnswer": {"@type": "Answer", "text": "No. It depends on the client and launch settings. Record the actual working directory and commit from each worker before diagnosing shared state."}}, {"@type": "Question", "name": "Why use sequential writes to investigate a parallel failure?", "acceptedAnswer": {"@type": "Answer", "text": "They rule out scheduling as a requirement for the leak. If B can already see A’s committed row, fix the shared resource before investigating timing."}}, {"@type": "Question", "name": "Can two workers use one database with separate tables?", "acceptedAnswer": {"@type": "Answer", "text": "Only if every query, migration and cleanup operation respects that partition. Separate disposable files are simpler for SQLite tests that recreate schemas or remove fixtures."}}]}</script>
+</head>
+<body id="top">
+<a class="skip sr" href="#guide">Skip to guide</a>
+<header><div class="wrap top">
+<div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-linejoin="round" stroke-width="2.3"><path d="M2 10 16 3l14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/></svg>StackCheck<small>Engineering guides</small></div>
+<nav class="tabs" aria-label="Guides in this series"><a href="ai-coding-context-p02-a.html" aria-label="Rule discovery"><b>A</b><span>Rule discovery</span></a><a href="ai-coding-context-p02-b.html" aria-label="Staged changes"><b>B</b><span>Staged changes</span></a><a href="ai-coding-context-p02-c.html" aria-label="Worktree isolation" aria-current="page"><b>C</b><span>Worktree isolation</span></a></nav>
+</div></header>
+<main class="wrap">
+<div class="hero">
+<div><div class="tag">AI coding &nbsp; / &nbsp; Guide 02C</div>
+<h1>Why worktree subagents share a test database</h1><p class="lead">Two agents run the same fixture on separate branches. Both builds pass alone. Together, one worker reads a row that only the other worker wrote. Start with the database each process opened.</p>
+<div class="meta"><span>✓ Tested lab</span> Git · SQLite CLI · Bash</div></div>
+<aside class="trace" aria-label="Diagnostic overview"><h2>Lab trace <svg aria-hidden="true" viewBox="0 0 64 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M0 9h15l5-6 6 11 7-12 6 7h25"/></svg></h2><dl><div><dt>Worker A</dt><dd>shared.db → A</dd><dd class="signal">Writes</dd></div><div class="bad"><dt>Worker B</dt><dd>shared.db → A, B</dd><dd class="signal">Leak</dd></div><div><dt>Separate files</dt><dd>A → A  /  B → B</dd><dd class="signal">Isolated</dd></div></dl></aside>
+</div>
+<div class="layout">
+<aside class="toc"><h2>On this page</h2><nav aria-label="Contents"><a href="#step-1"><span>01</span>Find the shared resource</a><a href="#step-2"><span>02</span>Build two real worktrees</a><a href="#step-3"><span>03</span>Prove the leak without a race</a><a href="#step-4"><span>04</span>Allocate and test private state</a><a href="#step-5"><span>05</span>Return the workers to service</a><a href="#faq"><span>06</span>Frequently asked questions</a><a href="#references"><span>07</span>Primary sources</a></nav><p><strong>First check</strong> Check resource identity inside each worker. Separate Git directories can still resolve the same absolute database path.</p></aside>
+<article id="guide" tabindex="-1"><section id="step-1"><h2>Find the shared resource</h2><p>A linked worktree has its own checked-out files and index. It shares repository data such as the object store. Neither property reserves a port, allocates a database or changes an inherited environment variable. A common failure begins when a parent computes a single absolute test database path and passes it to every child.</p>
+<p>In Claude Code, check whether a subagent actually requested worktree isolation. In the Codex app, check the selected starting branch and the resulting worktree, which can have a detached HEAD. For a Cursor task, inspect the actual folder used by the test process and any setup script that copies configuration. Record the base commit in each environment. A branch label alone cannot establish either code parity or storage isolation.</p><div class="table"><table><thead><tr><th scope="col">Symptom</th><th scope="col">First measurement</th><th scope="col">Interpretation</th></tr></thead><tbody><tr><th scope="row">A sees B’s fixture</th><td data-label="First measurement">Database path from the live connection and a unique test row.</td><td data-label="Interpretation">The workers may share a file, an attached database or a service.</td></tr><tr><th scope="row">Only parallel runs report busy</th><td data-label="First measurement">Transaction lifetime and the writer process for that file.</td><td data-label="Interpretation">Lock contention is plausible. A longer timeout cannot prevent cross-worker reads.</td></tr><tr><th scope="row">Different paths, identical rows</th><td data-label="First measurement">Resolved paths, filesystem identity and seed contents.</td><td data-label="Interpretation">Symlinks or hard links can alias files. Both fixtures may also have copied the same seed.</td></tr><tr><th scope="row">Only one task fails at startup</th><td data-label="First measurement">Actual commit, migrations and setup output per task.</td><td data-label="Interpretation">A missing schema or a different dependency set can mimic an isolation failure.</td></tr></tbody></table></div></section><section id="step-2"><h2>Build two real worktrees</h2><p>Use Bash in a new empty scratch directory outside any repository. Run all three blocks there in order. The lab creates two local branches, a linked worktree and three small SQLite files. It uses the SQLite command-line shell. Never point the example at a production database.</p><figure><figcaption><span>01 &nbsp; Create paired checkouts</span><button type="button" aria-controls="snippet-1" aria-label="Copy Create paired checkouts"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="snippet-1" data-lang="bash">(
+  set -eu
+  mkdir lab
+  cd lab
+  git init -q
+  echo 'state/' &gt; .gitignore
+  git add .gitignore
+  git -c user.name=Lab -c user.email=fixture.invalid \
+    -c commit.gpgSign=false commit -qm base
+  git branch -M worker-a
+  git worktree add -b worker-b ../peer HEAD &gt;/dev/null
+  test "$(git rev-parse HEAD)" = "$(git -C ../peer rev-parse HEAD)"
+  git symbolic-ref --short HEAD
+  git -C ../peer symbolic-ref --short HEAD
+  echo 'same starting commit'
+)</code></pre><div class="result"><b>Expected output</b><samp>worker-a
+worker-b
+same starting commit</samp></div></figure><p>Git may also print worktree progress on standard error. The check confirms that both workers start with the same committed code. No dependency installation or model session is needed to demonstrate the storage bug.</p></section><section id="step-3"><h2>Prove the leak without a race</h2><p>Give both processes the same absolute path, then write A before B. Sequential writes make this failure deterministic. Each SQLite invocation is a new process, so B cannot obtain A’s row from an in-process cache. The connection reports its own filename through SQLite’s database list.</p><figure><figcaption><span>02 &nbsp; Trace two SQLite clients</span><button type="button" aria-controls="snippet-2" aria-label="Copy Trace two SQLite clients"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="snippet-2" data-lang="bash">(
+  set -eu
+  export TEST_DB="$(pwd -P)/lab/shared.db"
+  test ! -e "$TEST_DB"
+  for pair in lab:A peer:B; do
+    (
+      cd "${pair%:*}"
+      worker=${pair#*:}
+      actual=$(sqlite3 -batch -bail "$TEST_DB" &lt;&lt;SQL
+CREATE TABLE IF NOT EXISTS marks(worker TEXT PRIMARY KEY);
+INSERT INTO marks VALUES ('$worker');
+SELECT file FROM pragma_database_list WHERE name = 'main';
+SQL
+      )
+      test "$actual" -ef "$TEST_DB"
+      echo "$worker opened shared.db"
+      sqlite3 -readonly "$TEST_DB" \
+        'SELECT worker FROM marks ORDER BY worker;'
+    )
+  done
+)</code></pre><div class="result"><b>Expected output</b><samp>A opened shared.db
+A
+B opened shared.db
+A
+B</samp></div></figure><p>Bash compares the file reported by the main connection with the intended file by filesystem identity. B then reads both rows. This is a visibility failure even when no writes overlap. WAL mode or a busy timeout might change lock timing, but neither gives the workers separate data.</p><aside class="note"><strong>Keep paths out of SQL</strong> The lab uses fixed worker names. Use bound values in application code. Both probes pass the filename as a shell argument. Do not interpolate untrusted job identifiers into a SQL statement.</aside></section><section id="step-4"><h2>Allocate and test private state</h2><p>Compute the path after entering each worktree. Create a private directory with a fresh name per run in production. The lab uses a fixed directory and refuses to reuse it. Check both databases <em>after</em> both writes. A check performed only by the first writer could miss a later collision.</p><figure><figcaption><span>03 &nbsp; Assert two-way isolation</span><button type="button" aria-controls="snippet-3" aria-label="Copy Assert two-way isolation"><svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5" y="5" width="9" height="9" rx="1.4"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="snippet-3" data-lang="bash">(
+  set -eu
+  umask 077
+  for pair in lab:A peer:B; do
+    (
+      cd "${pair%:*}"
+      worker=${pair#*:}
+      mkdir state
+      export TEST_DB="$PWD/state/test.db"
+      sqlite3 -batch -bail "$TEST_DB" &lt;&lt;SQL
+CREATE TABLE marks(worker TEXT PRIMARY KEY);
+INSERT INTO marks VALUES ('$worker');
+SQL
+    )
+  done
+  for pair in lab:A peer:B; do
+    dir=${pair%:*}
+    want=${pair#*:}
+    got=$(sqlite3 -readonly "$dir/state/test.db" \
+      'SELECT worker FROM marks ORDER BY worker;')
+    test "$got" = "$want"
+    echo "$dir sees only $got"
+  done
+  git -C lab worktree list --porcelain | grep -c '^worktree '
+)</code></pre><div class="result"><b>Expected output</b><samp>lab sees only A
+peer sees only B
+2</samp></div></figure><p>The final count is two in this fresh repository. Run the same sentinel check through your application’s own connection pool. A framework can ignore the variable, cache a connection before setup or silently choose another file. In a real test harness, fail startup if the resolved database lies outside the assigned run directory. Check attached databases too.</p></section><section id="step-5"><h2>Return the workers to service</h2><ol><li><strong>Make provisioning explicit.</strong> Assign a unique job identifier and a fresh directory per worker and retry. Apply migrations there. Key caches by toolchain and input digest, and give each server a separately allocated port.</li><li><strong>Retest the real failure.</strong> Force both workers to finish setup before either reads. Run in both start orders, then concurrently. Verify each worker can read its own random marker and cannot read its peer’s marker.</li><li><strong>Clean up by ownership.</strong> Stop the workers and close connections before removing their files. Inspect ignored state as well as tracked changes. Preserve unsaved work and use Git’s worktree removal operation for a linked checkout you intend to retire.</li></ol>
+<p>For this disposable lab, the original shared file is deliberately left in place as evidence. Discard the entire scratch parent only after confirming it contains just the fixture. Never delete a live SQLite journal to clear a lock. If a real shared database contains unrelated data, stop writes and involve its owner before attempting cleanup.</p></section><section id="faq"><h2>Frequently asked questions</h2><details><summary>Does every subagent get a worktree automatically?</summary><p>No. It depends on the client and launch settings. Record the actual working directory and commit from each worker before diagnosing shared state.</p></details><details><summary>Why use sequential writes to investigate a parallel failure?</summary><p>They rule out scheduling as a requirement for the leak. If B can already see A’s committed row, fix the shared resource before investigating timing.</p></details><details><summary>Can two workers use one database with separate tables?</summary><p>Only if every query, migration and cleanup operation respects that partition. Separate disposable files are simpler for SQLite tests that recreate schemas or remove fixtures.</p></details></section><section id="references" class="refs"><h2>Primary sources</h2><a href="https://git-scm.com/docs/git-worktree">Git · Worktree details and cleanup ↗</a><a href="https://sqlite.org/pragma.html#pragma_database_list">SQLite · Database list pragma ↗</a><a href="https://code.claude.com/docs/en/sub-agents">Claude Code · Subagent isolation ↗</a><a href="https://developers.openai.com/codex/app/worktrees/">OpenAI · Codex worktrees ↗</a><a href="https://cursor.com/docs/configuration/worktrees">Cursor · Worktree configuration ↗</a></section>
+<section class="tools"><h2>Tools and downloads</h2><a class="primary" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=ai-coding-context-p02&amp;utm_content=ai-coding-context-p02-c&amp;utm_term=stackcheck">Explore StackCheck tools →</a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=ai-coding-context-p02&amp;utm_content=ai-coding-context-p02-c&amp;utm_term=wahvap">Agent memory and CLAUDE.md kit ↗</a><p>Other engineering and creator kits on Gumroad</p><a rel="sponsored" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=ai-coding-context-p02&amp;utm_content=ai-coding-context-p02-c&amp;utm_term=xrsiz">Short-video export and pacing kit ↗</a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=ai-coding-context-p02&amp;utm_content=ai-coding-context-p02-c&amp;utm_term=ayazln">ShortForge video QA and hook analysis ↗</a><a rel="sponsored" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=guides&amp;utm_medium=referral&amp;utm_campaign=ai-coding-context-p02&amp;utm_content=ai-coding-context-p02-c&amp;utm_term=mskxvc">Payment ledger and AI billing starter ↗</a></section></article>
+</div>
+</main>
+<footer class="wrap bottom"><span class="foot">StackCheck &nbsp; / &nbsp; AI coding · 02C</span><a href="#top">Back to top ↑</a></footer>
+<div role="status" class="sr" aria-live="polite"></div>
+<script>const statusLine = document.querySelector('[role="status"]');
+for (const button of document.querySelectorAll('button[aria-controls]')) {
+  button.addEventListener('click', async () => {
+    const source = document.getElementById(button.getAttribute('aria-controls'));
+    const label = button.querySelector('span');
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(source.textContent);
+      ok = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    label.textContent = ok ? 'Copied' : 'Selected';
+    statusLine.textContent = ok ? 'Example copied' : 'Text selected. Use your system copy shortcut.';
+    clearTimeout(button.resetTimer);
+    button.resetTimer = setTimeout(() => { label.textContent = 'Copy'; }, 2000);
+  });
+}
+const items = [...document.querySelectorAll('.toc a')];
+function track() {
+  let current = items[0];
+  for (const item of items) {
+    if (document.querySelector(item.hash).getBoundingClientRect().top <= 100) current = item;
+  }
+  for (const item of items) item.classList.toggle('active', item === current);
+}
+window.addEventListener('scroll', track, {passive:true});
+track();
+</script>
+</body></html>
