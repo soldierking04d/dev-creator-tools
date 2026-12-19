@@ -1,0 +1,242 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Did the edit flip the shot or did the AI move the prop?</title>
+<meta name="description" content="Check a face scar, a lapel pin and a set sign across takes. Separate a mirrored shot from local character drift, then recover the crop without losing the actor.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-a.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-a.html#article",
+  "headline": "Did the edit flip the shot or did the AI move the prop?",
+  "description": "Check a face scar, a lapel pin and a set sign across takes. Separate a mirrored shot from local character drift, then recover the crop without losing the actor.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-a.html",
+  "inLanguage": "en",
+  "articleSection": "Picture continuity",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck"
+  },
+  "proficiencyLevel": "Intermediate"
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-a.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does a character walking the other way prove a horizontal flip?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. Blocking, camera position and crossing the axis can reverse screen direction. Check an asymmetric landmark whose orientation is known in that view."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the reflected crop origin off by one pixel?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Pixel indices end at W minus one. The last included crop pixel is left plus width minus one. Reflect that last pixel to obtain W minus left minus width."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the actor is looking into a mirror?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Treat the reflection as its own view. Label the intended reflection before comparing landmarks and keep the real actor and reflected actor in separate observations."
+      }
+    }
+  ],
+  "inLanguage": "en"
+}</script>
+<style>:root{color-scheme:dark;--page:#0c1421;--panel:#111e30;--edge:#29394e;--ink:#edf3fb;--body:#c3cfdf;--soft:#a3b5cc;--mint:#65e2c3;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--body);font:17px/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffbd79;outline-offset:4px}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:1rem;top:1rem;padding:.4rem;background:var(--page)}
+.wrap{width:min(1140px,90%);margin:auto}
+header{border-bottom:1px solid var(--edge);background:#0a121e}
+header .wrap,.brand,.tag,.sample figcaption,.end{display:flex;align-items:center}
+header .wrap,.sample figcaption,.end{justify-content:space-between}
+header .wrap{min-height:72px}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.6px;gap:11px;color:var(--ink);text-decoration:none}
+.brand svg{width:29px}
+.channel{margin-right:auto;margin-left:24px;padding-left:24px;border-left:1px solid var(--edge);font-size:14px;color:var(--soft)}
+.tag,.label,.toc h2,.index,.result,.sample figcaption,.diagram,.end{font-family:var(--mono)}
+.tag,.label,.toc h2,.index{font-size:12px;line-height:1.5;letter-spacing:1.35px;text-transform:uppercase;font-weight:600}
+.tag,.label,.index{color:var(--mint)}
+.tag{gap:9px}
+.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.hero{display:grid;grid-template-columns:1.17fr 1fr;align-items:center;gap:6%;padding:64px 0 56px;border-bottom:1px solid var(--edge)}
+h1,h2,h3,strong,b{color:var(--ink)}
+h1{font-size:clamp(38px,4.18vw,60px);letter-spacing:-.047em;line-height:1.07;margin:19px 0 20px;text-wrap:balance}
+.hero p{font-size:18px;line-height:1.62;margin:0}
+.meta{margin-top:23px;font:13px/1.55 var(--mono);color:var(--soft)}
+.meta span{color:#526882;margin:0 9px}
+figure{margin:0;min-width:0}
+.scope{padding:19px 20px 0;border-radius:13px;background:linear-gradient(140deg,#132236,#101b2a);border:1px solid #32465d}
+.diagram{display:block;width:100%;height:auto}
+.scope figcaption{border-top:1px solid var(--edge);padding:14px 0 16px;margin-top:9px;color:var(--body);font-size:14px;line-height:1.5}
+.layout{display:grid;grid-template-columns:238px minmax(0,745px);gap:7%;align-items:start;padding:52px 0 60px}
+.toc{position:sticky;top:34px}
+.toc h2{margin:0 0 18px;color:var(--soft)}
+.toc a{display:flex;gap:11px;padding:9px 0;text-decoration:none;font-size:14px;color:var(--body);line-height:1.46}
+.toc a:hover,.toc a[aria-current]{color:var(--mint)}
+.toc small{font:12px/1.7 var(--mono);color:#8da5c2}
+article{min-width:0}
+section{scroll-margin-top:28px}
+section+section{margin-top:45px;border-top:1px solid var(--edge);padding-top:40px}
+h2{font-size:clamp(25px,2.3vw,33px);line-height:1.18;letter-spacing:-.027em;margin:9px 0 19px;text-wrap:balance}
+p{margin:0 0 19px}
+li{margin-bottom:14px;padding-left:5px}
+li::marker{color:var(--mint)}
+ul,ol{padding-left:22px}
+aside{border-left:3px solid var(--mint);background:#10272c;padding:16px 20px;font-size:16px;margin:24px 0}
+.matrix,.sample{margin:26px 0;border:1px solid #304057;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.55}
+th,td{padding:13px 15px;vertical-align:top;overflow-wrap:anywhere}
+th{background:#19293d;color:#e2ebf7;font-size:14px}
+td{border-top:1px solid var(--edge)}
+td:first-child{color:var(--ink);font-weight:550;width:24%}
+.sample{background:#070f1b}
+.sample figcaption{padding:10px 14px 10px 19px;background:#17263a;font-size:13px;line-height:1.4;gap:12px;color:#dae8f8}
+button{color:var(--ink);background:#20354d;border:1px solid #405874;border-radius:6px;padding:7px 11px;font:inherit;white-space:nowrap;cursor:pointer}
+button:hover{border-color:var(--mint)}
+button span{color:var(--mint)}
+pre{overflow:auto;margin:0;padding:20px;tab-size:4;line-height:1.64}
+code{font:14px/1.7 var(--mono);color:#d9e9ff}
+.result{background:#111e2c;border-top:1px solid var(--edge);padding:14px 19px;font-size:13px;line-height:1.75;overflow-wrap:anywhere}
+.result b{color:var(--mint)}
+details{border-bottom:1px solid var(--edge);padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--ink)}
+summary::marker{color:var(--mint)}
+details p{margin:12px 0 0}
+.refs a{display:block;margin-bottom:8px;font-size:16px}
+footer{border-top:1px solid var(--edge);background:#0a121e;padding:36px 0}
+.links{display:flex;flex-wrap:wrap;gap:13px 28px;margin:15px 0}
+.links a{font-size:15px;text-decoration:none}
+.extra a{color:var(--soft);text-decoration:underline}
+.end{border-top:1px solid var(--edge);padding-top:20px;margin-top:26px;color:var(--soft);font-size:12px}
+@media(max-width:950px){.hero{gap:4%;grid-template-columns:1fr 1fr}.layout{grid-template-columns:185px minmax(0,1fr);gap:5%}.hero p{font-size:16px}.scope{padding:12px 12px 0}}
+@media(max-width:760px){header .wrap{min-height:60px}.channel{display:none}.hero,.layout{display:block}.hero{padding:34px 0 28px}.scope{margin:27px auto 0;max-width:485px}.layout{padding:24px 0 40px}.toc{position:static;margin:0 0 32px;border-bottom:1px solid var(--edge);padding-bottom:18px}.toc h2{margin-bottom:7px}.toc a{padding:5px 0}.meta{font-size:12px}.meta span{margin:0 4px}body{font-size:16px}.tag{font-size:10px;letter-spacing:.75px}.brand{font-size:17px}.brand svg{width:25px}th,td{padding:9px 7px;font-size:13px}.sample figcaption{font-size:12px;padding:10px}pre{padding:14px}code{font-size:13px}.links{display:grid;gap:10px}.end{font-size:11px}button{min-height:40px}.result{padding:12px}.scope figcaption{font-size:13px}}
+
+#notice{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#article">Skip to guide</a>
+<header><div class="wrap"><a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#65e2c3"/><path d="m2 15 14 7 14-7M2 21l14 7 14-7" fill="none" stroke="#65e2c3" stroke-width="3"/></svg>StackCheck</a><span class="channel">Engineering guides</span><span class="tag">Short drama / 03A</span></div></header>
+<main class="wrap">
+<div class="hero">
+<div><div class="label">Picture continuity</div><h1>Did the edit flip the shot or did the AI move the prop?</h1><p>Check a face scar, a lapel pin and a set sign across takes. Separate a mirrored shot from local character drift, then recover the crop without losing the actor.</p><div class="meta">SQLite + Python<span>/</span>2 tested examples</div></div>
+<figure class="scope"><svg viewBox="0 0 432 204" aria-hidden="true" class="diagram"><text x="106" y="18" fill="#65e2c3" font-size="13" text-anchor="middle">SOURCE</text><rect x="12" y="30" width="188" height="161" fill="#1b2d42" opacity="1" rx="7"/><g transform="translate(12,30) scale(1,1)"><rect x="12" y="14" width="46" height="32" fill="#354962" opacity="1" rx="4"/><text x="35" y="37" fill="#e9f0fc" font-size="21" text-anchor="middle">12</text><path d="M40 152L48 126L92 105L115 105L160 126L168 152" fill="none" stroke="#7991ac" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/><path d="M80 111L103 148L126 111M92 105V96M115 105V96" fill="none" stroke="#7991ac" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/><ellipse cx="103" cy="65" rx="33" ry="40" fill="#22374d" stroke="#91a9c4" stroke-width="2"/><path d="M71 59Q108 49 112 30Q119 49 135 55M82 63h13M111 63h13M98 86h10" fill="none" stroke="#a6b6cb" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/><path d="M83 50l9 9" fill="none" stroke="#65e2c3" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/><path d="M134 132l-10 -7 10 1 7 -6 -2 10Z" fill="none" stroke="#65e2c3" stroke-width="3" stroke-dasharray="none" stroke-linejoin="round"/></g><text x="326" y="18" fill="#ffb374" font-size="13" text-anchor="middle">REVERSED</text><rect x="232" y="30" width="188" height="161" fill="#1b2d42" opacity="1" rx="7"/><g transform="translate(420,30) scale(-1,1)"><rect x="12" y="14" width="46" height="32" fill="#354962" opacity="1" rx="4"/><text x="35" y="37" fill="#e9f0fc" font-size="21" text-anchor="middle">12</text><path d="M40 152L48 126L92 105L115 105L160 126L168 152" fill="none" stroke="#7991ac" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/><path d="M80 111L103 148L126 111M92 105V96M115 105V96" fill="none" stroke="#7991ac" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/><ellipse cx="103" cy="65" rx="33" ry="40" fill="#22374d" stroke="#91a9c4" stroke-width="2"/><path d="M71 59Q108 49 112 30Q119 49 135 55M82 63h13M111 63h13M98 86h10" fill="none" stroke="#a6b6cb" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/><path d="M83 50l9 9" fill="none" stroke="#ffb374" stroke-width="4" stroke-dasharray="none" stroke-linejoin="round"/><path d="M134 132l-10 -7 10 1 7 -6 -2 10Z" fill="none" stroke="#ffb374" stroke-width="3" stroke-dasharray="none" stroke-linejoin="round"/></g><path d="M204 108h23m-7 -7l7 7-7 7" fill="none" stroke="#a6b6cb" stroke-width="2" stroke-dasharray="none" stroke-linejoin="round"/></svg><figcaption>In a flipped copy, the set number, brow scar and pin all reverse together. A pin that moves alone calls for a different fix.</figcaption></figure>
+</div>
+<div class="layout"><nav class="toc" aria-label="On this page"><h2>On this page</h2><a href="#anchors"><small>01</small>Choose three independent landmarks</a><a href="#audit"><small>02</small>Classify the disagreement</a><a href="#crop"><small>03</small>Recover an off-center crop</a><a href="#repair"><small>04</small>Repair the affected layer</a><a href="#faq"><small>05</small>Frequently asked questions</a><a href="#sources"><small>06</small>Technical references</a></nav>
+<article id="article" aria-label="Did the edit flip the shot or did the AI move the prop?"><section id="anchors"><div class="index">01 / 06</div><h2>Choose three independent landmarks</h2><p>In the master shot, a clerk wears a brass bird on her left lapel. In a generated close-up, the pin appears on the opposite side. Flipping the whole close-up makes the pin look right, but now the room number reads backward and the clerk’s eyebrow scar moves.</p>
+<p>Trace the first frame where the disagreement appears. Compare the approved reference, source render, editor preview and final vertical export at the same source instant. Include the entire frame before judging a tight crop. A sign outside the delivery rectangle may be the best evidence you have.</p><div class="matrix"><table><thead><tr><th scope="col">Landmark</th><th scope="col">What to compare</th><th scope="col">When to abstain</th></tr></thead><tbody><tr><td>Set</td><td>The printed room number 12 on a fixed door, read from the front.</td><td>The door is seen through glass, the digits are malformed or the sign was added as a later overlay.</td></tr><tr><td>Character</td><td>The scar follows the same anatomical eyebrow relative to the nose and ear.</td><td>A profile hides the far brow or a strand of hair crosses it.</td></tr><tr><td>Prop</td><td>The bird is pinned to the same lapel and its beak points toward the jacket opening.</td><td>The jacket is inside out, the lapel folds over or the actor intentionally removes the pin.</td></tr></tbody></table></div>
+<p>A reverse angle moves objects around the screen. It does not reverse printed digits on the same face of a sign. Use anatomical left and right for body landmarks, and compare the pin with the seam it is attached to. A horizontal screen coordinate alone cannot establish a continuity error.</p></section>
+<section id="audit"><div class="index">02 / 06</div><h2>Classify the disagreement</h2><p>Enter one reviewer observation per take and checkpoint. Use +1 for a landmark that agrees with the approved orientation, −1 for a clear reversal and NULL when the view cannot settle it. Run this example in a fresh SQLite session. The five candidate takes are independent alternatives at the same story beat.</p><figure class="sample"><figcaption><span>SQLite · Landmark comparison</span><button type="button" data-copy="a1" aria-label="Copy SQLite · Landmark comparison"><span aria-hidden="true">▢</span> Copy</button></figcaption><pre tabindex="0"><code id="a1" data-lang="sql">WITH takes(id) AS (VALUES (&#x27;T1&#x27;),(&#x27;T2&#x27;),(&#x27;T3&#x27;),(&#x27;T4&#x27;),(&#x27;T5&#x27;)),
+checks(id, set_mark, face_mark, prop_mark) AS (
+  VALUES (&#x27;T1&#x27;, -1, -1, -1),
+         (&#x27;T2&#x27;,  1,  1, -1),
+         (&#x27;T3&#x27;,  1, -1,  1),
+         (&#x27;T4&#x27;,  1, NULL, -1)
+)
+SELECT t.id, CASE
+  WHEN c.id IS NULL THEN &#x27;NO REVIEW&#x27;
+  WHEN set_mark IS NULL OR face_mark IS NULL OR prop_mark IS NULL
+    THEN &#x27;INCOMPLETE&#x27;
+  WHEN set_mark = -1 AND face_mark = -1 AND prop_mark = -1
+    THEN &#x27;CHECK FLIP&#x27;
+  WHEN set_mark = 1 AND face_mark = 1 AND prop_mark = -1
+    THEN &#x27;PROP ONLY&#x27;
+  WHEN set_mark = 1 AND face_mark = -1 AND prop_mark = 1
+    THEN &#x27;FACE ONLY&#x27;
+  WHEN set_mark = 1 AND face_mark = 1 AND prop_mark = 1
+    THEN &#x27;MATCH&#x27;
+  ELSE &#x27;REVIEW LAYERS&#x27;
+END AS decision
+FROM takes t LEFT JOIN checks c ON c.id = t.id
+ORDER BY t.id;</code></pre><div class="result"><b>Expected</b> T1 CHECK FLIP · T2 PROP ONLY · T3 FACE ONLY · T4 INCOMPLETE · T5 NO REVIEW</div></figure>
+<p>For T1, bypass the horizontal transform on a duplicate timeline. If all three return to their approved orientation, isolate the first altered stage. T2 points to a prop-layer problem. T3 sends you back to the face reference or a face replacement. T4 has a known pin conflict but lacks enough evidence to classify the entire shot. T5 has no observation at all.</p>
+<aside><strong>Three reversals are a lead.</strong> A generator can mirror a reference before the editor sees it. Compare the source render with the preview. If the original is already reversed, disabling an unrelated timeline effect will not recover the reference pose.</aside>
+<p>For production, give each row a unique sequence revision, take and source frame. Constrain mark values to ±1 or NULL. Join from the planned checkpoint list to keep an unreviewed take visible. With multiple layers, inspect the clean plate and actor composite separately before treating a mixed result as model drift.</p></section>
+<section id="crop"><div class="index">03 / 06</div><h2>Recover an off-center crop</h2><p>The editor has a 1,920-pixel-wide source and a 608-pixel-wide portrait crop starting at x = 420. The crop selects integer columns 420 through 1,027 inclusive. A mirror of a source pixel uses <strong>W − 1 − x</strong>. A mirror of the whole crop starts at <strong>W − left − width</strong>. These formulas differ because one locates a pixel and the other locates the start of an interval.</p>
+<p>Run this Python 3 block in a POSIX shell. It compares cropping before a flip with flipping before a compensated crop. The final column shows what happens if the editor keeps the old origin after moving the flip upstream.</p><figure class="sample"><figcaption><span>Python · Crop order check</span><button type="button" data-copy="a2" aria-label="Copy Python · Crop order check"><span aria-hidden="true">▢</span> Copy</button></figcaption><pre tabindex="0"><code id="a2" data-lang="python">python3 - &lt;&lt;&#x27;PY&#x27;
+W, width, left = 1920, 608, 420
+marks = {&quot;sign&quot;: 465, &quot;scar&quot;: 718, &quot;pin&quot;: 980}
+mirror_left = W - left - width
+print(&quot;reflected crop origin&quot;, mirror_left)
+for label, x in marks.items():
+    assert left &lt;= x &lt; left + width
+    flipped = W - 1 - x
+    crop_first = width - 1 - (x - left)
+    flip_first = flipped - mirror_left
+    stale = flipped - left
+    print(label, crop_first, flip_first, stale)
+    assert 0 &lt;= crop_first &lt; width and crop_first == flip_first
+    assert width - 1 - crop_first + left == x
+PY</code></pre><div class="result"><b>Reflected crop origin</b> 892 px<br><b>Crop first / flip first / stale origin</b><br>sign &nbsp;562 / 562 / 1034<br>scar &nbsp;309 / 309 / 781<br>pin &nbsp;&nbsp;47 / &nbsp;47 / 519</div></figure>
+<p>With the stale origin, the sign and scar land beyond column 607. The pin stays inside, shifted 472 pixels to the right. A reviewer who sees only the pin could mistake reframing for a new costume. To remove an unwanted flip, restore the unmirrored source and its original crop at 420. Use 892 only if the source reaching the crop is mirrored.</p>
+<p>This calculation assumes square pixels, a horizontal reflection and no intervening scale or rotation. If the editor applies stabilization or a tracked crop, compute the origin at each keyframe in the coordinate system at that stage. Verify at full resolution after proxy scaling and rotation metadata have been applied.</p></section>
+<section id="repair"><div class="index">04 / 06</div><h2>Repair the affected layer</h2><ol><li><strong>Whole image reversed.</strong> Remove the unintended transform at its first occurrence. Inspect nested sequences and export presets. Recheck eyelines and screen direction against the preceding wide and following reaction.</li>
+<li><strong>Only the pin moved.</strong> Keep the approved face and background. Track the lapel seam, remove the stray copy and composite the brass bird at the approved attachment point. Restore the hand or collar in front of it when it becomes occluded.</li>
+<li><strong>Only the scar moved.</strong> Check the orientation of the face reference and any replacement crop. Correct that layer, then inspect both eyebrows through the head turn. A single still can conceal a scar that slides across the brow.</li>
+<li><strong>Evidence is mixed.</strong> Disable overlays on a review copy. A correctly oriented title over a flipped camera plate gives a false vote for the set. Recover a landmark baked into the plate or leave the take unresolved.</li></ol>
+<p>Approve only after checking the first clear pose, maximum head turn and last clear pose in the delivered crop. Save the source frame numbers, transform order and reference revision with the decision. The SQL compares annotations. It cannot identify a face or read a sign from pixels.</p></section>
+<section id="faq"><div class="index">05 / 06</div><h2>Frequently asked questions</h2><details><summary>Does a character walking the other way prove a horizontal flip?</summary><p>No. Blocking, camera position and crossing the axis can reverse screen direction. Check an asymmetric landmark whose orientation is known in that view.</p></details><details><summary>Why is the reflected crop origin off by one pixel?</summary><p>Pixel indices end at W minus one. The last included crop pixel is left plus width minus one. Reflect that last pixel to obtain W minus left minus width.</p></details><details><summary>What if the actor is looking into a mirror?</summary><p>Treat the reflection as its own view. Label the intended reflection before comparing landmarks and keep the real actor and reflected actor in separate observations.</p></details></section>
+<section id="sources"><div class="index">06 / 06</div><h2>Technical references</h2><div class="refs"><a href="https://www.sqlite.org/lang_select.html">SQLite · Unmatched rows in a LEFT JOIN ↗</a><a href="https://ffmpeg.org/ffmpeg-filters.html#crop">FFmpeg · Crop coordinates ↗</a><a href="https://ffmpeg.org/ffmpeg-filters.html#hflip">FFmpeg · Horizontal reflection ↗</a></div></section></article></div>
+</main>
+<footer><div class="wrap"><div class="label">Production tools</div>
+<div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-a_tools">Open StackCheck tools ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-a_xrsiz">FFmpeg export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-a_ayazln">ShortForge QA CLI ↗</a></div>
+<div class="links extra"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-a_wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-a_mskxvc">Payment ledger starter ↗</a></div>
+<div class="end"><span>StackCheck / Short drama 03A</span><a href="#top">Back to top ↑</a></div></div></footer>
+<div id="notice" role="status"></div>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const original = button.innerHTML;
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const value = code.textContent;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    button.textContent = ok ? 'Copied!' : 'Select & copy';
+    document.getElementById('notice').textContent = ok ? 'Copied ' + code.id : 'Copy the selected text manually.';
+    timer = setTimeout(() => { button.innerHTML = original; }, 2000);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function mark() {
+  let current = links[0];
+  for (const link of links) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 120) current = link;
+    link.removeAttribute('aria-current');
+  }
+  current.setAttribute('aria-current','location');
+}
+addEventListener('scroll',mark,{passive:true});
+mark();
+</script>
+</body>
+</html>

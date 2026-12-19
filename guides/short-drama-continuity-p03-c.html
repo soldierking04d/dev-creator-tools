@@ -1,0 +1,239 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Remove a stereo cut pop that mono hides</title>
+<meta name="description" content="Measure a stereo click that cancels in mono. Use FFmpeg to taper only the side signal, then verify the center, sample count and surrounding audio in Python.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-c.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-c.html#article",
+  "headline": "Remove a stereo cut pop that mono hides",
+  "description": "Measure a stereo click that cancels in mono. Use FFmpeg to taper only the side signal, then verify the center, sample count and surrounding audio in Python.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-c.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-c.html",
+  "inLanguage": "en",
+  "articleSection": "Audio repair",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck"
+  },
+  "proficiencyLevel": "Intermediate"
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-c.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does a mono meter miss this click?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An equal and opposite change cancels in the channel average. The difference signal retains the discontinuity. A mono check alone cannot clear a stereo edit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will a normal crossfade keep the same duration?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An overlapping crossfade consumes time when concatenating clips without extra handles. This local taper changes gain in place. It leaves every sample index where it was."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I use the numeric limits on a 24-bit master?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. These thresholds describe one 16-bit fixture. Preserve source precision, measure relative to the local waveform and listen to the result before committing the edit."
+      }
+    }
+  ],
+  "inLanguage": "en"
+}</script>
+<style>:root{color-scheme:dark;--page:#0c1421;--panel:#111e30;--edge:#29394e;--ink:#edf3fb;--body:#c3cfdf;--soft:#a3b5cc;--mint:#65e2c3;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--page);color:var(--body);font:17px/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffbd79;outline-offset:4px}
+.skip{position:absolute;left:-999px}
+.skip:focus{left:1rem;top:1rem;padding:.4rem;background:var(--page)}
+.wrap{width:min(1140px,90%);margin:auto}
+header{border-bottom:1px solid var(--edge);background:#0a121e}
+header .wrap,.brand,.tag,.sample figcaption,.end{display:flex;align-items:center}
+header .wrap,.sample figcaption,.end{justify-content:space-between}
+header .wrap{min-height:72px}
+.brand{font-size:19px;font-weight:750;letter-spacing:-.6px;gap:11px;color:var(--ink);text-decoration:none}
+.brand svg{width:29px}
+.channel{margin-right:auto;margin-left:24px;padding-left:24px;border-left:1px solid var(--edge);font-size:14px;color:var(--soft)}
+.tag,.label,.toc h2,.index,.result,.sample figcaption,.diagram,.end{font-family:var(--mono)}
+.tag,.label,.toc h2,.index{font-size:12px;line-height:1.5;letter-spacing:1.35px;text-transform:uppercase;font-weight:600}
+.tag,.label,.index{color:var(--mint)}
+.tag{gap:9px}
+.tag:before{content:"";width:7px;height:7px;border-radius:50%;background:currentColor}
+.hero{display:grid;grid-template-columns:1.17fr 1fr;align-items:center;gap:6%;padding:64px 0 56px;border-bottom:1px solid var(--edge)}
+h1,h2,h3,strong,b{color:var(--ink)}
+h1{font-size:clamp(38px,4.18vw,60px);letter-spacing:-.047em;line-height:1.07;margin:19px 0 20px;text-wrap:balance}
+.hero p{font-size:18px;line-height:1.62;margin:0}
+.meta{margin-top:23px;font:13px/1.55 var(--mono);color:var(--soft)}
+.meta span{color:#526882;margin:0 9px}
+figure{margin:0;min-width:0}
+.scope{padding:19px 20px 0;border-radius:13px;background:linear-gradient(140deg,#132236,#101b2a);border:1px solid #32465d}
+.diagram{display:block;width:100%;height:auto}
+.scope figcaption{border-top:1px solid var(--edge);padding:14px 0 16px;margin-top:9px;color:var(--body);font-size:14px;line-height:1.5}
+.layout{display:grid;grid-template-columns:238px minmax(0,745px);gap:7%;align-items:start;padding:52px 0 60px}
+.toc{position:sticky;top:34px}
+.toc h2{margin:0 0 18px;color:var(--soft)}
+.toc a{display:flex;gap:11px;padding:9px 0;text-decoration:none;font-size:14px;color:var(--body);line-height:1.46}
+.toc a:hover,.toc a[aria-current]{color:var(--mint)}
+.toc small{font:12px/1.7 var(--mono);color:#8da5c2}
+article{min-width:0}
+section{scroll-margin-top:28px}
+section+section{margin-top:45px;border-top:1px solid var(--edge);padding-top:40px}
+h2{font-size:clamp(25px,2.3vw,33px);line-height:1.18;letter-spacing:-.027em;margin:9px 0 19px;text-wrap:balance}
+p{margin:0 0 19px}
+li{margin-bottom:14px;padding-left:5px}
+li::marker{color:var(--mint)}
+ul,ol{padding-left:22px}
+aside{border-left:3px solid var(--mint);background:#10272c;padding:16px 20px;font-size:16px;margin:24px 0}
+.matrix,.sample{margin:26px 0;border:1px solid #304057;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.55}
+th,td{padding:13px 15px;vertical-align:top;overflow-wrap:anywhere}
+th{background:#19293d;color:#e2ebf7;font-size:14px}
+td{border-top:1px solid var(--edge)}
+td:first-child{color:var(--ink);font-weight:550;width:24%}
+.sample{background:#070f1b}
+.sample figcaption{padding:10px 14px 10px 19px;background:#17263a;font-size:13px;line-height:1.4;gap:12px;color:#dae8f8}
+button{color:var(--ink);background:#20354d;border:1px solid #405874;border-radius:6px;padding:7px 11px;font:inherit;white-space:nowrap;cursor:pointer}
+button:hover{border-color:var(--mint)}
+button span{color:var(--mint)}
+pre{overflow:auto;margin:0;padding:20px;tab-size:4;line-height:1.64}
+code{font:14px/1.7 var(--mono);color:#d9e9ff}
+.result{background:#111e2c;border-top:1px solid var(--edge);padding:14px 19px;font-size:13px;line-height:1.75;overflow-wrap:anywhere}
+.result b{color:var(--mint)}
+details{border-bottom:1px solid var(--edge);padding:14px 0}
+summary{cursor:pointer;font-weight:600;color:var(--ink)}
+summary::marker{color:var(--mint)}
+details p{margin:12px 0 0}
+.refs a{display:block;margin-bottom:8px;font-size:16px}
+footer{border-top:1px solid var(--edge);background:#0a121e;padding:36px 0}
+.links{display:flex;flex-wrap:wrap;gap:13px 28px;margin:15px 0}
+.links a{font-size:15px;text-decoration:none}
+.extra a{color:var(--soft);text-decoration:underline}
+.end{border-top:1px solid var(--edge);padding-top:20px;margin-top:26px;color:var(--soft);font-size:12px}
+@media(max-width:950px){.hero{gap:4%;grid-template-columns:1fr 1fr}.layout{grid-template-columns:185px minmax(0,1fr);gap:5%}.hero p{font-size:16px}.scope{padding:12px 12px 0}}
+@media(max-width:760px){header .wrap{min-height:60px}.channel{display:none}.hero,.layout{display:block}.hero{padding:34px 0 28px}.scope{margin:27px auto 0;max-width:485px}.layout{padding:24px 0 40px}.toc{position:static;margin:0 0 32px;border-bottom:1px solid var(--edge);padding-bottom:18px}.toc h2{margin-bottom:7px}.toc a{padding:5px 0}.meta{font-size:12px}.meta span{margin:0 4px}body{font-size:16px}.tag{font-size:10px;letter-spacing:.75px}.brand{font-size:17px}.brand svg{width:25px}th,td{padding:9px 7px;font-size:13px}.sample figcaption{font-size:12px;padding:10px}pre{padding:14px}code{font-size:13px}.links{display:grid;gap:10px}.end{font-size:11px}button{min-height:40px}.result{padding:12px}.scope figcaption{font-size:13px}}
+
+#notice{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#article">Skip to guide</a>
+<header><div class="wrap"><a class="brand" href="#top"><svg viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#65e2c3"/><path d="m2 15 14 7 14-7M2 21l14 7 14-7" fill="none" stroke="#65e2c3" stroke-width="3"/></svg>StackCheck</a><span class="channel">Engineering guides</span><span class="tag">Short drama / 03C</span></div></header>
+<main class="wrap">
+<div class="hero">
+<div><div class="label">Audio repair</div><h1>Remove a stereo cut pop that mono hides</h1><p>Measure a stereo click that cancels in mono. Use FFmpeg to taper only the side signal, then verify the center, sample count and surrounding audio in Python.</p><div class="meta">Python + FFmpeg<span>/</span>3 tested examples</div></div>
+<figure class="scope"><svg viewBox="0 0 432 204" aria-hidden="true" class="diagram"><path d="M16 57H416" fill="none" stroke="#3e526c" stroke-width="1" stroke-dasharray="none" stroke-linejoin="round"/><path d="M16 145H416" fill="none" stroke="#3e526c" stroke-width="1" stroke-dasharray="none" stroke-linejoin="round"/><path d="M216 17V183" fill="none" stroke="#a6b6cb" stroke-width="1" stroke-dasharray="3 4" stroke-linejoin="round"/><path d="M16.00 57.00L16.56 57.39L17.11 57.79L17.67 58.18L18.22 58.57L18.78 58.96L19.33 59.35L19.89 59.75L20.44 60.14L21.00 60.53L21.56 60.92L22.11 61.30L22.67 61.69L23.22 62.08L23.78 62.47L24.33 62.85L24.89 63.24L25.44 63.62L26.00 64.00L26.56 64.38L27.11 64.76L27.67 65.14L28.22 65.52L28.78 65.90L29.33 66.27L29.89 66.64L30.44 67.01L31.00 67.38L31.56 67.75L32.11 68.12L32.67 68.48L33.22 68.84L33.78 69.20L34.33 69.56L34.89 69.92L35.44 70.27L36.00 70.62L36.56 70.97L37.11 71.31L37.67 71.66L38.22 72.00L38.78 72.34L39.33 72.67L39.89 73.01L40.44 73.34L41.00 73.67L41.56 73.99L42.11 74.31L42.67 74.63L43.22 74.95L43.78 75.26L44.33 75.57L44.89 75.88L45.44 76.18L46.00 76.48L46.56 76.78L47.11 77.07L47.67 77.36L48.22 77.65L48.78 77.93L49.33 78.21L49.89 78.49L50.44 78.76L51.00 79.03L51.56 79.29L52.11 79.56L52.67 79.81L53.22 80.07L53.78 80.31L54.33 80.56L54.89 80.80L55.44 81.04L56.00 81.27L56.56 81.50L57.11 81.72L57.67 81.94L58.22 82.16L58.78 82.37L59.33 82.58L59.89 82.78L60.44 82.98L61.00 83.17L61.56 83.36L62.11 83.55L62.67 83.73L63.22 83.91L63.78 84.08L64.33 84.24L64.89 84.41L65.44 84.56L66.00 84.72L66.56 84.86L67.11 85.01L67.67 85.15L68.22 85.28L68.78 85.41L69.33 85.53L69.89 85.65L70.44 85.76L71.00 85.87L71.56 85.98L72.11 86.08L72.67 86.17L73.22 86.26L73.78 86.34L74.33 86.42L74.89 86.50L75.44 86.57L76.00 86.63L76.56 86.69L77.11 86.74L77.67 86.79L78.22 86.84L78.78 86.87L79.33 86.91L79.89 86.94L80.44 86.96L81.00 86.98L81.56 86.99L82.11 87.00L82.67 87.00L83.22 87.00L83.78 86.99L84.33 86.98L84.89 86.96L85.44 86.94L86.00 86.91L86.56 86.87L87.11 86.84L87.67 86.79L88.22 86.74L88.78 86.69L89.33 86.63L89.89 86.57L90.44 86.50L91.00 86.42L91.56 86.34L92.11 86.26L92.67 86.17L93.22 86.08L93.78 85.98L94.33 85.87L94.89 85.76L95.44 85.65L96.00 85.53L96.56 85.41L97.11 85.28L97.67 85.15L98.22 85.01L98.78 84.86L99.33 84.72L99.89 84.56L100.44 84.41L101.00 84.24L101.56 84.08L102.11 83.91L102.67 83.73L103.22 83.55L103.78 83.36L104.33 83.17L104.89 82.98L105.44 82.78L106.00 82.58L106.56 82.37L107.11 82.16L107.67 81.94L108.22 81.72L108.78 81.50L109.33 81.27L109.89 81.04L110.44 80.80L111.00 80.56L111.56 80.31L112.11 80.07L112.67 79.81L113.22 79.56L113.78 79.29L114.33 79.03L114.89 78.76L115.44 78.49L116.00 78.21L116.56 77.93L117.11 77.65L117.67 77.36L118.22 77.07L118.78 76.78L119.33 76.48L119.89 76.18L120.44 75.88L121.00 75.57L121.56 75.26L122.11 74.95L122.67 74.63L123.22 74.31L123.78 73.99L124.33 73.67L124.89 73.34L125.44 73.01L126.00 72.67L126.56 72.34L127.11 72.00L127.67 71.66L128.22 71.31L128.78 70.97L129.33 70.62L129.89 70.27L130.44 69.92L131.00 69.56L131.56 69.20L132.11 68.84L132.67 68.48L133.22 68.12L133.78 67.75L134.33 67.38L134.89 67.01L135.44 66.64L136.00 66.27L136.56 65.90L137.11 65.52L137.67 65.14L138.22 64.76L138.78 64.38L139.33 64.00L139.89 63.62L140.44 63.24L141.00 62.85L141.56 62.47L142.11 62.08L142.67 61.69L143.22 61.30L143.78 60.92L144.33 60.53L144.89 60.14L145.44 59.75L146.00 59.35L146.56 58.96L147.11 58.57L147.67 58.18L148.22 57.79L148.78 57.39L149.33 57.00L149.89 56.61L150.44 56.21L151.00 55.82L151.56 55.43L152.11 55.04L152.67 54.65L153.22 54.25L153.78 53.86L154.33 53.47L154.89 53.08L155.44 52.70L156.00 52.31L156.56 51.92L157.11 51.53L157.67 51.15L158.22 50.76L158.78 50.38L159.33 50.00L159.89 49.62L160.44 49.24L161.00 48.86L161.56 48.48L162.11 48.10L162.67 47.73L163.22 47.36L163.78 46.99L164.33 46.62L164.89 46.25L165.44 45.88L166.00 45.52L166.56 45.16L167.11 44.80L167.67 44.44L168.22 44.08L168.78 43.73L169.33 43.38L169.89 43.03L170.44 42.69L171.00 42.34L171.56 42.00L172.11 41.66L172.67 41.33L173.22 40.99L173.78 40.66L174.33 40.33L174.89 40.01L175.44 39.69L176.00 39.37L176.56 39.05L177.11 38.74L177.67 38.43L178.22 38.12L178.78 37.82L179.33 37.52L179.89 37.22L180.44 36.93L181.00 36.64L181.56 36.35L182.11 36.07L182.67 35.79L183.22 35.51L183.78 35.24L184.33 34.97L184.89 34.71L185.44 34.44L186.00 34.19L186.56 33.93L187.11 33.69L187.67 33.44L188.22 33.20L188.78 32.96L189.33 32.73L189.89 32.50L190.44 32.28L191.00 32.06L191.56 31.84L192.11 31.63L192.67 31.42L193.22 31.22L193.78 31.02L194.33 30.83L194.89 30.64L195.44 30.45L196.00 30.27L196.56 30.09L197.11 29.92L197.67 29.76L198.22 29.59L198.78 29.44L199.33 29.28L199.89 29.14L200.44 28.99L201.00 28.85L201.56 28.72L202.11 28.59L202.67 28.47L203.22 28.35L203.78 28.24L204.33 28.13L204.89 28.02L205.44 27.92L206.00 27.83L206.56 27.74L207.11 27.66L207.67 27.58L208.22 27.50L208.78 27.43L209.33 27.37L209.89 27.31L210.44 27.26L211.00 27.21L211.56 27.16L212.11 27.13L212.67 27.09L213.22 27.06L213.78 27.04L214.33 27.02L214.89 27.01L215.44 27.00L216.00 87.00L216.56 87.00L217.11 86.99L217.67 86.98L218.22 86.96L218.78 86.94L219.33 86.91L219.89 86.87L220.44 86.84L221.00 86.79L221.56 86.74L222.11 86.69L222.67 86.63L223.22 86.57L223.78 86.50L224.33 86.42L224.89 86.34L225.44 86.26L226.00 86.17L226.56 86.08L227.11 85.98L227.67 85.87L228.22 85.76L228.78 85.65L229.33 85.53L229.89 85.41L230.44 85.28L231.00 85.15L231.56 85.01L232.11 84.86L232.67 84.72L233.22 84.56L233.78 84.41L234.33 84.24L234.89 84.08L235.44 83.91L236.00 83.73L236.56 83.55L237.11 83.36L237.67 83.17L238.22 82.98L238.78 82.78L239.33 82.58L239.89 82.37L240.44 82.16L241.00 81.94L241.56 81.72L242.11 81.50L242.67 81.27L243.22 81.04L243.78 80.80L244.33 80.56L244.89 80.31L245.44 80.07L246.00 79.81L246.56 79.56L247.11 79.29L247.67 79.03L248.22 78.76L248.78 78.49L249.33 78.21L249.89 77.93L250.44 77.65L251.00 77.36L251.56 77.07L252.11 76.78L252.67 76.48L253.22 76.18L253.78 75.88L254.33 75.57L254.89 75.26L255.44 74.95L256.00 74.63L256.56 74.31L257.11 73.99L257.67 73.67L258.22 73.34L258.78 73.01L259.33 72.67L259.89 72.34L260.44 72.00L261.00 71.66L261.56 71.31L262.11 70.97L262.67 70.62L263.22 70.27L263.78 69.92L264.33 69.56L264.89 69.20L265.44 68.84L266.00 68.48L266.56 68.12L267.11 67.75L267.67 67.38L268.22 67.01L268.78 66.64L269.33 66.27L269.89 65.90L270.44 65.52L271.00 65.14L271.56 64.76L272.11 64.38L272.67 64.00L273.22 63.62L273.78 63.24L274.33 62.85L274.89 62.47L275.44 62.08L276.00 61.69L276.56 61.30L277.11 60.92L277.67 60.53L278.22 60.14L278.78 59.75L279.33 59.35L279.89 58.96L280.44 58.57L281.00 58.18L281.56 57.79L282.11 57.39L282.67 57.00L283.22 56.61L283.78 56.21L284.33 55.82L284.89 55.43L285.44 55.04L286.00 54.65L286.56 54.25L287.11 53.86L287.67 53.47L288.22 53.08L288.78 52.70L289.33 52.31L289.89 51.92L290.44 51.53L291.00 51.15L291.56 50.76L292.11 50.38L292.67 50.00L293.22 49.62L293.78 49.24L294.33 48.86L294.89 48.48L295.44 48.10L296.00 47.73L296.56 47.36L297.11 46.99L297.67 46.62L298.22 46.25L298.78 45.88L299.33 45.52L299.89 45.16L300.44 44.80L301.00 44.44L301.56 44.08L302.11 43.73L302.67 43.38L303.22 43.03L303.78 42.69L304.33 42.34L304.89 42.00L305.44 41.66L306.00 41.33L306.56 40.99L307.11 40.66L307.67 40.33L308.22 40.01L308.78 39.69L309.33 39.37L309.89 39.05L310.44 38.74L311.00 38.43L311.56 38.12L312.11 37.82L312.67 37.52L313.22 37.22L313.78 36.93L314.33 36.64L314.89 36.35L315.44 36.07L316.00 35.79L316.56 35.51L317.11 35.24L317.67 34.97L318.22 34.71L318.78 34.44L319.33 34.19L319.89 33.93L320.44 33.69L321.00 33.44L321.56 33.20L322.11 32.96L322.67 32.73L323.22 32.50L323.78 32.28L324.33 32.06L324.89 31.84L325.44 31.63L326.00 31.42L326.56 31.22L327.11 31.02L327.67 30.83L328.22 30.64L328.78 30.45L329.33 30.27L329.89 30.09L330.44 29.92L331.00 29.76L331.56 29.59L332.11 29.44L332.67 29.28L333.22 29.14L333.78 28.99L334.33 28.85L334.89 28.72L335.44 28.59L336.00 28.47L336.56 28.35L337.11 28.24L337.67 28.13L338.22 28.02L338.78 27.92L339.33 27.83L339.89 27.74L340.44 27.66L341.00 27.58L341.56 27.50L342.11 27.43L342.67 27.37L343.22 27.31L343.78 27.26L344.33 27.21L344.89 27.16L345.44 27.13L346.00 27.09L346.56 27.06L347.11 27.04L347.67 27.02L348.22 27.01L348.78 27.00L349.33 27.00L349.89 27.00L350.44 27.01L351.00 27.02L351.56 27.04L352.11 27.06L352.67 27.09L353.22 27.13L353.78 27.16L354.33 27.21L354.89 27.26L355.44 27.31L356.00 27.37L356.56 27.43L357.11 27.50L357.67 27.58L358.22 27.66L358.78 27.74L359.33 27.83L359.89 27.92L360.44 28.02L361.00 28.13L361.56 28.24L362.11 28.35L362.67 28.47L363.22 28.59L363.78 28.72L364.33 28.85L364.89 28.99L365.44 29.14L366.00 29.28L366.56 29.44L367.11 29.59L367.67 29.76L368.22 29.92L368.78 30.09L369.33 30.27L369.89 30.45L370.44 30.64L371.00 30.83L371.56 31.02L372.11 31.22L372.67 31.42L373.22 31.63L373.78 31.84L374.33 32.06L374.89 32.28L375.44 32.50L376.00 32.73L376.56 32.96L377.11 33.20L377.67 33.44L378.22 33.69L378.78 33.93L379.33 34.19L379.89 34.44L380.44 34.71L381.00 34.97L381.56 35.24L382.11 35.51L382.67 35.79L383.22 36.07L383.78 36.35L384.33 36.64L384.89 36.93L385.44 37.22L386.00 37.52L386.56 37.82L387.11 38.12L387.67 38.43L388.22 38.74L388.78 39.05L389.33 39.37L389.89 39.69L390.44 40.01L391.00 40.33L391.56 40.66L392.11 40.99L392.67 41.33L393.22 41.66L393.78 42.00L394.33 42.34L394.89 42.69L395.44 43.03L396.00 43.38L396.56 43.73L397.11 44.08L397.67 44.44L398.22 44.80L398.78 45.16L399.33 45.52L399.89 45.88L400.44 46.25L401.00 46.62L401.56 46.99L402.11 47.36L402.67 47.73L403.22 48.10L403.78 48.48L404.33 48.86L404.89 49.24L405.44 49.62L406.00 50.00L406.56 50.38L407.11 50.76L407.67 51.15L408.22 51.53L408.78 51.92L409.33 52.31L409.89 52.70L410.44 53.08L411.00 53.47L411.56 53.86L412.11 54.25L412.67 54.65L413.22 55.04L413.78 55.43L414.33 55.82L414.89 56.21L415.44 56.61L416.00 57.00" fill="none" stroke="#ffb374" stroke-width="2.3" stroke-dasharray="none" stroke-linejoin="round"/><text x="16" y="22" fill="#ffb374" font-size="12" text-anchor="start">ORIGINAL</text><path d="M16.00 145.00L16.56 145.39L17.11 145.79L17.67 146.18L18.22 146.57L18.78 146.96L19.33 147.35L19.89 147.75L20.44 148.14L21.00 148.53L21.56 148.92L22.11 149.30L22.67 149.69L23.22 150.08L23.78 150.47L24.33 150.85L24.89 151.24L25.44 151.62L26.00 152.00L26.56 152.38L27.11 152.76L27.67 153.14L28.22 153.52L28.78 153.90L29.33 154.27L29.89 154.64L30.44 155.01L31.00 155.38L31.56 155.75L32.11 156.12L32.67 156.48L33.22 156.84L33.78 157.20L34.33 157.56L34.89 157.92L35.44 158.27L36.00 158.62L36.56 158.97L37.11 159.31L37.67 159.66L38.22 160.00L38.78 160.34L39.33 160.67L39.89 161.01L40.44 161.34L41.00 161.67L41.56 161.99L42.11 162.31L42.67 162.63L43.22 162.95L43.78 163.26L44.33 163.57L44.89 163.88L45.44 164.18L46.00 164.48L46.56 164.78L47.11 165.07L47.67 165.36L48.22 165.65L48.78 165.93L49.33 166.21L49.89 166.49L50.44 166.76L51.00 167.03L51.56 167.29L52.11 167.56L52.67 167.81L53.22 168.07L53.78 168.31L54.33 168.56L54.89 168.80L55.44 169.04L56.00 169.27L56.56 169.50L57.11 169.72L57.67 169.94L58.22 170.16L58.78 170.37L59.33 170.58L59.89 170.78L60.44 170.98L61.00 171.17L61.56 171.36L62.11 171.55L62.67 171.73L63.22 171.91L63.78 172.08L64.33 172.24L64.89 172.41L65.44 172.56L66.00 172.72L66.56 172.86L67.11 173.01L67.67 173.15L68.22 173.28L68.78 173.41L69.33 173.53L69.89 173.65L70.44 173.76L71.00 173.87L71.56 173.98L72.11 174.08L72.67 174.17L73.22 174.26L73.78 174.34L74.33 174.42L74.89 174.50L75.44 174.57L76.00 174.63L76.56 174.69L77.11 174.74L77.67 174.79L78.22 174.84L78.78 174.87L79.33 174.91L79.89 174.94L80.44 174.96L81.00 174.98L81.56 174.99L82.11 175.00L82.67 175.00L83.22 175.00L83.78 174.98L84.33 174.97L84.89 174.94L85.44 174.90L86.00 174.86L86.56 174.81L87.11 174.75L87.67 174.69L88.22 174.62L88.78 174.54L89.33 174.45L89.89 174.35L90.44 174.25L91.00 174.14L91.56 174.02L92.11 173.90L92.67 173.77L93.22 173.63L93.78 173.48L94.33 173.33L94.89 173.17L95.44 173.01L96.00 172.83L96.56 172.65L97.11 172.47L97.67 172.28L98.22 172.08L98.78 171.87L99.33 171.66L99.89 171.44L100.44 171.22L101.00 170.99L101.56 170.76L102.11 170.52L102.67 170.27L103.22 170.02L103.78 169.77L104.33 169.51L104.89 169.24L105.44 168.97L106.00 168.69L106.56 168.41L107.11 168.13L107.67 167.84L108.22 167.55L108.78 167.25L109.33 166.95L109.89 166.65L110.44 166.34L111.00 166.03L111.56 165.72L112.11 165.40L112.67 165.08L113.22 164.76L113.78 164.43L114.33 164.10L114.89 163.77L115.44 163.44L116.00 163.11L116.56 162.77L117.11 162.43L117.67 162.09L118.22 161.75L118.78 161.41L119.33 161.07L119.89 160.72L120.44 160.38L121.00 160.04L121.56 159.69L122.11 159.34L122.67 159.00L123.22 158.65L123.78 158.31L124.33 157.96L124.89 157.62L125.44 157.28L126.00 156.93L126.56 156.59L127.11 156.25L127.67 155.91L128.22 155.57L128.78 155.24L129.33 154.90L129.89 154.57L130.44 154.24L131.00 153.91L131.56 153.58L132.11 153.26L132.67 152.94L133.22 152.62L133.78 152.30L134.33 151.99L134.89 151.68L135.44 151.37L136.00 151.07L136.56 150.77L137.11 150.47L137.67 150.18L138.22 149.89L138.78 149.60L139.33 149.32L139.89 149.04L140.44 148.77L141.00 148.50L141.56 148.23L142.11 147.97L142.67 147.71L143.22 147.46L143.78 147.21L144.33 146.97L144.89 146.73L145.44 146.50L146.00 146.27L146.56 146.05L147.11 145.83L147.67 145.61L148.22 145.40L148.78 145.20L149.33 145.00L149.89 144.81L150.44 144.62L151.00 144.43L151.56 144.26L152.11 144.08L152.67 143.92L153.22 143.75L153.78 143.60L154.33 143.44L154.89 143.30L155.44 143.16L156.00 143.02L156.56 142.89L157.11 142.76L157.67 142.64L158.22 142.53L158.78 142.42L159.33 142.32L159.89 142.22L160.44 142.12L161.00 142.03L161.56 141.95L162.11 141.87L162.67 141.80L163.22 141.73L163.78 141.66L164.33 141.61L164.89 141.55L165.44 141.50L166.00 141.46L166.56 141.42L167.11 141.38L167.67 141.35L168.22 141.32L168.78 141.30L169.33 141.28L169.89 141.27L170.44 141.26L171.00 141.25L171.56 141.25L172.11 141.25L172.67 141.26L173.22 141.27L173.78 141.28L174.33 141.30L174.89 141.32L175.44 141.34L176.00 141.37L176.56 141.40L177.11 141.43L177.67 141.46L178.22 141.50L178.78 141.54L179.33 141.59L179.89 141.63L180.44 141.68L181.00 141.73L181.56 141.78L182.11 141.84L182.67 141.89L183.22 141.95L183.78 142.01L184.33 142.07L184.89 142.14L185.44 142.20L186.00 142.27L186.56 142.33L187.11 142.40L187.67 142.47L188.22 142.54L188.78 142.61L189.33 142.68L189.89 142.75L190.44 142.83L191.00 142.90L191.56 142.97L192.11 143.04L192.67 143.12L193.22 143.19L193.78 143.26L194.33 143.33L194.89 143.40L195.44 143.47L196.00 143.54L196.56 143.61L197.11 143.68L197.67 143.75L198.22 143.82L198.78 143.88L199.33 143.95L199.89 144.01L200.44 144.07L201.00 144.13L201.56 144.19L202.11 144.25L202.67 144.30L203.22 144.36L203.78 144.41L204.33 144.46L204.89 144.51L205.44 144.55L206.00 144.60L206.56 144.64L207.11 144.68L207.67 144.72L208.22 144.75L208.78 144.79L209.33 144.82L209.89 144.85L210.44 144.87L211.00 144.90L211.56 144.92L212.11 144.94L212.67 144.95L213.22 144.97L213.78 144.98L214.33 144.99L214.89 144.99L215.44 145.00L216.00 145.00L216.56 145.00L217.11 145.01L217.67 145.01L218.22 145.02L218.78 145.03L219.33 145.05L219.89 145.06L220.44 145.08L221.00 145.10L221.56 145.13L222.11 145.15L222.67 145.18L223.22 145.21L223.78 145.25L224.33 145.28L224.89 145.32L225.44 145.36L226.00 145.40L226.56 145.45L227.11 145.49L227.67 145.54L228.22 145.59L228.78 145.64L229.33 145.70L229.89 145.75L230.44 145.81L231.00 145.87L231.56 145.93L232.11 145.99L232.67 146.05L233.22 146.12L233.78 146.18L234.33 146.25L234.89 146.32L235.44 146.39L236.00 146.46L236.56 146.53L237.11 146.60L237.67 146.67L238.22 146.74L238.78 146.81L239.33 146.88L239.89 146.96L240.44 147.03L241.00 147.10L241.56 147.17L242.11 147.25L242.67 147.32L243.22 147.39L243.78 147.46L244.33 147.53L244.89 147.60L245.44 147.67L246.00 147.73L246.56 147.80L247.11 147.86L247.67 147.93L248.22 147.99L248.78 148.05L249.33 148.11L249.89 148.16L250.44 148.22L251.00 148.27L251.56 148.32L252.11 148.37L252.67 148.41L253.22 148.46L253.78 148.50L254.33 148.54L254.89 148.57L255.44 148.60L256.00 148.63L256.56 148.66L257.11 148.68L257.67 148.70L258.22 148.72L258.78 148.73L259.33 148.74L259.89 148.75L260.44 148.75L261.00 148.75L261.56 148.74L262.11 148.73L262.67 148.72L263.22 148.70L263.78 148.68L264.33 148.65L264.89 148.62L265.44 148.58L266.00 148.54L266.56 148.50L267.11 148.45L267.67 148.39L268.22 148.34L268.78 148.27L269.33 148.20L269.89 148.13L270.44 148.05L271.00 147.97L271.56 147.88L272.11 147.78L272.67 147.68L273.22 147.58L273.78 147.47L274.33 147.36L274.89 147.24L275.44 147.11L276.00 146.98L276.56 146.84L277.11 146.70L277.67 146.56L278.22 146.40L278.78 146.25L279.33 146.08L279.89 145.92L280.44 145.74L281.00 145.57L281.56 145.38L282.11 145.19L282.67 145.00L283.22 144.80L283.78 144.60L284.33 144.39L284.89 144.17L285.44 143.95L286.00 143.73L286.56 143.50L287.11 143.27L287.67 143.03L288.22 142.79L288.78 142.54L289.33 142.29L289.89 142.03L290.44 141.77L291.00 141.50L291.56 141.23L292.11 140.96L292.67 140.68L293.22 140.40L293.78 140.11L294.33 139.82L294.89 139.53L295.44 139.23L296.00 138.93L296.56 138.63L297.11 138.32L297.67 138.01L298.22 137.70L298.78 137.38L299.33 137.06L299.89 136.74L300.44 136.42L301.00 136.09L301.56 135.76L302.11 135.43L302.67 135.10L303.22 134.76L303.78 134.43L304.33 134.09L304.89 133.75L305.44 133.41L306.00 133.07L306.56 132.72L307.11 132.38L307.67 132.04L308.22 131.69L308.78 131.35L309.33 131.00L309.89 130.66L310.44 130.31L311.00 129.96L311.56 129.62L312.11 129.28L312.67 128.93L313.22 128.59L313.78 128.25L314.33 127.91L314.89 127.57L315.44 127.23L316.00 126.89L316.56 126.56L317.11 126.23L317.67 125.90L318.22 125.57L318.78 125.24L319.33 124.92L319.89 124.60L320.44 124.28L321.00 123.97L321.56 123.66L322.11 123.35L322.67 123.05L323.22 122.75L323.78 122.45L324.33 122.16L324.89 121.87L325.44 121.59L326.00 121.31L326.56 121.03L327.11 120.76L327.67 120.49L328.22 120.23L328.78 119.98L329.33 119.73L329.89 119.48L330.44 119.24L331.00 119.01L331.56 118.78L332.11 118.56L332.67 118.34L333.22 118.13L333.78 117.92L334.33 117.72L334.89 117.53L335.44 117.35L336.00 117.17L336.56 116.99L337.11 116.83L337.67 116.67L338.22 116.52L338.78 116.37L339.33 116.23L339.89 116.10L340.44 115.98L341.00 115.86L341.56 115.75L342.11 115.65L342.67 115.55L343.22 115.46L343.78 115.38L344.33 115.31L344.89 115.25L345.44 115.19L346.00 115.14L346.56 115.10L347.11 115.06L347.67 115.03L348.22 115.02L348.78 115.00L349.33 115.00L349.89 115.00L350.44 115.01L351.00 115.02L351.56 115.04L352.11 115.06L352.67 115.09L353.22 115.13L353.78 115.16L354.33 115.21L354.89 115.26L355.44 115.31L356.00 115.37L356.56 115.43L357.11 115.50L357.67 115.58L358.22 115.66L358.78 115.74L359.33 115.83L359.89 115.92L360.44 116.02L361.00 116.13L361.56 116.24L362.11 116.35L362.67 116.47L363.22 116.59L363.78 116.72L364.33 116.85L364.89 116.99L365.44 117.14L366.00 117.28L366.56 117.44L367.11 117.59L367.67 117.76L368.22 117.92L368.78 118.09L369.33 118.27L369.89 118.45L370.44 118.64L371.00 118.83L371.56 119.02L372.11 119.22L372.67 119.42L373.22 119.63L373.78 119.84L374.33 120.06L374.89 120.28L375.44 120.50L376.00 120.73L376.56 120.96L377.11 121.20L377.67 121.44L378.22 121.69L378.78 121.93L379.33 122.19L379.89 122.44L380.44 122.71L381.00 122.97L381.56 123.24L382.11 123.51L382.67 123.79L383.22 124.07L383.78 124.35L384.33 124.64L384.89 124.93L385.44 125.22L386.00 125.52L386.56 125.82L387.11 126.12L387.67 126.43L388.22 126.74L388.78 127.05L389.33 127.37L389.89 127.69L390.44 128.01L391.00 128.33L391.56 128.66L392.11 128.99L392.67 129.33L393.22 129.66L393.78 130.00L394.33 130.34L394.89 130.69L395.44 131.03L396.00 131.38L396.56 131.73L397.11 132.08L397.67 132.44L398.22 132.80L398.78 133.16L399.33 133.52L399.89 133.88L400.44 134.25L401.00 134.62L401.56 134.99L402.11 135.36L402.67 135.73L403.22 136.10L403.78 136.48L404.33 136.86L404.89 137.24L405.44 137.62L406.00 138.00L406.56 138.38L407.11 138.76L407.67 139.15L408.22 139.53L408.78 139.92L409.33 140.31L409.89 140.70L410.44 141.08L411.00 141.47L411.56 141.86L412.11 142.25L412.67 142.65L413.22 143.04L413.78 143.43L414.33 143.82L414.89 144.21L415.44 144.61L416.00 145.00" fill="none" stroke="#65e2c3" stroke-width="2.3" stroke-dasharray="none" stroke-linejoin="round"/><text x="16" y="110" fill="#65e2c3" font-size="12" text-anchor="start">REPAIRED</text><text x="16" y="195" fill="#a6b6cb" font-size="12" text-anchor="start">−7.5 ms</text><text x="216" y="195" fill="#e9f0fc" font-size="12" text-anchor="middle">CUT</text><text x="416" y="195" fill="#a6b6cb" font-size="12" text-anchor="end">+7.5 ms</text></svg><figcaption>The side signal jumps at sample 12,000. A five-millisecond taper on each side leaves the center signal in place.</figcaption></figure>
+</div>
+<div class="layout"><nav class="toc" aria-label="On this page"><h2>On this page</h2><a href="#isolate"><small>01</small>Find the channel carrying the click</a><a href="#fixture"><small>02</small>Build a repeatable bad cut</a><a href="#taper"><small>03</small>Taper only the side signal</a><a href="#verify"><small>04</small>Check the seam and its shoulders</a><a href="#faq"><small>05</small>Frequently asked questions</a><a href="#sources"><small>06</small>Technical references</a></nav>
+<article id="article" aria-label="Remove a stereo cut pop that mono hides"><section id="isolate"><div class="index">01 / 06</div><h2>Find the channel carrying the click</h2><p>The dialogue sounds clean on a phone speaker. In headphones, a sharp tick appears exactly as the room angle changes. Solo left and right at low volume, then compare the stereo sum and difference. A positive jump in one channel and a negative jump in the other can disappear in a mono check.</p>
+<p>For an ordinary stereo pair, define <strong>mid = (L + R) / 2</strong> and <strong>side = (L − R) / 2</strong>. At the first sample of the new take, subtract the previous sample from the current one in each signal. Compare the absolute step with other steps in a short neighborhood. Keep the signs when diagnosing cancellation.</p><div class="matrix"><table><thead><tr><th scope="col">What changes</th><th scope="col">Likely location</th><th scope="col">Next move</th></tr></thead><tbody><tr><td>Opposite jumps in L and R, mid stays smooth</td><td>Side signal</td><td>Test the local width taper below.</td></tr><tr><td>A large jump also appears in mid</td><td>Dialogue, shared ambience or DC offset</td><td>Inspect the source stems. Move the edit or repair the offending stem first.</td></tr><tr><td>Only the encoded delivery clicks</td><td>Encode, edit list or playback path</td><td>Decode the delivery and align it to the PCM reference before modifying the mix.</td></tr></tbody></table></div>
+<aside><strong>Check routing first.</strong> Dual mono, split-language tracks and raw mid/side recordings need different handling. If one channel has inverted polarity for an entire take, fix the routing. A ten-millisecond patch cannot restore the rest of that take.</aside></section>
+<section id="fixture"><div class="index">02 / 06</div><h2>Build a repeatable bad cut</h2><p>Use a new empty folder and a POSIX shell. Run the next three blocks in order with Python 3 and FFmpeg on the path. The first writes <strong>join.wav</strong>. Keep your masters elsewhere. The synthetic test uses a continuous 200 Hz center and flips a 100 Hz side tone at a crest. The deliberately bad join is at 0.250 seconds in a half-second, 48 kHz stereo file.</p><figure class="sample"><figcaption><span>Python · Stereo test signal</span><button type="button" data-copy="c1" aria-label="Copy Python · Stereo test signal"><span aria-hidden="true">▢</span> Copy</button></figcaption><pre tabindex="0"><code id="c1" data-lang="python">python3 - &lt;&lt;&#x27;PY&#x27;
+import math, struct, wave
+
+with wave.open(&quot;join.wav&quot;, &quot;wb&quot;) as out:
+    out.setparams((2, 2, 48000, 0, &quot;NONE&quot;, &quot;PCM&quot;))
+    for n in range(24000):
+        mid = round(4000 * math.sin(2 * math.pi * 200 * n / 48000))
+        side = round(9000 * math.cos(2 * math.pi * 100 * n / 48000))
+        if n &gt;= 12000:
+            side = -side
+        out.writeframesraw(struct.pack(&quot;&lt;hh&quot;, mid + side, mid - side))
+PY</code></pre><div class="result"><b>Output</b> join.wav · 24,000 stereo frames · signed 16-bit PCM</div></figure>
+<p>The first incoming sample has index 12,000, counted from zero. Its predecessor is 11,999. A stereo frame holds one value for each channel, so counting individual interleaved values would put the edit twice as far into the file. On real footage locate the actual sound edit. A J-cut can precede the picture cut.</p></section>
+<section id="taper"><div class="index">03 / 06</div><h2>Taper only the side signal</h2><p>Reconstruct the channels as mid + gain × side and mid − gain × side. Gain follows a squared sine from zero at the join to one at a distance of 240 samples. Beyond that distance it stays at one. The curve has a flat slope at both ends, which keeps the patch from introducing an abrupt gain change.</p><figure class="sample"><figcaption><span>FFmpeg · Local side taper</span><button type="button" data-copy="c2" aria-label="Copy FFmpeg · Local side taper"><span aria-hidden="true">▢</span> Copy</button></figcaption><pre tabindex="0"><code id="c2" data-lang="ffmpeg">gain=&#x27;sin(PI/2*min(1,abs(n-12000)/240))^2&#x27;
+mid=&#x27;(val(0)+val(1))/2&#x27;
+side=&#x27;(val(0)-val(1))/2&#x27;
+ffmpeg -nostdin -v error -n -i join.wav \
+  -af &quot;aeval=&#x27;${mid}+${side}*${gain}|${mid}-${side}*${gain}&#x27;:c=stereo&quot; \
+  -c:a pcm_s16le repair.wav</code></pre><div class="result"><b>Output</b> repair.wav · same duration · no overlap or time shift</div></figure>
+<p>The aeval index <em>n</em> starts at zero on its input. Use the index relative to the audio reaching this filter. If an earlier trim removes 4,800 samples, the same cut moves from 12,000 to 7,200. For another sample rate, round 0.005 times the rate to obtain the half-width. The no-overwrite flag protects an existing output.</p>
+<p>The blend narrows the stereo image briefly. A wide musical attack or hard-panned line may make that audible. Try a shorter taper, then inspect both shoulders. If you hear the image pull toward the middle, work on the isolated ambience stem or choose a different boundary.</p></section>
+<section id="verify"><div class="index">04 / 06</div><h2>Check the seam and its shoulders</h2><p>Measure the exact join and the largest neighboring side step within 300 samples in either direction. The wider window catches a spike moved to the edge of the repair. Values below are absolute differences in 16-bit sample units. The assertions describe this test tone and its known length.</p><figure class="sample"><figcaption><span>Python · PCM regression check</span><button type="button" data-copy="c3" aria-label="Copy Python · PCM regression check"><span aria-hidden="true">▢</span> Copy</button></figcaption><pre tabindex="0"><code id="c3" data-lang="python">python3 - &lt;&lt;&#x27;PY&#x27;
+import struct, wave
+
+def read(path):
+    with wave.open(path, &quot;rb&quot;) as f:
+        assert f.getparams()[:4] == (2, 2, 48000, 24000)
+        return list(struct.iter_unpack(&quot;&lt;hh&quot;, f.readframes(24000)))
+
+raw, fixed = read(&quot;join.wav&quot;), read(&quot;repair.wav&quot;)
+k = 12000
+for name, data in [(&quot;raw&quot;, raw), (&quot;fixed&quot;, fixed)]:
+    left, right = zip(*data)
+    mid = [(l+r)/2 for l,r in data]
+    side = [(l-r)/2 for l,r in data]
+    step = lambda x, i: abs(x[i] - x[i-1])
+    edge = [step(x, k) for x in (left, right, mid, side)]
+    peak = max(step(side, i) for i in range(k-300, k+301))
+    print(name, *edge, &quot;side peak&quot;, peak)
+    if name == &quot;fixed&quot;:
+        assert edge[3] &lt;= 1 and peak &lt; 150
+assert raw[:k-240] == fixed[:k-240] and raw[k+240:] == fixed[k+240:]
+assert max(abs(sum(a)-sum(b)) for a,b in zip(raw, fixed)) &lt;= 2
+PY</code></pre><div class="result"><b>Columns</b> L jump · R jump · mid jump · side jump · side peak</div></figure><div class="matrix"><table><thead><tr><th scope="col">Measurement</th><th scope="col">Original</th><th scope="col">Repaired</th></tr></thead><tbody><tr><td>Left / right step</td><td>17,894 / 18,104</td><td>105 / 105</td></tr><tr><td>Mid step</td><td>105</td><td>105</td></tr><tr><td>Side step</td><td>17,999</td><td>0</td></tr><tr><td>Largest nearby side step</td><td>17,999</td><td>104</td></tr><tr><td>Stereo frames</td><td>24,000</td><td>24,000</td></tr></tbody></table></div>
+<p>The center tone naturally changes by 105 units here. Chasing zero in both channels would alter it. The final assertions also compare the untouched regions and allow at most one sample unit of mid error from rounding. The residual peak of 104 reflects the local slope of the repaired signal.</p>
+<p>For production audio, compare against the neighboring material on the same stem. A drum onset can exceed every test threshold and still be correct. Loop the cut in stereo, check each channel and fold down once. Finally decode the deliverable, align it for codec delay and audition again. Keep the original mix if the repair dulls a deliberate transient.</p></section>
+<section id="faq"><div class="index">05 / 06</div><h2>Frequently asked questions</h2><details><summary>Why does a mono meter miss this click?</summary><p>An equal and opposite change cancels in the channel average. The difference signal retains the discontinuity. A mono check alone cannot clear a stereo edit.</p></details><details><summary>Will a normal crossfade keep the same duration?</summary><p>An overlapping crossfade consumes time when concatenating clips without extra handles. This local taper changes gain in place. It leaves every sample index where it was.</p></details><details><summary>Can I use the numeric limits on a 24-bit master?</summary><p>No. These thresholds describe one 16-bit fixture. Preserve source precision, measure relative to the local waveform and listen to the result before committing the edit.</p></details></section>
+<section id="sources"><div class="index">06 / 06</div><h2>Technical references</h2><div class="refs"><a href="https://ffmpeg.org/ffmpeg-filters.html#aeval">FFmpeg · aeval sample expressions ↗</a><a href="https://ffmpeg.org/ffmpeg-utils.html#Expression-Evaluation">FFmpeg · Expression evaluation ↗</a><a href="https://docs.python.org/3/library/wave.html">Python · PCM wave file I/O ↗</a></div></section></article></div>
+</main>
+<footer><div class="wrap"><div class="label">Production tools</div>
+<div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-c_tools">Open StackCheck tools ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-c_xrsiz">FFmpeg export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-c_ayazln">ShortForge QA CLI ↗</a></div>
+<div class="links extra"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-c_wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_continuity_p03&amp;utm_content=short-drama-continuity-p03-c_mskxvc">Payment ledger starter ↗</a></div>
+<div class="end"><span>StackCheck / Short drama 03C</span><a href="#top">Back to top ↑</a></div></div></footer>
+<div id="notice" role="status"></div>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const original = button.innerHTML;
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const value = code.textContent;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(value);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    button.textContent = ok ? 'Copied!' : 'Select & copy';
+    document.getElementById('notice').textContent = ok ? 'Copied ' + code.id : 'Copy the selected text manually.';
+    timer = setTimeout(() => { button.innerHTML = original; }, 2000);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function mark() {
+  let current = links[0];
+  for (const link of links) {
+    if (document.querySelector(link.hash).getBoundingClientRect().top <= 120) current = link;
+    link.removeAttribute('aria-current');
+  }
+  current.setAttribute('aria-current','location');
+}
+addEventListener('scroll',mark,{passive:true});
+mark();
+</script>
+</body>
+</html>
