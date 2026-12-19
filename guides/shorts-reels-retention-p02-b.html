@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lock the loop seam to a 128 BPM beat</title>
+<meta name="description" content="Calculate the shortest bar-aligned loop at a fixed frame rate, render two FFmpeg fixtures and verify exact frame and PCM sample counts after decoding.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-b.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Lock the loop seam to a 128 BPM beat", "description": "Calculate the shortest bar-aligned loop at a fixed frame rate, render two FFmpeg fixtures and verify exact frame and PCM sample counts after decoding.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-b.html", "inLanguage": "en", "articleSection": "Audio and video timing", "about": ["YouTube Shorts", "Instagram Reels", "TikTok", "Loop seams"]}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Why is the longer bar second?", "acceptedAnswer": {"@type": "Answer", "text": "The second cumulative mark is 112.5 frames. Rounding half up makes it 113, leaving 57 frames after the first mark at 56. Another tie rule can move that frame while preserving the total."}}, {"@type": "Question", "name": "Can an audio fade fix drift?", "acceptedAnswer": {"@type": "Answer", "text": "A fade changes amplitude near a join. It does not change the number of samples or the position of the next downbeat."}}, {"@type": "Question", "name": "Does a zero gap guarantee a seamless upload?", "acceptedAnswer": {"@type": "Answer", "text": "No. It verifies duration arithmetic for this lossless fixture. Check movement, waveform continuity, stream offsets and playback on the target surface separately."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#141f2e;--line:#2b3a4e;--ink:#edf3fb;--text:#c7d3e1;--dim:#9eb1c6;--accent:#60e1c4;--blue:#91b9ff;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 system-ui,-apple-system,sans-serif}
+a{color:var(--blue);text-underline-offset:.22em}
+a:hover,summary:hover{color:var(--accent)}
+a:focus-visible,summary:focus-visible,button:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{width:min(1160px,91%);margin:auto}
+.skip{position:absolute;top:-6rem;background:var(--bg);padding:1rem;z-index:5}
+.skip:focus{top:1rem}
+header{border-bottom:1px solid var(--line);background:#101b2a}
+.top,.brand,.tabs,.bar,.stamp,.tools{display:flex;align-items:center}
+.top,.bar{justify-content:space-between}
+.top{min-height:74px;gap:16px}
+.brand{color:var(--ink);font-weight:730;letter-spacing:-.04em;gap:10px;font-size:19px}
+.brand span{font:13px var(--mono);border-left:1px solid #42526a;color:var(--dim);padding-left:13px;margin-left:5px;letter-spacing:0}
+.tabs{gap:6px}
+.tabs a,.side a,.tools a{text-decoration:none}
+.tabs a{color:var(--dim);padding:8px 14px;border-radius:7px;font-size:14px;font-weight:550}
+.tabs a:hover,.tabs a[aria-current]{color:var(--accent);background:#183333}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:6%;padding:64px 0 55px;border-bottom:1px solid var(--line)}
+.kicker,.stamp,.side strong,.bar,.answer span,.fighead,.step,.eyebrow{font:600 12px/1.5 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.kicker,.step,.eyebrow{color:var(--accent)}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3{line-height:1.16;text-wrap:balance}
+h1{font-size:clamp(2.35rem,4.2vw,3.75rem);letter-spacing:-.028em;margin:18px 0}
+.hero p{font-size:19px;max-width:54ch;line-height:1.6;margin:0}
+.stamp{color:var(--dim);margin-top:25px;font-size:12px;letter-spacing:.04em;gap:10px;flex-wrap:wrap}
+.stamp:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+figure{margin:0;padding:20px 23px 15px;border-radius:14px;background:linear-gradient(135deg,#19283b,#111d2c);border:1px solid #34455a}
+.fighead{color:var(--ink);font-size:13px;letter-spacing:.045em}
+figure svg{display:block;width:100%;height:auto;margin:7px 0}
+figcaption{font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:11px}
+.layout{display:grid;grid-template-columns:228px minmax(0,790px);gap:7%;padding:46px 0 70px}
+.side{align-self:start;position:sticky;top:28px}
+.side strong{display:block;margin-bottom:14px;color:var(--dim)}
+.side a{display:flex;gap:10px;font-size:14px;line-height:1.45;padding:9px 0;color:var(--text)}
+.side a span{color:#7f96ae;font:12px/1.7 var(--mono)}
+.side a:hover,.side a[aria-current],.side a[aria-current] span{color:var(--accent)}
+section{scroll-margin-top:22px}
+section+section{margin-top:43px;padding-top:41px;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.65rem,3vw,2.1rem);letter-spacing:-.022em;margin:8px 0 21px}
+h3{font-size:21px;margin:29px 0 10px;letter-spacing:-.018em}
+p{margin:16px 0}
+ul,ol{padding-left:1.35rem}
+li{padding-left:.3em;margin:.65em 0}
+li::marker{color:var(--accent)}
+aside{margin:24px 0;background:#122b30;border-inline-start:3px solid var(--accent);padding:16px 21px;border-radius:0 9px 9px 0}
+aside strong{color:var(--accent)}
+.table,.lab{margin:23px 0;border-radius:11px;border:1px solid var(--line);background:var(--panel);overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:13px 15px;overflow-wrap:anywhere}
+th{font-weight:600}
+thead{background:#1e2d41}
+tbody tr{border-top:1px solid var(--line)}
+tbody th{color:var(--blue)}
+.lab{background:#09111c}
+.bar{padding:8px 12px 8px 18px;background:#1b293b;gap:8px;letter-spacing:.04em;color:var(--dim)}
+button{font:600 13px system-ui;color:var(--ink);background:#26394f;border:1px solid #43556b;padding:8px 12px;cursor:pointer;border-radius:7px;white-space:nowrap;min-width:83px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+pre,samp{font:14px/1.68 var(--mono);margin:0;tab-size:4}
+pre{overflow:auto;color:#d6e5fc;padding:19px}
+code{font:inherit}
+.answer{padding:13px 19px 17px;border-top:1px solid var(--line);background:#10252a}
+.answer span{color:var(--accent);font-size:11px}
+samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:#d6f4e8}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:38px 0 46px}
+footer p{font-size:15px;margin:9px 0 17px}
+.tools{flex-wrap:wrap;gap:9px}
+.tools a{border:1px solid #40536d;padding:10px 14px;border-radius:8px;color:var(--ink);font-size:14px}
+.tools a:first-child{background:var(--accent);color:#0d2421;font-weight:700}
+.tools a:hover{border-color:var(--accent);text-decoration:underline}
+@media(max-width:900px){
+.hero{gap:4%;grid-template-columns:1.2fr 1fr;padding:40px 0}
+.brand span{display:none}.layout{display:block;padding:28px 0 50px}.side{position:static;display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:34px}.side strong{width:100%;margin:0}.side a{padding:4px 0}.side a span{display:none}}
+@media(max-width:720px){
+.top{display:block;padding:16px 0 10px}.tabs{margin-top:12px;justify-content:space-between;gap:1px}.tabs a{padding:7px 6px;font-size:13px}
+.hero{display:block;padding:31px 0}.hero p{font-size:17px}.stamp{margin-top:17px;font-size:11px}figure{margin-top:24px;padding:15px}.fighead{font-size:12px}
+body{font-size:16px}.layout{padding-top:22px}.side{gap:4px 12px}section+section{margin-top:32px;padding-top:31px}
+table{font-size:14px}th,td{padding:10px 8px}.wide table{font-size:14px}.wide td,.wide th{padding:9px 7px}
+.bar{font-size:11px;padding-left:12px}pre,samp{font-size:13px}pre{padding:13px}.answer{padding:12px}.tools a{width:100%}
+}
+
+#copy-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30"><path fill="none" stroke="#60e1c4" stroke-width="3.2" stroke-linejoin="round" d="M2 10l14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/></svg>StackCheck <span>Engineering guides</span></div>
+<nav class="tabs" aria-label="Batch 2 guides"><a href="shorts-reels-retention-p02-a.html">Hook velocity</a><a href="shorts-reels-retention-p02-b.html" aria-current="page">Loop seams</a><a href="shorts-reels-retention-p02-c.html">Distribution</a></nav></div></header>
+<main id="guide" class="wrap"><article>
+<div class="hero"><div><div class="kicker">02B &nbsp; / &nbsp; Audio and video timing</div><h1>Lock the loop seam to a 128 BPM beat</h1><p>A one-bar edit at 30 fps lands between frames. Rounding every bar down puts the next phrase a full frame early. Give that frame a deliberate place.</p><div class="stamp">FFmpeg 8.1  /  Python 3.10+</div></div>
+<figure><div class="fighead">Four bars at 30 fps</div><svg viewBox="0 0 384 185" role="img" aria-label="Four bars at 30 fps" font-family="ui-monospace, monospace"><text x="0" y="26" fill="#a9bdd3" font-size="13" text-anchor="start">Bar</text><text x="105" y="26" fill="#a9bdd3" font-size="13" text-anchor="start">Frames</text><text x="382" y="26" fill="#a9bdd3" font-size="13" text-anchor="end">Boundary</text><text x="0" y="61" fill="#edf3fb" font-size="15" text-anchor="start">01</text><path d="M70 56h156.79999999999998" stroke="#91b9ff" fill="none" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><text x="252" y="61" fill="#91b9ff" font-size="15" text-anchor="start">56</text><text x="382" y="61" fill="#edf3fb" font-size="15" text-anchor="end">56</text><text x="0" y="96" fill="#edf3fb" font-size="15" text-anchor="start">02</text><path d="M70 91h159.6" stroke="#60e1c4" fill="none" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><text x="252" y="96" fill="#60e1c4" font-size="15" text-anchor="start">57</text><text x="382" y="96" fill="#edf3fb" font-size="15" text-anchor="end">113</text><text x="0" y="131" fill="#edf3fb" font-size="15" text-anchor="start">03</text><path d="M70 126h156.79999999999998" stroke="#91b9ff" fill="none" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><text x="252" y="131" fill="#91b9ff" font-size="15" text-anchor="start">56</text><text x="382" y="131" fill="#edf3fb" font-size="15" text-anchor="end">169</text><text x="0" y="166" fill="#edf3fb" font-size="15" text-anchor="start">04</text><path d="M70 161h156.79999999999998" stroke="#91b9ff" fill="none" stroke-width="10" stroke-linejoin="round" stroke-linecap="round"/><text x="252" y="166" fill="#91b9ff" font-size="15" text-anchor="start">56</text><text x="382" y="166" fill="#edf3fb" font-size="15" text-anchor="end">225</text></svg><figcaption>128 BPM · 4/4 time · nearest frame, half up</figcaption></figure></div>
+<div class="layout"><nav class="side" aria-label="On this page"><strong>On this page</strong><a href="#clocks"><span>01</span>Trace the two clocks</a><a href="#math"><span>02</span>Find a shared endpoint</a><a href="#render"><span>03</span>Render the failure and repair</a><a href="#decode"><span>04</span>Verify the decoded tracks</a><a href="#delivery"><span>05</span>Choose a delivery fix</a><a href="#faq"><span>06</span>Frequently asked questions</a><a href="#sources"><span>07</span>Technical references</a></nav>
+<div class="prose"><section id="clocks"><div class="step">01 / 07</div><h2>Trace the two clocks</h2><p>A cut lands on the kick in the timeline. Copying the same one-bar clip four times makes the picture lead the next musical phrase. Zoom into the bar length before moving the audio. This fault survives a visually perfect end frame and a click-free splice.</p>
+<p>Assume constant tempo, four quarter-note beats per bar, constant frame rate and a shared zero point. At 128 beats per minute a beat lasts 60 ÷ 128 = 0.46875 seconds. A bar lasts 1.875 seconds. At 48 kHz that is exactly 90,000 mono samples. At 30 frames per second it is <strong>56.25 frames</strong>.</p>
+<aside><strong>Check the sign.</strong> Define the gap as video duration minus audio duration. A 56-frame picture ends 8.333 ms early. At 57 frames it ends 25 ms late. A container can report the longer track’s duration while hiding this difference.</aside>
+<p>Repeating a 56-frame picture against a continuous beat yields 224 frames where the music needs 225. A player that holds the final picture until audio ends may show a small pause instead. Which symptom appears depends on how the editor or player resolves the two track ends.</p></section>
+<section id="math"><div class="step">02 / 07</div><h2>Find a shared endpoint</h2><p>Multiply the exact frame rate by the bar duration and reduce the fraction. If the result is <var>p/q</var> frames per bar, the smallest positive whole-bar count with an integer number of frames is <var>q</var>. For audio, repeat the calculation with the sample rate and use the least common multiple of both denominators. Here the audio denominator is one.</p><div class="lab"><div class="bar"><span>Python &nbsp; / &nbsp; Compute the frame grid</span><button type="button" data-copy="b3" aria-label="Copy Compute the frame grid"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Compute the frame grid"><code id="b3" data-lang="Python">from fractions import Fraction as F
+
+for fps in [F(30), F(24), F(30000, 1001)]:
+    bar = fps * 4 * 60 / 128
+    print(fps, &quot;frames/bar&quot;, bar, &quot;minimum bars&quot;, bar.denominator)
+    if fps == 30:
+        marks = [int(i * bar + F(1, 2)) for i in range(5)]
+        print(&quot;boundaries&quot;, marks)
+        print(&quot;lengths&quot;, [b - a for a, b in zip(marks, marks[1:])])</code></pre><div class="answer"><span>Observed output</span><samp>30 frames/bar 225/4 minimum bars 4
+boundaries [0, 56, 113, 169, 225]
+lengths [56, 57, 56, 56]
+24 frames/bar 45 minimum bars 1
+30000/1001 frames/bar 56250/1001 minimum bars 1001</samp></div></div>
+<p>Round the cumulative boundaries from the original musical grid. At 30 fps the targets are 0, 56.25, 112.5, 168.75 and 225 frames. Rounding half up gives 0, 56, 113, 169 and 225. Subtract adjacent marks to get lengths of 56, 57, 56 and 56. The largest internal error is half a frame, and the final join has none.</p>
+<p>At 24 fps one bar fits. At 30000/1001 fps exact alignment takes 1,001 bars, which is impractical for a short. Preserve the rational rate during calculations. Choose a different approved tempo, frame rate or a bounded timing error. Changing the label on existing footage can change playback speed.</p></section>
+<section id="render"><div class="step">03 / 07</div><h2>Render the failure and repair</h2><p>Run these POSIX shell blocks in order in an empty directory with FFmpeg on the executable search path. They use lossless FFV1 and mono PCM to isolate timeline arithmetic. Each beat starts a 50 ms tone every 22,500 samples. The first file deliberately keeps unequal streams. Neither command overwrites an existing file.</p>
+<h3>One bar · independent trim points</h3><div class="lab"><div class="bar"><span>FFmpeg &nbsp; / &nbsp; Render the short picture</span><button type="button" data-copy="b1" aria-label="Copy Render the short picture"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Render the short picture"><code id="b1" data-lang="FFmpeg">ffmpeg -hide_banner -loglevel error -n \
+  -f lavfi -i &quot;color=c=navy:s=180x320:r=30,trim=end_frame=56&quot; \
+  -f lavfi -i &quot;aevalsrc=0.3*sin(2*PI*880*t)*lt(mod(n\,22500)\,2400):s=48000,atrim=end_sample=90000&quot; \
+  -map 0:v -map 1:a -c:v ffv1 -c:a pcm_s16le one.mkv</code></pre></div>
+<p>The first clip uses a solid field. It measures duration without relying on an impression of motion. The two trims each begin at zero. Stopping the mux when the shorter stream ends would interfere with the test, so both streams run to their own endpoints.</p>
+<h3>Four bars · absolute edit marks</h3><p>The second clip places a one-frame white flash at each chosen bar start. The boundary at 225 belongs to the next cycle and is excluded. In an edit, use those marks for cuts or motion accents.</p><div class="lab"><div class="bar"><span>FFmpeg &nbsp; / &nbsp; Render the aligned phrase</span><button type="button" data-copy="b2" aria-label="Copy Render the aligned phrase"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Render the aligned phrase"><code id="b2" data-lang="FFmpeg">ffmpeg -hide_banner -loglevel error -n \
+  -f lavfi -i &quot;color=c=navy:s=180x320:r=30,trim=end_frame=225,drawbox=w=iw:h=ih:color=white:t=fill:enable=&#x27;eq(n,0)+eq(n,56)+eq(n,113)+eq(n,169)&#x27;&quot; \
+  -f lavfi -i &quot;aevalsrc=0.3*sin(2*PI*880*t)*lt(mod(n\,22500)\,2400):s=48000,atrim=end_sample=360000&quot; \
+  -map 0:v -map 1:a -c:v ffv1 -c:a pcm_s16le four.mkv</code></pre></div></section>
+<section id="decode"><div class="step">04 / 07</div><h2>Verify the decoded tracks</h2><p>Run this script in the directory holding the two outputs. It counts decoded grayscale frames and signed 16-bit mono samples. It also checks the first pixel of every frame to recover the visible flash indices. The fixed geometry, frame rate, channel count and sample rate come from the generators above.</p><div class="lab"><div class="bar"><span>Python &nbsp; / &nbsp; Count frames and samples</span><button type="button" data-copy="b4" aria-label="Copy Count frames and samples"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Count frames and samples"><code id="b4" data-lang="Python">from fractions import Fraction
+from subprocess import check_output
+
+def decode(name, stream, fmt):
+    return check_output([&quot;ffmpeg&quot;, &quot;-v&quot;, &quot;error&quot;, &quot;-i&quot;, name,
+                         &quot;-map&quot;, stream, &quot;-f&quot;, fmt, &quot;-&quot;])
+
+for name in (&quot;one.mkv&quot;, &quot;four.mkv&quot;):
+    raw = check_output([&quot;ffmpeg&quot;, &quot;-v&quot;, &quot;error&quot;, &quot;-i&quot;, name,
+                        &quot;-map&quot;, &quot;0:v:0&quot;, &quot;-fps_mode&quot;, &quot;passthrough&quot;,
+                        &quot;-pix_fmt&quot;, &quot;gray&quot;, &quot;-f&quot;, &quot;rawvideo&quot;, &quot;-&quot;])
+    pcm = decode(name, &quot;0:a:0&quot;, &quot;s16le&quot;)
+    size = 180 * 320
+    if len(raw) % size or len(pcm) % 2:
+        raise ValueError(&quot;Truncated decode&quot;)
+    frames, samples = len(raw) // size, len(pcm) // 2
+    flashes = [i for i in range(frames) if raw[i * size] &gt; 200]
+    gap = Fraction(frames, 30) - Fraction(samples, 48000)
+    print(name, frames, samples, f&quot;{float(1000*gap):+.3f} ms&quot;, flashes)</code></pre><div class="answer"><span>Observed output</span><samp>one.mkv 56 90000 -8.333 ms []
+four.mkv 225 360000 +0.000 ms [0, 56, 113, 169]</samp></div></div>
+<p>In the repaired file, 225 ÷ 30 and 360,000 ÷ 48,000 both give 7.5 seconds. The marker list verifies placement inside the phrase as well as the final duration. A single long hold at the end could also produce 225 frames, but it would leave the internal marks wrong.</p>
+<p>The calculation assumes constant cadence and aligned stream starts. For an imported export, inspect presentation times, the last displayed frame duration, audio start offset, sample rate and channel layout first. A stereo 16-bit PCM frame occupies four bytes. Compressed delivery audio may also contain encoder delay or padding.</p></section>
+<section id="delivery"><div class="step">05 / 07</div><h2>Choose a delivery fix</h2><div class="table"><table><thead><tr><th scope="col">Constraint</th><th scope="col">Practical choice</th></tr></thead><tbody><tr><th scope="row">Four bars fit the concept</th><td>Cut on the absolute marks and place the extra frame in a shot with low motion. Preserve the continuous music bed.</td></tr><tr><th scope="row">One bar is mandatory</th><td>If 24 fps is acceptable, render 45 native frames. If 30 fps is fixed, 56 frames fit approximately 128.571 BPM. Confirm permission and listen for time-stretch artifacts.</td></tr><tr><th scope="row">Recorded performance drifts</th><td>Mark actual downbeats in the waveform. Treat each marker as an absolute time and inspect the residual at every cut.</td></tr><tr><th scope="row">Master passes but the app hesitates</th><td>Check the encoded deliverable and then the processed upload. Compare the first transient and visible accent over several repeats on the same device.</td></tr></tbody></table></div>
+<p>For a release check, concatenate three plays on one timeline with a continuous reference click. A growing offset suggests a period error. A constant displacement suggests a start offset. A hitch only when the player restarts points toward playback or buffering. Document which observation you actually reproduced.</p></section>
+<section id="faq"><div class="step">06 / 07</div><h2>Frequently asked questions</h2><details><summary>Why is the longer bar second?</summary><p>The second cumulative mark is 112.5 frames. Rounding half up makes it 113, leaving 57 frames after the first mark at 56. Another tie rule can move that frame while preserving the total.</p></details><details><summary>Can an audio fade fix drift?</summary><p>A fade changes amplitude near a join. It does not change the number of samples or the position of the next downbeat.</p></details><details><summary>Does a zero gap guarantee a seamless upload?</summary><p>No. It verifies duration arithmetic for this lossless fixture. Check movement, waveform continuity, stream offsets and playback on the target surface separately.</p></details></section>
+<section id="sources"><div class="step">07 / 07</div><h2>Technical references</h2><ul><li><a href="https://docs.python.org/3/library/fractions.html">Python · exact rational arithmetic</a></li><li><a href="https://ffmpeg.org/ffmpeg-filters.html#trim">FFmpeg · trim frame limits</a></li><li><a href="https://ffmpeg.org/ffmpeg-filters.html#atrim">FFmpeg · atrim sample limits</a></li><li><a href="https://ffmpeg.org/ffmpeg-filters.html#aevalsrc">FFmpeg · aevalsrc expressions</a></li></ul></section>
+</div></div>
+</article></main>
+<footer><div class="wrap"><div class="eyebrow">Creator tools &amp; developer kits</div><p>YouTube Shorts · Instagram Reels · TikTok &nbsp; / &nbsp; Field guides, batch 02. All examples run without a purchase.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-b">Open StackCheck ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-b">FFmpeg export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-b">ShortForge QA CLI ↗</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-b">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-b">Payment ledger kit ↗</a></div></div></footer>
+<div role="status" id="copy-status"></div>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const label = button.innerHTML;
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    button.textContent = ok ? 'Copied' : 'Selected';
+    document.getElementById('copy-status').textContent = ok ? 'Code copied.' : 'Code selected. Use your system copy shortcut.';
+    timer = setTimeout(() => { button.innerHTML = label; }, 2000);
+  });
+}
+const links = Array.from(document.querySelectorAll('.side a'));
+function markSection() {
+  let active = links[0];
+  for (const link of links) {
+    if (document.getElementById(link.hash.slice(1)).getBoundingClientRect().top <= 80) active = link;
+    link.removeAttribute('aria-current');
+  }
+  active.setAttribute('aria-current','location');
+}
+window.addEventListener('scroll',markSection,{passive:true});
+markSection();
+</script>
+</body></html>

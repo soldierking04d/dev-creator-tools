@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rebuild 0–3s hook velocity from late events</title>
+<meta name="description" content="Recover first-pass retention from out-of-order playback events. Test retries, seeks, replays and missing sequence numbers before recutting a short.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-a.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Rebuild 0–3s hook velocity from late events", "description": "Recover first-pass retention from out-of-order playback events. Test retries, seeks, replays and missing sequence numbers before recutting a short.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-a.html", "inLanguage": "en", "articleSection": "Playback telemetry", "about": ["YouTube Shorts", "Instagram Reels", "TikTok", "Hook velocity"]}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Can I sort by media time instead?", "acceptedAnswer": {"@type": "Answer", "text": "A seek can move backward and a replay returns to zero. Sorting on position erases the action order. Allocate a source sequence before events enter the upload queue."}}, {"@type": "Question", "name": "Does an exact three-second sample count?", "acceptedAnswer": {"@type": "Answer", "text": "Yes under this inclusive rule, provided the first pass is continuous. Record the boundary convention with the metric so reports agree."}}, {"@type": "Question", "name": "Can I reconstruct this from average watch time?", "acceptedAnswer": {"@type": "Answer", "text": "No. An average cannot identify which sessions sought forward or replayed. Use this method only where the event contract is available."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#141f2e;--line:#2b3a4e;--ink:#edf3fb;--text:#c7d3e1;--dim:#9eb1c6;--accent:#60e1c4;--blue:#91b9ff;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 system-ui,-apple-system,sans-serif}
+a{color:var(--blue);text-underline-offset:.22em}
+a:hover,summary:hover{color:var(--accent)}
+a:focus-visible,summary:focus-visible,button:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{width:min(1160px,91%);margin:auto}
+.skip{position:absolute;top:-6rem;background:var(--bg);padding:1rem;z-index:5}
+.skip:focus{top:1rem}
+header{border-bottom:1px solid var(--line);background:#101b2a}
+.top,.brand,.tabs,.bar,.stamp,.tools{display:flex;align-items:center}
+.top,.bar{justify-content:space-between}
+.top{min-height:74px;gap:16px}
+.brand{color:var(--ink);font-weight:730;letter-spacing:-.04em;gap:10px;font-size:19px}
+.brand span{font:13px var(--mono);border-left:1px solid #42526a;color:var(--dim);padding-left:13px;margin-left:5px;letter-spacing:0}
+.tabs{gap:6px}
+.tabs a,.side a,.tools a{text-decoration:none}
+.tabs a{color:var(--dim);padding:8px 14px;border-radius:7px;font-size:14px;font-weight:550}
+.tabs a:hover,.tabs a[aria-current]{color:var(--accent);background:#183333}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:6%;padding:64px 0 55px;border-bottom:1px solid var(--line)}
+.kicker,.stamp,.side strong,.bar,.answer span,.fighead,.step,.eyebrow{font:600 12px/1.5 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.kicker,.step,.eyebrow{color:var(--accent)}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3{line-height:1.16;text-wrap:balance}
+h1{font-size:clamp(2.35rem,4.2vw,3.75rem);letter-spacing:-.028em;margin:18px 0}
+.hero p{font-size:19px;max-width:54ch;line-height:1.6;margin:0}
+.stamp{color:var(--dim);margin-top:25px;font-size:12px;letter-spacing:.04em;gap:10px;flex-wrap:wrap}
+.stamp:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+figure{margin:0;padding:20px 23px 15px;border-radius:14px;background:linear-gradient(135deg,#19283b,#111d2c);border:1px solid #34455a}
+.fighead{color:var(--ink);font-size:13px;letter-spacing:.045em}
+figure svg{display:block;width:100%;height:auto;margin:7px 0}
+figcaption{font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:11px}
+.layout{display:grid;grid-template-columns:228px minmax(0,790px);gap:7%;padding:46px 0 70px}
+.side{align-self:start;position:sticky;top:28px}
+.side strong{display:block;margin-bottom:14px;color:var(--dim)}
+.side a{display:flex;gap:10px;font-size:14px;line-height:1.45;padding:9px 0;color:var(--text)}
+.side a span{color:#7f96ae;font:12px/1.7 var(--mono)}
+.side a:hover,.side a[aria-current],.side a[aria-current] span{color:var(--accent)}
+section{scroll-margin-top:22px}
+section+section{margin-top:43px;padding-top:41px;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.65rem,3vw,2.1rem);letter-spacing:-.022em;margin:8px 0 21px}
+h3{font-size:21px;margin:29px 0 10px;letter-spacing:-.018em}
+p{margin:16px 0}
+ul,ol{padding-left:1.35rem}
+li{padding-left:.3em;margin:.65em 0}
+li::marker{color:var(--accent)}
+aside{margin:24px 0;background:#122b30;border-inline-start:3px solid var(--accent);padding:16px 21px;border-radius:0 9px 9px 0}
+aside strong{color:var(--accent)}
+.table,.lab{margin:23px 0;border-radius:11px;border:1px solid var(--line);background:var(--panel);overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:13px 15px;overflow-wrap:anywhere}
+th{font-weight:600}
+thead{background:#1e2d41}
+tbody tr{border-top:1px solid var(--line)}
+tbody th{color:var(--blue)}
+.lab{background:#09111c}
+.bar{padding:8px 12px 8px 18px;background:#1b293b;gap:8px;letter-spacing:.04em;color:var(--dim)}
+button{font:600 13px system-ui;color:var(--ink);background:#26394f;border:1px solid #43556b;padding:8px 12px;cursor:pointer;border-radius:7px;white-space:nowrap;min-width:83px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+pre,samp{font:14px/1.68 var(--mono);margin:0;tab-size:4}
+pre{overflow:auto;color:#d6e5fc;padding:19px}
+code{font:inherit}
+.answer{padding:13px 19px 17px;border-top:1px solid var(--line);background:#10252a}
+.answer span{color:var(--accent);font-size:11px}
+samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:#d6f4e8}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:38px 0 46px}
+footer p{font-size:15px;margin:9px 0 17px}
+.tools{flex-wrap:wrap;gap:9px}
+.tools a{border:1px solid #40536d;padding:10px 14px;border-radius:8px;color:var(--ink);font-size:14px}
+.tools a:first-child{background:var(--accent);color:#0d2421;font-weight:700}
+.tools a:hover{border-color:var(--accent);text-decoration:underline}
+@media(max-width:900px){
+.hero{gap:4%;grid-template-columns:1.2fr 1fr;padding:40px 0}
+.brand span{display:none}.layout{display:block;padding:28px 0 50px}.side{position:static;display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:34px}.side strong{width:100%;margin:0}.side a{padding:4px 0}.side a span{display:none}}
+@media(max-width:720px){
+.top{display:block;padding:16px 0 10px}.tabs{margin-top:12px;justify-content:space-between;gap:1px}.tabs a{padding:7px 6px;font-size:13px}
+.hero{display:block;padding:31px 0}.hero p{font-size:17px}.stamp{margin-top:17px;font-size:11px}figure{margin-top:24px;padding:15px}.fighead{font-size:12px}
+body{font-size:16px}.layout{padding-top:22px}.side{gap:4px 12px}section+section{margin-top:32px;padding-top:31px}
+table{font-size:14px}th,td{padding:10px 8px}.wide table{font-size:14px}.wide td,.wide th{padding:9px 7px}
+.bar{font-size:11px;padding-left:12px}pre,samp{font-size:13px}pre{padding:13px}.answer{padding:12px}.tools a{width:100%}
+}
+
+#copy-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30"><path fill="none" stroke="#60e1c4" stroke-width="3.2" stroke-linejoin="round" d="M2 10l14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/></svg>StackCheck <span>Engineering guides</span></div>
+<nav class="tabs" aria-label="Batch 2 guides"><a href="shorts-reels-retention-p02-a.html" aria-current="page">Hook velocity</a><a href="shorts-reels-retention-p02-b.html">Loop seams</a><a href="shorts-reels-retention-p02-c.html">Distribution</a></nav></div></header>
+<main id="guide" class="wrap"><article>
+<div class="hero"><div><div class="kicker">02A &nbsp; / &nbsp; Playback telemetry</div><h1>Rebuild 0–3s hook velocity from late events</h1><p>Five of six sessions report a position at or beyond three seconds. Only two prove the viewer reached it on the first pass. Find out what the collector counted.</p><div class="stamp">Python 3.10+  /  Node.js 18+</div></div>
+<figure><div class="fighead">First-pass survivors</div><svg viewBox="0 0 384 185" role="img" aria-label="First-pass survivors" font-family="ui-monospace, monospace"><path d="M47 26V143" stroke="#304760" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="47" y="168" fill="#a9bdd3" font-size="14" text-anchor="middle">0 s</text><path d="M142 26V143" stroke="#304760" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="142" y="168" fill="#a9bdd3" font-size="14" text-anchor="middle">1 s</text><path d="M237 26V143" stroke="#304760" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="237" y="168" fill="#a9bdd3" font-size="14" text-anchor="middle">2 s</text><path d="M332 26V143" stroke="#304760" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="332" y="168" fill="#a9bdd3" font-size="14" text-anchor="middle">3 s</text><path d="M47 32L142 64L237 96L332 128" stroke="#60e1c4" fill="none" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/><circle cx="47" cy="32" r="5" fill="#60e1c4"/><text x="47" y="19" fill="#edf3fb" font-size="15" text-anchor="middle">5 / 5</text><circle cx="142" cy="64" r="5" fill="#60e1c4"/><text x="142" y="51" fill="#edf3fb" font-size="15" text-anchor="middle">4 / 5</text><circle cx="237" cy="96" r="5" fill="#60e1c4"/><text x="237" y="83" fill="#edf3fb" font-size="15" text-anchor="middle">3 / 5</text><circle cx="332" cy="128" r="5" fill="#60e1c4"/><text x="332" y="115" fill="#edf3fb" font-size="15" text-anchor="middle">2 / 5</text></svg><figcaption>Synthetic player log · 5 resolved starts · 1 unresolved</figcaption></figure></div>
+<div class="layout"><nav class="side" aria-label="On this page"><strong>On this page</strong><a href="#symptom"><span>01</span>Audit the collector</a><a href="#contract"><span>02</span>Specify the event contract</a><a href="#replay"><span>03</span>Replay the source sequence</a><a href="#permutation"><span>04</span>Force every arrival order</a><a href="#release"><span>05</span>Decide whether to recut</a><a href="#faq"><span>06</span>Frequently asked questions</a><a href="#sources"><span>07</span>Technical references</a></nav>
+<div class="wide"><section id="symptom"><div class="step">01 / 07</div><h2>Audit the collector</h2><p>A vertical edit appears to have a stronger opening after a player update. The creative never changed. On a slow connection the player now batches events, retries old batches and sometimes uploads the exit before the seek. A warehouse query taking the maximum media position silently credits every jump to the first pass.</p>
+<p>Reproduce this in an instrumented preview player or consented test panel before using the result to choose a Shorts, Reels or TikTok opening. These examples use synthetic event logs. Native summary reports cannot supply the missing sequence numbers. YouTube’s “Stayed to watch” describes its own initial-seconds measure, with no exact three-second contract in that definition.</p>
+<aside><strong>Keep three clocks separate.</strong> Media position answers how far playback got. A monotonic client clock measures elapsed time including stalls. Server receipt time measures delivery delay. A person who buffers for two seconds and plays for one has reached one second of media after three seconds of wall time.</aside>
+<p>Use a start at the first presented frame. On the web, a video frame callback exposes the frame’s media time. Periodic time updates vary with load, so an absent event at exactly 1,000 ms is expected. Accept a crossing when continuous progress passes the boundary. Capture seeks explicitly and record the last confirmed position before the jump.</p></section>
+<section id="contract"><div class="step">02 / 07</div><h2>Specify the event contract</h2><div class="table"><table><thead><tr><th scope="col">Field</th><th scope="col">Guarantee required</th><th scope="col">Failure response</th></tr></thead><tbody><tr><th scope="row">Session</th><td>One assignment to one edit, including any restarts.</td><td>Separate new assignments. Keep a replay inside the original record.</td></tr><tr><th scope="row">Sequence</th><td>Client increments from 1 before buffering. Retries reuse the original key.</td><td>Deduplicate identical payloads. Quarantine contradictory payloads.</td></tr><tr><th scope="row">Kind</th><td>Start, continuous play, seek or exit. An exit carries the final continuous position.</td><td>Stop the first pass at a seek, restart or exit. Never count the seek target.</td></tr><tr><th scope="row">Position</th><td>Integer milliseconds relative to the first frame.</td><td>Investigate backward motion without a restart or a seek.</td></tr></tbody></table></div>
+<p>In this schema a seek follows an immediate pre-seek play sample. If the player records only a jump target, treat any milestone between the last sample and the jump as uncertain. Silent automatic loops also need an explicit restart event. A counter reset without a new session key is a telemetry defect.</p>
+<p>Freeze the report at a documented ingestion cutoff. The fixture assumes the start roster is complete. A missing event before the outcome leaves the session unresolved. A missing event after an already proven three-second crossing cannot change that milestone.</p></section>
+<section id="replay"><div class="step">03 / 07</div><h2>Replay the source sequence</h2><p>Run this Python block on its own. The reducer stores events by source sequence, ignores identical retries and walks only a contiguous prefix. The returned number is the final position needed for classification, which can exceed 3,000 ms. An unresolved session returns no value.</p><div class="lab"><div class="bar"><span>Python &nbsp; / &nbsp; Reconstruct first passes</span><button type="button" data-copy="a1" aria-label="Copy Reconstruct first passes"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Reconstruct first passes"><code id="a1" data-lang="Python">from collections import defaultdict
+
+# session, source sequence, kind, media position in milliseconds
+events = [
+    (&quot;a&quot;, 1, &quot;start&quot;, 0), (&quot;a&quot;, 3, &quot;exit&quot;, 3200),
+    (&quot;a&quot;, 2, &quot;play&quot;, 1500), (&quot;a&quot;, 2, &quot;play&quot;, 1500),
+    (&quot;b&quot;, 1, &quot;start&quot;, 0), (&quot;b&quot;, 2, &quot;play&quot;, 1200),
+    (&quot;b&quot;, 4, &quot;exit&quot;, 4500), (&quot;b&quot;, 3, &quot;seek&quot;, 4000),
+    (&quot;c&quot;, 1, &quot;start&quot;, 0), (&quot;c&quot;, 2, &quot;exit&quot;, 700),
+    (&quot;c&quot;, 3, &quot;start&quot;, 0), (&quot;c&quot;, 4, &quot;exit&quot;, 3700),
+    (&quot;d&quot;, 1, &quot;start&quot;, 0), (&quot;d&quot;, 2, &quot;exit&quot;, 2400),
+    (&quot;e&quot;, 1, &quot;start&quot;, 0), (&quot;e&quot;, 3, &quot;exit&quot;, 3300),
+    (&quot;f&quot;, 1, &quot;start&quot;, 0), (&quot;f&quot;, 2, &quot;exit&quot;, 3000)
+]
+
+def first_pass(stream):
+    rows = defaultdict(dict)
+    for sid, seq, kind, pos in stream:
+        event = (kind, pos)
+        if rows[sid].setdefault(seq, event) != event:
+            raise ValueError(&quot;Conflicting retry&quot;)
+    result = {}
+    for sid, log in sorted(rows.items()):
+        if log.get(1) != (&quot;start&quot;, 0):
+            raise ValueError(&quot;Missing start&quot;)
+        last = 0
+        result[sid] = None
+        for seq in range(2, len(log) + 1):
+            if seq not in log:
+                break
+            kind, pos = log[seq]
+            if kind in (&quot;seek&quot;, &quot;start&quot;):
+                result[sid] = last
+                break
+            if kind not in (&quot;play&quot;, &quot;exit&quot;) or pos &lt; last:
+                break
+            last = pos
+            if kind == &quot;exit&quot; or last &gt;= 3000:
+                result[sid] = last
+                break
+    return result
+
+end = first_pass(events)
+assert end == first_pass(reversed(events))
+print(end)
+known = [v for v in end.values() if v is not None]
+counts = [sum(v &gt;= t for v in known) for t in (0, 1000, 2000, 3000)]
+print(&quot;first pass&quot;, counts)
+print(&quot;pp/s&quot;, [100 * (y-x) / len(known) for x, y in zip(counts, counts[1:])])
+print(&quot;naive 3s&quot;, len({s for s, _, _, p in events if p &gt;= 3000}), &quot;of&quot;, len(end))</code></pre><div class="answer"><span>Observed output</span><samp>{&#x27;a&#x27;: 3200, &#x27;b&#x27;: 1200, &#x27;c&#x27;: 700, &#x27;d&#x27;: 2400, &#x27;e&#x27;: None, &#x27;f&#x27;: 3000}
+first pass [5, 4, 3, 2]
+pp/s [-20.0, -20.0, -20.0]
+naive 3s 5 of 6</samp></div></div>
+<p>Session a survives despite a duplicate and a late progress event. Session b seeks from 1.2 to 4 seconds. Session c exits at 700 ms and later replays. Session d exits at 2.4 seconds. The missing second event in e could contain a seek. Session f lands exactly on the inclusive three-second boundary.</p>
+<p>Among the five resolved starts, the survival curve is 100%, 80%, 60%, 40%. Here <strong>hook velocity</strong> means the signed change in cumulative survival divided by interval duration. Each interval loses 20 percentage points per second. The original denominator stays fixed, so the last interval’s one exit is also one third of those still present at two seconds.</p></section>
+<section id="permutation"><div class="step">04 / 07</div><h2>Force every arrival order</h2><p>Test whether rearranging a single session changes a decision. The Node.js example isolates b and assumes a complete, deduplicated trace. It enumerates all 24 deliveries and compares an arrival-order reader with a source-ordered reader. The function stops at the first decisive record it sees.</p><div class="lab"><div class="bar"><span>Node.js &nbsp; / &nbsp; Permute a seek trace</span><button type="button" data-copy="a2" aria-label="Copy Permute a seek trace"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Permute a seek trace"><code id="a2" data-lang="Node.js">// Source order for a seek, delivered in all 24 possible orders.
+const trace = [[1,&quot;start&quot;,0], [2,&quot;play&quot;,1200], [3,&quot;seek&quot;,4000], [4,&quot;exit&quot;,4500]];
+function* orders(xs) {
+  if (!xs.length) { yield []; return; }
+  for (const x of xs)
+    for (const rest of orders(xs.filter(y =&gt; y !== x))) yield [x, ...rest];
+}
+function hitsThree(rows) {
+  for (const [, kind, ms] of rows) {
+    if (kind === &quot;seek&quot;) return false;
+    if (ms &gt;= 3000) return true;
+    if (kind === &quot;exit&quot;) return false;
+  }
+  return false;
+}
+let total = 0, arrival = 0, ordered = 0;
+for (const rows of orders(trace)) {
+  total++;
+  arrival += Number(hitsThree(rows));
+  ordered += Number(hitsThree([...rows].sort((a,b) =&gt; a[0]-b[0])));
+}
+console.log({ total, arrival, ordered });</code></pre><div class="answer"><span>Observed output</span><samp>{ total: 24, arrival: 12, ordered: 0 }</samp></div></div>
+<p>In 12 permutations the exit at 4.5 seconds beats the seek to the server. The arrival-order reader credits the opening. Sorting removes every false credit in this controlled trace. The fraction 12/24 describes the test space. Estimating how often this occurs in production requires the actual distribution of delivery orders.</p>
+<p>A sort alone still accepts missing predecessors. Keep the contiguous-prefix rule from the Python reducer and replay each unresolved session when a missing batch arrives. Persist the source revision and the cutoff so a later correction can be explained.</p></section>
+<section id="release"><div class="step">05 / 07</div><h2>Decide whether to recut</h2><p><strong>Bound the uncertain outcome.</strong> Two of six starts definitely reached three seconds. If e qualifies, three did. The defensible all-start interval is therefore 33.3% to 50%. The resolved-only 40% can be biased if the slowest devices disproportionately lose events. The naive 83.3% falls outside even the optimistic bound.</p>
+<ol><li>Replay a captured trace with duplicate batches and reversed receipt order. Require identical classifications. Inject one conflicting retry and verify that the pipeline reports it.</li><li>Compare unresolved shares across player builds and connection classes. A change concentrated in one build warrants a telemetry investigation.</li><li>Once the same traces agree across collectors, compare the openings at identical milestones and observation age. If the bounds allow either edit to win, collect more complete sessions before replacing the first shot.</li></ol></section>
+<section id="faq"><div class="step">06 / 07</div><h2>Frequently asked questions</h2><details><summary>Can I sort by media time instead?</summary><p>A seek can move backward and a replay returns to zero. Sorting on position erases the action order. Allocate a source sequence before events enter the upload queue.</p></details><details><summary>Does an exact three-second sample count?</summary><p>Yes under this inclusive rule, provided the first pass is continuous. Record the boundary convention with the metric so reports agree.</p></details><details><summary>Can I reconstruct this from average watch time?</summary><p>No. An average cannot identify which sessions sought forward or replayed. Use this method only where the event contract is available.</p></details></section>
+<section id="sources"><div class="step">07 / 07</div><h2>Technical references</h2><ul><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLVideoElement/requestVideoFrameCallback">MDN · frame callbacks and media time</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/timeupdate_event">MDN · timeupdate frequency</a></li><li><a href="https://developer.mozilla.org/en-US/docs/Web/API/HTMLMediaElement/seeking_event">MDN · seeking event</a></li><li><a href="https://support.google.com/youtube/answer/12220281?hl=en">YouTube Help · Shorts engagement metrics</a></li></ul></section>
+</div></div>
+</article></main>
+<footer><div class="wrap"><div class="eyebrow">Creator tools &amp; developer kits</div><p>YouTube Shorts · Instagram Reels · TikTok &nbsp; / &nbsp; Field guides, batch 02. All examples run without a purchase.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-a">Open StackCheck ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-a">FFmpeg export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-a">ShortForge QA CLI ↗</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-a">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-a">Payment ledger kit ↗</a></div></div></footer>
+<div role="status" id="copy-status"></div>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const label = button.innerHTML;
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    button.textContent = ok ? 'Copied' : 'Selected';
+    document.getElementById('copy-status').textContent = ok ? 'Code copied.' : 'Code selected. Use your system copy shortcut.';
+    timer = setTimeout(() => { button.innerHTML = label; }, 2000);
+  });
+}
+const links = Array.from(document.querySelectorAll('.side a'));
+function markSection() {
+  let active = links[0];
+  for (const link of links) {
+    if (document.getElementById(link.hash.slice(1)).getBoundingClientRect().top <= 80) active = link;
+    link.removeAttribute('aria-current');
+  }
+  active.setAttribute('aria-current','location');
+}
+window.addEventListener('scroll',markSection,{passive:true});
+markSection();
+</script>
+</body></html>

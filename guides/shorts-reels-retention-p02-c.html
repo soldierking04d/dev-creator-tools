@@ -1,0 +1,215 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Did a restriction cover the stalled post?</title>
+<meta name="description" content="Test a suspected Shorts, Reels or TikTok sandbox against the exact account, post, surface and effective time. Use SQLite to merge overlapping notices without double-counting.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-c.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Did a restriction cover the stalled post?", "description": "Test a suspected Shorts, Reels or TikTok sandbox against the exact account, post, surface and effective time. Use SQLite to merge overlapping notices without double-counting.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-c.html", "inLanguage": "en", "articleSection": "Distribution triage", "about": ["YouTube Shorts", "Instagram Reels", "TikTok", "Distribution"]}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Is the notice arrival time a safe start time?", "acceptedAnswer": {"@type": "Answer", "text": "Only when the decision explicitly says it took effect then. Otherwise preserve receipt as a separate observation and mark the effective boundary uncertain."}}, {"@type": "Question", "name": "Do 10 covered minutes explain two thirds of the missing views?", "acceptedAnswer": {"@type": "Answer", "text": "No. Exposure opportunities vary over time. The query measures documented time overlap and cannot estimate counterfactual demand."}}, {"@type": "Question", "name": "What if the only evidence is a view count near 200?", "acceptedAnswer": {"@type": "Answer", "text": "There is no scoped interval to enter. Check visibility, the native status panel and the relevant distribution report. Keep the cause unresolved until stronger evidence appears."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0e1622;--panel:#141f2e;--line:#2b3a4e;--ink:#edf3fb;--text:#c7d3e1;--dim:#9eb1c6;--accent:#60e1c4;--blue:#91b9ff;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 system-ui,-apple-system,sans-serif}
+a{color:var(--blue);text-underline-offset:.22em}
+a:hover,summary:hover{color:var(--accent)}
+a:focus-visible,summary:focus-visible,button:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.wrap{width:min(1160px,91%);margin:auto}
+.skip{position:absolute;top:-6rem;background:var(--bg);padding:1rem;z-index:5}
+.skip:focus{top:1rem}
+header{border-bottom:1px solid var(--line);background:#101b2a}
+.top,.brand,.tabs,.bar,.stamp,.tools{display:flex;align-items:center}
+.top,.bar{justify-content:space-between}
+.top{min-height:74px;gap:16px}
+.brand{color:var(--ink);font-weight:730;letter-spacing:-.04em;gap:10px;font-size:19px}
+.brand span{font:13px var(--mono);border-left:1px solid #42526a;color:var(--dim);padding-left:13px;margin-left:5px;letter-spacing:0}
+.tabs{gap:6px}
+.tabs a,.side a,.tools a{text-decoration:none}
+.tabs a{color:var(--dim);padding:8px 14px;border-radius:7px;font-size:14px;font-weight:550}
+.tabs a:hover,.tabs a[aria-current]{color:var(--accent);background:#183333}
+.hero{display:grid;grid-template-columns:1.4fr 1fr;align-items:center;gap:6%;padding:64px 0 55px;border-bottom:1px solid var(--line)}
+.kicker,.stamp,.side strong,.bar,.answer span,.fighead,.step,.eyebrow{font:600 12px/1.5 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.kicker,.step,.eyebrow{color:var(--accent)}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3{line-height:1.16;text-wrap:balance}
+h1{font-size:clamp(2.35rem,4.2vw,3.75rem);letter-spacing:-.028em;margin:18px 0}
+.hero p{font-size:19px;max-width:54ch;line-height:1.6;margin:0}
+.stamp{color:var(--dim);margin-top:25px;font-size:12px;letter-spacing:.04em;gap:10px;flex-wrap:wrap}
+.stamp:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent)}
+figure{margin:0;padding:20px 23px 15px;border-radius:14px;background:linear-gradient(135deg,#19283b,#111d2c);border:1px solid #34455a}
+.fighead{color:var(--ink);font-size:13px;letter-spacing:.045em}
+figure svg{display:block;width:100%;height:auto;margin:7px 0}
+figcaption{font-size:13px;color:var(--dim);border-top:1px solid var(--line);padding-top:11px}
+.layout{display:grid;grid-template-columns:228px minmax(0,790px);gap:7%;padding:46px 0 70px}
+.side{align-self:start;position:sticky;top:28px}
+.side strong{display:block;margin-bottom:14px;color:var(--dim)}
+.side a{display:flex;gap:10px;font-size:14px;line-height:1.45;padding:9px 0;color:var(--text)}
+.side a span{color:#7f96ae;font:12px/1.7 var(--mono)}
+.side a:hover,.side a[aria-current],.side a[aria-current] span{color:var(--accent)}
+section{scroll-margin-top:22px}
+section+section{margin-top:43px;padding-top:41px;border-top:1px solid var(--line)}
+h2{font-size:clamp(1.65rem,3vw,2.1rem);letter-spacing:-.022em;margin:8px 0 21px}
+h3{font-size:21px;margin:29px 0 10px;letter-spacing:-.018em}
+p{margin:16px 0}
+ul,ol{padding-left:1.35rem}
+li{padding-left:.3em;margin:.65em 0}
+li::marker{color:var(--accent)}
+aside{margin:24px 0;background:#122b30;border-inline-start:3px solid var(--accent);padding:16px 21px;border-radius:0 9px 9px 0}
+aside strong{color:var(--accent)}
+.table,.lab{margin:23px 0;border-radius:11px;border:1px solid var(--line);background:var(--panel);overflow:hidden}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.55}
+th,td{text-align:left;vertical-align:top;padding:13px 15px;overflow-wrap:anywhere}
+th{font-weight:600}
+thead{background:#1e2d41}
+tbody tr{border-top:1px solid var(--line)}
+tbody th{color:var(--blue)}
+.lab{background:#09111c}
+.bar{padding:8px 12px 8px 18px;background:#1b293b;gap:8px;letter-spacing:.04em;color:var(--dim)}
+button{font:600 13px system-ui;color:var(--ink);background:#26394f;border:1px solid #43556b;padding:8px 12px;cursor:pointer;border-radius:7px;white-space:nowrap;min-width:83px}
+button:hover{border-color:var(--accent);color:var(--accent)}
+pre,samp{font:14px/1.68 var(--mono);margin:0;tab-size:4}
+pre{overflow:auto;color:#d6e5fc;padding:19px}
+code{font:inherit}
+.answer{padding:13px 19px 17px;border-top:1px solid var(--line);background:#10252a}
+.answer span{color:var(--accent);font-size:11px}
+samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:#d6f4e8}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+footer{background:var(--panel);border-top:1px solid var(--line);padding:38px 0 46px}
+footer p{font-size:15px;margin:9px 0 17px}
+.tools{flex-wrap:wrap;gap:9px}
+.tools a{border:1px solid #40536d;padding:10px 14px;border-radius:8px;color:var(--ink);font-size:14px}
+.tools a:first-child{background:var(--accent);color:#0d2421;font-weight:700}
+.tools a:hover{border-color:var(--accent);text-decoration:underline}
+@media(max-width:900px){
+.hero{gap:4%;grid-template-columns:1.2fr 1fr;padding:40px 0}
+.brand span{display:none}.layout{display:block;padding:28px 0 50px}.side{position:static;display:flex;flex-wrap:wrap;gap:6px 16px;margin-bottom:34px}.side strong{width:100%;margin:0}.side a{padding:4px 0}.side a span{display:none}}
+@media(max-width:720px){
+.top{display:block;padding:16px 0 10px}.tabs{margin-top:12px;justify-content:space-between;gap:1px}.tabs a{padding:7px 6px;font-size:13px}
+.hero{display:block;padding:31px 0}.hero p{font-size:17px}.stamp{margin-top:17px;font-size:11px}figure{margin-top:24px;padding:15px}.fighead{font-size:12px}
+body{font-size:16px}.layout{padding-top:22px}.side{gap:4px 12px}section+section{margin-top:32px;padding-top:31px}
+table{font-size:14px}th,td{padding:10px 8px}.wide table{font-size:14px}.wide td,.wide th{padding:9px 7px}
+.bar{font-size:11px;padding-left:12px}pre,samp{font-size:13px}pre{padding:13px}.answer{padding:12px}.tools a{width:100%}
+}
+
+#copy-status{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="wrap top"><div class="brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="30" height="30"><path fill="none" stroke="#60e1c4" stroke-width="3.2" stroke-linejoin="round" d="M2 10l14-7 14 7-14 7zM2 16l14 7 14-7M2 22l14 7 14-7"/></svg>StackCheck <span>Engineering guides</span></div>
+<nav class="tabs" aria-label="Batch 2 guides"><a href="shorts-reels-retention-p02-a.html">Hook velocity</a><a href="shorts-reels-retention-p02-b.html">Loop seams</a><a href="shorts-reels-retention-p02-c.html" aria-current="page">Distribution</a></nav></div></header>
+<main id="guide" class="wrap"><article>
+<div class="hero"><div><div class="kicker">02C &nbsp; / &nbsp; Distribution triage</div><h1>Did a restriction cover the stalled post?</h1><p>A restriction notice arrived after views stalled. Check which minutes and which posts it actually covered before attributing the drop to a “sandbox.”</p><div class="stamp">SQLite 3.25+  /  No extensions</div></div>
+<figure><div class="fighead">Coverage for post X / p1</div><svg viewBox="0 0 384 185" role="img" aria-label="Coverage for post X / p1" font-family="ui-monospace, monospace"><path d="M82 15V144" stroke="#42546e" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="82" y="166" fill="#a9bdd3" font-size="13" text-anchor="middle">35</text><path d="M152 15V144" stroke="#42546e" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="152" y="166" fill="#a9bdd3" font-size="13" text-anchor="middle">40</text><path d="M222 15V144" stroke="#42546e" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="222" y="166" fill="#a9bdd3" font-size="13" text-anchor="middle">45</text><path d="M292 15V144" stroke="#42546e" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="292" y="166" fill="#a9bdd3" font-size="13" text-anchor="middle">50</text><path d="M362 15V144" stroke="#42546e" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/><text x="362" y="166" fill="#a9bdd3" font-size="13" text-anchor="middle">55</text><text x="0" y="30" fill="#91b9ff" font-size="13" text-anchor="start">D1</text><path d="M82 26H152" stroke="#91b9ff" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><text x="0" y="65" fill="#91b9ff" font-size="13" text-anchor="start">D2</text><path d="M222 61H362" stroke="#91b9ff" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><text x="0" y="100" fill="#91b9ff" font-size="13" text-anchor="start">D3</text><path d="M264 96H320" stroke="#91b9ff" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><text x="0" y="135" fill="#60e1c4" font-size="13" text-anchor="start">Probe e</text><path d="M82 131H292" stroke="#60e1c4" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><path d="M152 131H222" stroke="#ffc482" fill="none" stroke-width="9" stroke-linejoin="round" stroke-linecap="round"/><text x="306" y="136" fill="#ffc482" font-size="13" text-anchor="start">5m gap</text></svg><figcaption>Synthetic Reels case · elapsed minutes from a shared origin</figcaption></figure></div>
+<div class="layout"><nav class="side" aria-label="On this page"><strong>On this page</strong><a href="#case"><span>01</span>Reconstruct the incident</a><a href="#scope"><span>02</span>Read the notice literally</a><a href="#timeline"><span>03</span>Model effective intervals</a><a href="#query"><span>04</span>Run the overlap audit</a><a href="#decision"><span>05</span>Report what remains open</a><a href="#faq"><span>06</span>Frequently asked questions</a><a href="#sources"><span>07</span>Technical references</a></nav>
+<div class="prose"><section id="case"><div class="step">01 / 07</div><h2>Reconstruct the incident</h2><p>At minute 35, a public Reel stops gaining recorded recommendations. At minute 50, the team reviews two notices and concludes that the account was restricted for the entire 15-minute interval. One decision applied to this post until minute 40. The second applied to the account starting at minute 45. Five minutes remain unexplained. A third notice found later overlaps the second and leaves that gap intact.</p>
+<p>Make the claim falsifiable. Ask whether a documented decision covered a specific account, object, recommendation surface and time interval. A dashboard plateau can motivate the question. It cannot fill in any missing part of that record.</p>
+<aside><strong>Distinguish three timestamps.</strong> Keep the effective time of the decision, the time the notice was seen and the time analytics were sampled. A notification read at noon does not establish when a restriction began. If the effective time is absent, label the earlier period unknown.</aside>
+<p>Before investigating recommendations, confirm that the post is published, available to its intended audience and fully processed. Record any visibility changes separately. A viewer opening a direct link proves that access path worked for that viewer. It says little about recommendation eligibility.</p></section>
+<section id="scope"><div class="step">02 / 07</div><h2>Read the notice literally</h2><div class="table"><table><thead><tr><th scope="col">Platform</th><th scope="col">Where to look</th><th scope="col">What to encode</th></tr></thead><tbody><tr><th scope="row">Instagram Reels</th><td>Professional accounts can inspect recommendation eligibility in Account Status. Review flagged profile and content items.</td><td>Use account scope only if the decision covers the account. Record the covered surfaces. Eligibility cannot guarantee delivery.</td></tr><tr><th scope="row">TikTok</th><td>Open the post’s More insights or Analytics and inspect any For You ineligibility notice.</td><td>Keep the named post and For You scope. Review the stated reason and use the appeal option if appropriate.</td></tr><tr><th scope="row">YouTube Shorts</th><td>Check the video’s visibility and restrictions. Read “Shown in feed” in Shorts analytics separately.</td><td>Feed appearances describe delivery. Only encode a decision if its stated effect supports the scope being tested.</td></tr></tbody></table></div>
+<p>Preserve the original wording and an internal evidence reference. Use a separate namespace for each service and account. If a notice names multiple surfaces, expand just those surfaces into distinct records with the same decision identifier. An unknown post identifier must never be interpreted as an account-wide decision.</p>
+<p>A pending appeal is a workflow event. Close the interval only on evidence of restoration at a known effective time. If a later decision changes the scope, split the record at that instant and keep the earlier version for audit.</p></section>
+<section id="timeline"><div class="step">03 / 07</div><h2>Model effective intervals</h2><p>The following ledger is a constructed example, independent of platform exports. All times are integer minutes since one UTC origin. Use half-open intervals, including the start and excluding the end. A decision ending at 40 covers minute 39 and leaves minute 40 outside. Convert real timestamps to a common precision before joining.</p><div class="table"><table><thead><tr><th scope="col">Decision</th><th scope="col">Object on account X</th><th scope="col">Reels interval</th></tr></thead><tbody><tr><th scope="row">D1</th><td>Post p1 only</td><td>[20, 40)</td></tr><tr><th scope="row">D2</th><td>All posts, explicitly stated</td><td>[45, 60)</td></tr><tr><th scope="row">D3</th><td>Post p1 only</td><td>[48, 52)</td></tr></tbody></table></div>
+<p>In this schema a null post is reserved for confirmed account scope. A null stop is reserved for decisions verified active through the fixed evidence cutoff at 75. Exclude unresolved start times, unknown scopes and unverified end states from this exact calculation and label the corresponding conclusion incomplete. Require unique probe identifiers and a strictly positive interval ending by the cutoff.</p>
+<p>Two intervals overlap when each begins before the other ends. Clip every match to the probe, collect the distinct endpoints and sort them. An adjacent pair of endpoints defines a span where the set of active decisions is constant. Count that span once if any decision covers it.</p></section>
+<section id="query"><div class="step">04 / 07</div><h2>Run the overlap audit</h2><p>Paste this read-only statement into a clean SQLite session with list output. The columns give probe ID, minutes covered by at least one applicable notice and total minutes examined. The reference to account Y checks collisions where two accounts reuse the same local post identifier.</p><div class="lab"><div class="bar"><span>SQL &nbsp; / &nbsp; Measure scope coverage</span><button type="button" data-copy="c1" aria-label="Copy Measure scope coverage"><span aria-hidden="true">⧉</span> Copy</button></div>
+<pre tabindex="0" role="region" aria-label="Measure scope coverage"><code id="c1" data-lang="SQL">WITH
+-- Minutes since one shared UTC origin. Each probe is [lo, hi).
+probe(id, acct, post, surface, lo, hi) AS (VALUES
+  (&#x27;a&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,10,20),
+  (&#x27;b&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,20,30),
+  (&#x27;c&#x27;,&#x27;X&#x27;,&#x27;p2&#x27;,&#x27;reels&#x27;,20,30),
+  (&#x27;d&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;search&#x27;,20,30),
+  (&#x27;e&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,35,50),
+  (&#x27;f&#x27;,&#x27;X&#x27;,&#x27;p2&#x27;,&#x27;reels&#x27;,40,60),
+  (&#x27;g&#x27;,&#x27;Y&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,40,60),
+  (&#x27;h&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,60,75),
+  (&#x27;i&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,45,55)
+),
+-- NULL post means explicitly account-wide. NULL stop means active
+-- through the evidence cutoff at minute 75.
+decision(ref, acct, post, surface, start, stop) AS (VALUES
+  (&#x27;D1&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,20,40),
+  (&#x27;D2&#x27;,&#x27;X&#x27;,NULL,&#x27;reels&#x27;,45,60),
+  (&#x27;D3&#x27;,&#x27;X&#x27;,&#x27;p1&#x27;,&#x27;reels&#x27;,48,52)
+),
+matches AS (
+  SELECT p.id, p.lo, p.hi, d.ref,
+         max(p.lo,d.start) AS a, min(p.hi,coalesce(d.stop,75)) AS b
+  FROM probe p JOIN decision d
+    ON p.acct=d.acct AND p.surface=d.surface
+   AND (d.post IS NULL OR d.post=p.post)
+   AND d.start &lt; p.hi AND coalesce(d.stop,75) &gt; p.lo
+),
+edges AS (
+  SELECT id, lo AS t FROM probe UNION SELECT id, hi FROM probe
+  UNION SELECT id, a FROM matches UNION SELECT id, b FROM matches
+),
+spans AS (
+  SELECT id, t, lead(t) OVER (PARTITION BY id ORDER BY t) AS next_t
+  FROM edges
+)
+SELECT s.id, sum(CASE WHEN EXISTS (
+    SELECT 1 FROM matches m
+    WHERE m.id=s.id AND m.a&lt;=s.t AND s.t&lt;m.b
+  ) THEN s.next_t-s.t ELSE 0 END) AS covered_min,
+  sum(s.next_t-s.t) AS window_min
+FROM spans s WHERE s.next_t IS NOT NULL
+GROUP BY s.id ORDER BY s.id;</code></pre><div class="answer"><span>Observed output</span><samp>a|0|10
+b|10|10
+c|0|10
+d|0|10
+e|10|15
+f|15|20
+g|0|20
+h|0|15
+i|10|10</samp></div></div>
+<p><strong>Probe e</strong> covers [35, 50). D1 supplies five minutes and D2 supplies five more. D3 overlaps D2 for the final two minutes of the probe. Adding every match would incorrectly produce 12 covered minutes. The union gives 10 and preserves the gap [40, 45).</p>
+<p><strong>Probe i</strong> is a stricter check. Its entire ten minutes fall under D2, and D3 is nested inside. The answer stays ten. Clamping a naive sum to the window length would happen to pass i while still failing e. Keep both cases in regression tests.</p></section>
+<section id="decision"><div class="step">05 / 07</div><h2>Report what remains open</h2><div class="table"><table><thead><tr><th scope="col">Probes</th><th scope="col">Evidence</th><th scope="col">Next step</th></tr></thead><tbody><tr><th scope="row">a and h</th><td>The windows touch an endpoint but share no time with a decision.</td><td>Check clock precision before widening the window.</td></tr><tr><th scope="row">b and i</th><td>Applicable decisions cover the full period.</td><td>Document the stated restriction and review path. Avoid estimating lost views from minutes alone.</td></tr><tr><th scope="row">c, d and g</th><td>A sibling post, a different surface and a different account each fail a scope test.</td><td>Investigate their own records independently.</td></tr><tr><th scope="row">e and f</th><td>Only part of the window is covered.</td><td>Inspect the uncovered minutes for processing, audience changes and reporting gaps.</td></tr></tbody></table></div>
+<h3>Write an incident conclusion</h3><p>“For X / p1 on Reels, documented restrictions overlap 10 of the 15 minutes reviewed. No matching record was found from minute 40 to 45. The available evidence cannot attribute the whole plateau to these decisions.” Zero matched minutes means no documented overlap in this ledger. It provides no proof of unrestricted distribution.</p>
+<p>Save the post ID, notice references, time basis, affected surface and any dated restoration decision before appealing. Keep viewer identities out of the record. Recheck the same surface after restoration and allow for the report’s own reporting delay. A successful appeal establishes a status change, with no promise of recovered reach.</p></section>
+<section id="faq"><div class="step">06 / 07</div><h2>Frequently asked questions</h2><details><summary>Is the notice arrival time a safe start time?</summary><p>Only when the decision explicitly says it took effect then. Otherwise preserve receipt as a separate observation and mark the effective boundary uncertain.</p></details><details><summary>Do 10 covered minutes explain two thirds of the missing views?</summary><p>No. Exposure opportunities vary over time. The query measures documented time overlap and cannot estimate counterfactual demand.</p></details><details><summary>What if the only evidence is a view count near 200?</summary><p>There is no scoped interval to enter. Check visibility, the native status panel and the relevant distribution report. Keep the cause unresolved until stronger evidence appears.</p></details></section>
+<section id="sources"><div class="step">07 / 07</div><h2>Technical references</h2><ul><li><a href="https://help.instagram.com/653964212890722/">Instagram Help · recommendation eligibility</a></li><li><a href="https://support.tiktok.com/en/safety-hc/account-and-user-safety/content-violations-and-bans">TikTok Support · For You decisions and appeals</a></li><li><a href="https://support.google.com/youtube/answer/12942217?co=YOUTUBE._YTVideoType%3Dshorts&amp;hl=en">YouTube Help · Shorts feed appearances</a></li><li><a href="https://www.sqlite.org/windowfunctions.html">SQLite · window functions and lead</a></li></ul></section>
+</div></div>
+</article></main>
+<footer><div class="wrap"><div class="eyebrow">Creator tools &amp; developer kits</div><p>YouTube Shorts · Instagram Reels · TikTok &nbsp; / &nbsp; Field guides, batch 02. All examples run without a purchase.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-c">Open StackCheck ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-c">FFmpeg export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-c">ShortForge QA CLI ↗</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-c">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=shorts_reels_retention_p02&amp;utm_content=shorts-reels-retention-p02-c">Payment ledger kit ↗</a></div></div></footer>
+<div role="status" id="copy-status"></div>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  const label = button.innerHTML;
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      ok = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { ok = document.execCommand('copy'); } catch {}
+      if (ok) selection.removeAllRanges();
+    }
+    clearTimeout(timer);
+    button.textContent = ok ? 'Copied' : 'Selected';
+    document.getElementById('copy-status').textContent = ok ? 'Code copied.' : 'Code selected. Use your system copy shortcut.';
+    timer = setTimeout(() => { button.innerHTML = label; }, 2000);
+  });
+}
+const links = Array.from(document.querySelectorAll('.side a'));
+function markSection() {
+  let active = links[0];
+  for (const link of links) {
+    if (document.getElementById(link.hash.slice(1)).getBoundingClientRect().top <= 80) active = link;
+    link.removeAttribute('aria-current');
+  }
+  active.setAttribute('aria-current','location');
+}
+window.addEventListener('scroll',markSection,{passive:true});
+markSection();
+</script>
+</body></html>
