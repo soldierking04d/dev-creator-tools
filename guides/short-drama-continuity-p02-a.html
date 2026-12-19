@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch character swaps and duplicate props in reverse shots</title>
+<meta name="description" content="Use SQLite to compare approved blocking with AI-generated takes, detect an extra envelope across two actors and keep hidden hands out of the pass count.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-a.html">
+<style>:root{color-scheme:dark;--bg:#0c131d;--panel:#121d2b;--line:#2a394a;--sub:#a5b7ca;--fg:#e9f0f8;--ink:#c7d4e4;--accent:#60e2c0;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}html{scroll-padding-top:28px}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}a{color:var(--accent);text-underline-offset:4px}a:hover{color:#fff}a:focus-visible,button:focus-visible,summary:focus-visible{outline:3px solid #ffcb83;outline-offset:4px}
+.skip{position:absolute;left:1rem;top:-6rem;background:var(--bg);padding:8px}.skip:focus{top:8px}header{border-bottom:1px solid var(--line);background:#0e1723}.bar,.layout{width:min(1136px,92%);margin:auto}.bar,.brand,.meta,.toolbar,.fighead,.footer{display:flex;align-items:center;gap:12px}.bar{height:70px;justify-content:space-between}.brand{font-size:19px;font-weight:720;letter-spacing:-.6px;color:var(--fg)}.brand svg{width:32px;height:32px}.brand span{border-left:1px solid #405066;padding-left:16px;margin-left:5px;font-size:14px;font-weight:450;color:var(--sub);letter-spacing:0}.bar>a{font:13px var(--mono);text-decoration:none}
+.layout{display:grid;grid-template-columns:220px minmax(0,792px);gap:clamp(42px,6vw,90px);padding:54px 0 60px}.rail{position:sticky;top:32px}.label,.eyebrow,.fighead,.toolbar,.meta,.footer{font:600 12px/1.5 var(--mono);letter-spacing:.08em;text-transform:uppercase}.label,.meta,.footer,.fighead{color:var(--sub)}nav a{display:block;font-size:14px;color:var(--sub);text-decoration:none;line-height:1.45;padding:9px 10px;border-left:1px solid var(--line)}nav a:hover{background:#162431}nav a b{font:12px var(--mono);color:#829bb2;margin-right:10px}nav a[aria-current]{color:var(--accent);background:#102d30;border-color:var(--accent)}.label{margin:0 0 14px}.rail nav+nav{margin-top:38px}.rail nav+nav a{padding:7px 0;border:0}.rail nav+nav a:hover{background:transparent;color:var(--accent)}
+main{min-width:0}.eyebrow{color:var(--accent);display:flex;align-items:center;gap:10px}.eyebrow:before{content:"";width:25px;height:2px;background:currentColor}h1,h2,h3,summary,strong,th{color:var(--fg)}h1{font-size:clamp(35px,4vw,52px);line-height:1.1;letter-spacing:-.043em;margin:18px 0;text-wrap:balance}h2{font-size:27px;line-height:1.25;letter-spacing:-.025em;margin:0 0 16px}h2 span{font:500 16px var(--mono);color:var(--accent);margin-right:14px}h3{font-size:19px;margin:26px 0 8px;letter-spacing:-.02em}.intro{font-size:19px;line-height:1.55;margin:0;color:#b9cbde}.meta{margin-top:20px;flex-wrap:wrap;letter-spacing:0;text-transform:none;font-weight:450;gap:8px 20px}.meta span:first-child{color:var(--accent)}.meta span:first-child:before{content:"✓ ";font-weight:700}section{margin-top:42px;padding-top:34px;border-top:1px solid var(--line)}section:first-of-type{padding-top:0;border:0}p{margin:12px 0}li{margin:10px 0}ol,ul{padding-left:22px}li::marker{color:var(--accent)}
+figure{margin:30px 0 0;background:var(--panel);border:1px solid #304154;border-radius:12px;overflow:hidden}.fighead,.toolbar,.footer{justify-content:space-between}.fighead{padding:15px 20px 0;font-size:11px}.fighead span{color:var(--accent)}figure svg{display:block;width:100%;font:500 16px var(--mono)}figcaption{font-size:14px;line-height:1.55;padding:13px 20px;border-top:1px solid var(--line);color:#bad0e1}
+.block{margin:22px 0 16px;border-radius:10px;border:1px solid #324458;overflow:hidden;background:#070e16}.toolbar{padding:9px 13px 9px 18px;background:#182534;color:#c1d4e4;letter-spacing:.04em}.toolbar button{border-radius:6px;font-weight:600;line-height:1.3;font-family:inherit;font-size:13px;cursor:pointer;background:#203246;color:var(--fg);border:1px solid #45596e;padding:7px 11px;display:flex;align-items:center;gap:8px}.toolbar button:hover{border-color:var(--accent);color:var(--accent)}.toolbar button svg{width:15px;height:15px}pre,.result{font:14px/1.65 var(--mono);margin:0;overflow:auto}code{font:inherit}pre{padding:20px;color:#cde7f8;tab-size:2}.result{margin-top:0;padding:14px 18px;color:var(--accent);white-space:pre;background:#0c2024;border-top:1px solid #29424a}.result b{display:block;color:#99b7ba;font:11px/1.7 var(--mono);letter-spacing:.1em;margin-bottom:5px}.notice{border-left:3px solid #f4b579;background:#241f1e;padding:15px 20px;border-radius:0 8px 8px 0;margin:22px 0}.notice strong{color:#ffd399}.grid{border:1px solid var(--line);border-radius:9px;overflow:hidden;margin:20px 0}table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.55}th,td{vertical-align:top;padding:13px 16px}th{background:#192636}td{border-top:1px solid var(--line)}td:first-child{font-weight:600;color:#d9e6f4;width:31%}details{padding:15px 0;border-bottom:1px solid var(--line)}summary{cursor:pointer;font-weight:600}summary::marker{color:var(--accent)}details p{margin:10px 0 0}#tools a{display:flex;justify-content:space-between;padding:10px 0;text-decoration:none;border-bottom:1px solid var(--line);gap:10px}#tools a:after{content:"↗"}#tools small{color:var(--sub);margin-left:auto}#tools p,.refs{color:var(--sub);font-size:14px}.footer{margin-top:42px;font-size:11px}.footer a{letter-spacing:0}
+@media(max-width:840px){.layout{display:block;max-width:740px;padding-top:22px}.rail{position:static}.rail nav:first-child{display:flex;gap:6px;margin-bottom:30px}.rail .label,.rail nav+nav{display:none}nav a{flex:1;text-align:center;padding:8px 2px;border:1px solid var(--line);border-radius:6px;font-size:13px}nav a b{display:none}.bar{height:60px}.brand span{display:none}.intro{font-size:17px}}
+@media(max-width:540px){.bar,.layout{width:91%}h1{font-size:34px}h2{font-size:23px}h2 span{font-size:14px;margin-right:8px}.bar>a{font-size:12px}.brand{gap:8px;font-size:17px}.brand svg{width:27px}.meta{font-size:11px;gap:5px 12px}.fighead{padding:12px 12px 0;font-size:10px}figcaption{padding:11px 12px;font-size:13px}figure{margin-top:22px}section{margin-top:32px;padding-top:25px}pre,.result{font-size:13px;padding:14px}th,td{padding:10px;font-size:14px;overflow-wrap:anywhere}.toolbar{padding:8px 10px;font-size:11px}.footer{letter-spacing:0}#tools small{font-size:11px;align-self:center}#tools a{font-size:14px}.notice{padding:12px 15px}}
+@media(max-width:540px){figure svg{font-size:18px}.fighead{letter-spacing:.03em}.meta{font-size:12px}.rail nav a{display:grid;align-items:center}}
+@media(max-width:360px){.eyebrow{font-size:10px;letter-spacing:.04em;gap:7px}.eyebrow:before{width:16px}.meta{font-size:11px}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-a.html#article", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-a.html", "headline": "Catch character swaps and duplicate props in reverse shots", "description": "Use SQLite to compare approved blocking with AI-generated takes, detect an extra envelope across two actors and keep hidden hands out of the pass count.", "inLanguage": "en", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-a.html", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "AI short-drama engineering", "proficiencyLevel": "Expert", "dependencies": "SQLite 3.54"}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Why can the identity checks pass after a swap?", "acceptedAnswer": {"@type": "Answer", "text": "A set of identities loses spatial information. Binding each approved look to a physical mark detects the permutation even when both faces survive."}}, {"@type": "Question", "name": "What if the actors actually cross the room?", "acceptedAnswer": {"@type": "Answer", "text": "Create a new planned checkpoint after the crossing and compare each take at that beat. Use the wide shot to resolve who crossed first."}}, {"@type": "Question", "name": "Can a passing query approve a generated shot?", "acceptedAnswer": {"@type": "Answer", "text": "It can clear the recorded checkpoints. It cannot establish that the annotations are correct or rule out defects between them. Review the motion before sign-off."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="bar"><div class="brand"><svg viewBox="0 0 34 34" fill="none" stroke="#60e2c0" stroke-width="2.4" stroke-linejoin="round" aria-hidden="true"><path d="m2 10 15-8 15 8-15 8zM2 17l15 8 15-8M2 24l15 8 15-8"/></svg>StackCheck<span>Engineering guides</span></div><a href="#tools">Tools &amp; kits ↓</a></div></header>
+<div class="layout">
+<aside><div class="rail"><nav aria-label="Series"><div class="label">Short drama / Batch 02</div><a href="short-drama-continuity-p02-a.html" aria-current="page"><b>01</b>Character lock</a><a href="short-drama-continuity-p02-b.html"><b>02</b>Subtitle pacing</a><a href="short-drama-continuity-p02-c.html"><b>03</b>Cut-pop repair</a></nav>
+<nav aria-label="On this page"><div class="label">On this page</div><a href="#map"><b>01</b>Map the scene before the cut</a><a href="#audit"><b>02</b>Audit each occupied mark</a><a href="#repair"><b>03</b>Prove the repair on a new take</a><a href="#release"><b>04</b>Check the transfer in motion</a><a href="#faq"><b>05</b>Common questions</a></nav></div></aside>
+<main id="guide"><article>
+<div class="eyebrow">AI short drama &nbsp; / &nbsp; Field guide 01</div>
+<h1>Catch character swaps and duplicate props in reverse shots</h1><p class="intro">Both faces match their references. Both costumes are right. So why does the wrong person hold the envelope? Compare each person with their position in the scene, then count the physical objects.</p>
+<div class="meta"><span>Tested locally</span><span>SQLite 3.54</span><span>2 runnable steps</span></div>
+<figure><div class="fighead">Shot 08  /  blocking check<span>Case 02A</span></div><svg viewBox="0 0 600 148" aria-hidden="true"><text x="18" y="31" fill="#c5d5e7" text-anchor="start">MARK</text><text x="155" y="31" fill="#60e2c0" text-anchor="start">APPROVED</text><text x="388" y="31" fill="#ffbc80" text-anchor="start">TAKE 01</text><rect x="12" y="44" width="576" height="38" rx="5" fill="#1a2a3d"/><text x="18" y="68" fill="#c5d5e7" text-anchor="start">DOOR</text><text x="155" y="68" fill="#c5d5e7" text-anchor="start">Ira  / E7:R</text><text x="388" y="68" fill="#ffbc80" text-anchor="start">Bo   / E7:R</text><path d="M290 63h65m-7 -6l7 6 -7 6" fill="none" stroke="#7890a7" stroke-width="1.6"/><rect x="12" y="92" width="576" height="38" rx="5" fill="#1a2a3d"/><text x="18" y="116" fill="#c5d5e7" text-anchor="start">DESK</text><text x="155" y="116" fill="#c5d5e7" text-anchor="start">Bo   / empty</text><text x="388" y="116" fill="#ffbc80" text-anchor="start">Ira  / E7:L</text><path d="M290 111h65m-7 -6l7 6 -7 6" fill="none" stroke="#7890a7" stroke-width="1.6"/></svg><figcaption>The two characters traded positions. E7 also appears twice, once in each character’s hand. R and L refer to the performer’s own right and left.</figcaption></figure>
+<section id="map"><h2><span>01</span>Map the scene before the cut</h2><p>In shot 07, Ira stands at the door in red with sealed envelope E7 in her right hand. Bo waits at the desk in gray. Shot 08 reverses the camera without moving either person. At the end of 08 Ira hands over the envelope. Shot 09 opens on Bo’s left hand at the desk.</p>
+<p>A face inventory sees Ira and Bo on both sides of the cut and passes. A screen-left comparison may reject a perfectly good reverse angle. Instead, give each <strong>physical mark</strong> a stable name. Record the intended occupants at a specific story beat before reviewing any candidate.</p>
+<ol><li>Freeze the final clear frame of 07 and the opening of 08. Trace the door hinge and the desk edge back to the wide shot. Confirm whether the preview is mirrored using a readable sign or an asymmetric set feature.</li>
+<li>Annotate the face and wardrobe together as a look, then trace the envelope from the wrist to the fingertips. Record an explicit empty hand only when the grip is visible.</li>
+<li>For the transfer, mark first contact, release and the next clear grip. The sample stores one checkpoint per shot. Split 08 into separate beat IDs if you also need to audit the shared grip.</li></ol></section><section id="audit"><h2><span>02</span>Audit each occupied mark</h2><p>Paste both SQL blocks, in order, into the same fresh SQLite session. The first creates a plan, hand-labelled observations and a reusable view. Each take ID identifies a complete candidate edit across shots. The fields describe what a reviewer saw in the render. No face recognition runs here.</p><div class="block"><div class="toolbar">SQLite · 01 / Compare takes<button type="button" aria-controls="code-a1" aria-label="Copy SQLite · 01 / Compare takes"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V3h10v1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="code-a1" data-lang="sql" class="language-sql">CREATE TABLE plan (
+  shot TEXT NOT NULL, mark TEXT NOT NULL,
+  look TEXT NOT NULL, prop TEXT NOT NULL,
+  PRIMARY KEY (shot, mark)
+) WITHOUT ROWID;
+CREATE TABLE observed (
+  take TEXT NOT NULL, shot TEXT NOT NULL, mark TEXT NOT NULL,
+  look TEXT, prop TEXT, PRIMARY KEY (take, shot, mark)
+) WITHOUT ROWID;
+
+INSERT INTO plan VALUES
+  (&#x27;07&#x27;,&#x27;door&#x27;,&#x27;Ira/red&#x27;,&#x27;E7:R&#x27;),
+  (&#x27;07&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,&#x27;empty&#x27;),
+  (&#x27;08&#x27;,&#x27;door&#x27;,&#x27;Ira/red&#x27;,&#x27;E7:R&#x27;),
+  (&#x27;08&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,&#x27;empty&#x27;),
+  (&#x27;09&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,&#x27;E7:L&#x27;);
+
+INSERT INTO observed VALUES
+  (&#x27;v1&#x27;,&#x27;07&#x27;,&#x27;door&#x27;,&#x27;Ira/red&#x27;,&#x27;E7:R&#x27;),
+  (&#x27;v1&#x27;,&#x27;07&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,&#x27;empty&#x27;),
+  (&#x27;v1&#x27;,&#x27;08&#x27;,&#x27;door&#x27;,&#x27;Bo/gray&#x27;,&#x27;E7:R&#x27;),
+  (&#x27;v1&#x27;,&#x27;08&#x27;,&#x27;desk&#x27;,&#x27;Ira/red&#x27;,&#x27;E7:L&#x27;),
+  (&#x27;v1&#x27;,&#x27;09&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,NULL);
+
+CREATE VIEW audit AS
+WITH versions AS (SELECT DISTINCT take FROM observed)
+SELECT v.take, p.shot, p.mark,
+  CASE WHEN o.mark IS NULL THEN &#x27;missing&#x27;
+       WHEN o.look IS NULL OR o.prop IS NULL THEN &#x27;review&#x27;
+       WHEN o.look &lt;&gt; p.look AND o.prop &lt;&gt; p.prop THEN &#x27;both&#x27;
+       WHEN o.look &lt;&gt; p.look THEN &#x27;look&#x27;
+       WHEN o.prop &lt;&gt; p.prop THEN &#x27;prop&#x27;
+       ELSE &#x27;ok&#x27; END AS verdict
+FROM versions v CROSS JOIN plan p
+LEFT JOIN observed o ON o.take = v.take
+  AND o.shot = p.shot AND o.mark = p.mark
+UNION ALL
+SELECT o.take, o.shot, o.mark, &#x27;extra&#x27;
+FROM observed o LEFT JOIN plan p USING (shot, mark)
+WHERE p.mark IS NULL;
+
+SELECT * FROM audit WHERE verdict &lt;&gt; &#x27;ok&#x27; ORDER BY shot, mark;</code></pre><div class="result"><b>EXPECTED OUTPUT</b><samp>v1|08|desk|both
+v1|08|door|look
+v1|09|desk|review</samp></div></div><p>The cross join creates a checklist for each observed version. A left join keeps a required mark alive even if its observation is missing. The second branch catches unexpected marks. Checking for nulls first prevents a hidden hand from passing through SQL’s three-valued comparisons.</p><div class="grid"><table><thead><tr><th scope="col">Verdict</th><th scope="col">What to inspect next</th></tr></thead><tbody><tr><td>both / look</td><td>At the desk, both the look and hand state differ. At the door, the envelope and hand agree with the plan, but the person is wrong. Compare the two marks as a pair.</td></tr><tr><td>prop</td><td>Check the grip side and physical envelope ID. A correct face cannot clear this finding.</td></tr><tr><td>review</td><td>At 09 the fingers are occluded. Inspect the first unobstructed frame before another state change. Keep the shot open if the grip never resolves.</td></tr><tr><td>missing / extra</td><td>Reconcile the shot list, crop and mark names. A renamed mark can produce both findings in the same edit.</td></tr></tbody></table></div><p class="notice"><strong>Empty input is a failure.</strong> A version with no observations never enters this view. Compare the checked count with the planned count and require a nonempty plan. In production, seed versions from the edit manifest.</p></section><section id="repair"><h2><span>03</span>Prove the repair on a new take</h2><p>Rebuild only the failing interval. Anchor the opening frame of 08 to the approved wide, crop one reference per character and bind each reference to its physical mark in the shot instructions. Specify the empty grip as carefully as the occupied one. If the generator still duplicates E7, isolate that hand with a tracked mask and check its shadow, sleeve and reflections at playback speed.</p>
+<p>The first query below counts visible E7 claims in the failed take. Then the example carries forward only the accepted shot and records a hypothetical reinspection of 08 and 09. In a real edit, enter the new observations independently of the plan.</p><div class="block"><div class="toolbar">SQLite · 02 / Retest<button type="button" aria-controls="code-a2" aria-label="Copy SQLite · 02 / Retest"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V3h10v1"/></svg><span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="code-a2" data-lang="sql" class="language-sql">SELECT shot, count(*) AS copies FROM observed
+WHERE take = &#x27;v1&#x27; AND prop LIKE &#x27;E7:%&#x27;
+GROUP BY shot HAVING count(*) &gt; 1;
+
+BEGIN;
+INSERT INTO observed
+SELECT &#x27;v2&#x27;, shot, mark, look, prop
+FROM observed WHERE take = &#x27;v1&#x27; AND shot = &#x27;07&#x27;;
+INSERT INTO observed VALUES
+  (&#x27;v2&#x27;,&#x27;08&#x27;,&#x27;door&#x27;,&#x27;Ira/red&#x27;,&#x27;E7:R&#x27;),
+  (&#x27;v2&#x27;,&#x27;08&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,&#x27;empty&#x27;),
+  (&#x27;v2&#x27;,&#x27;09&#x27;,&#x27;desk&#x27;,&#x27;Bo/gray&#x27;,&#x27;E7:L&#x27;);
+COMMIT;
+
+SELECT count(*) AS checked, sum(verdict &lt;&gt; &#x27;ok&#x27;) AS blocked
+FROM audit WHERE take = &#x27;v2&#x27;;</code></pre><div class="result"><b>EXPECTED OUTPUT</b><samp>08|2
+5|0</samp></div></div><p><strong>08|2</strong> means two claims to E7 in one checkpoint. <strong>5|0</strong> means all five planned rows were checked and none blocked the replacement cut. The original evidence stays intact under v1. To test the gate, start fresh and omit the 09 row from v2. The expected result becomes five checked and one blocked.</p></section><section id="release"><h2><span>04</span>Check the transfer in motion</h2><p>Scrub forward from the last steady grip through release, then backward from the first stable grip in 09. Watch for one-frame changes to the wax seal on the envelope, finger penetration and sleeve color. Inspect the final cropped export as well as the generation preview. A crop can remove the only frame that explained the transfer.</p>
+<p>The duplicate query assumes a single physical envelope and exclusive custody at the sampled beat. During a shared grip, assign one object track with two contact points. Reflections belong to the same track. If a second envelope exists in the story, give it its own ID. Preserve the beat ID, frame time, render revision and reviewer decision with each exception.</p></section><section id="faq"><h2><span>05</span>Common questions</h2><details><summary>Why can the identity checks pass after a swap?</summary><p>A set of identities loses spatial information. Binding each approved look to a physical mark detects the permutation even when both faces survive.</p></details><details><summary>What if the actors actually cross the room?</summary><p>Create a new planned checkpoint after the crossing and compare each take at that beat. Use the wide shot to resolve who crossed first.</p></details><details><summary>Can a passing query approve a generated shot?</summary><p>It can clear the recorded checkpoints. It cannot establish that the annotations are correct or rule out defects between them. Review the motion before sign-off.</p></details></section>
+<h3>Technical references</h3><p class="refs"><a href="https://www.sqlite.org/lang_with.html">SQLite common table expressions</a> · <a href="https://www.sqlite.org/lang_expr.html">SQLite comparisons and NULL</a></p>
+</article>
+<section id="tools"><h2>Tools &amp; kits</h2><p>All examples above run locally. StackCheck offers browser tools. The four optional kits link to product pages on Gumroad.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_batch_02&amp;utm_content=short-drama-continuity-p02-a">Open StackCheck<small>Browser tools</small></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_batch_02&amp;utm_content=short-drama-continuity-p02-a">ShortForge video QA CLI<small>Gumroad</small></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_batch_02&amp;utm_content=short-drama-continuity-p02-a">FFmpeg export &amp; pacing kit<small>Gumroad</small></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_batch_02&amp;utm_content=short-drama-continuity-p02-a">Agent memory &amp; CLAUDE.md kit<small>Gumroad</small></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=short_drama_batch_02&amp;utm_content=short-drama-continuity-p02-a">Payment ledger &amp; billing kit<small>Gumroad</small></a></section>
+<div class="footer"><a href="#top">↑ Back to top</a><a href="short-drama-continuity-p02-b.html">Next · Subtitle pacing →</a></div>
+</main></div>
+<script>document.querySelectorAll('.toolbar button').forEach(button => {
+  const label = button.querySelector('span');
+  let reset;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.getAttribute('aria-controls'));
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const range = document.createRange(), selection = window.getSelection();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Press Ctrl/Cmd+C';
+    clearTimeout(reset);
+    reset = setTimeout(() => { label.textContent = 'Copy'; }, 2200);
+  });
+});
+</script>
+</body></html>
