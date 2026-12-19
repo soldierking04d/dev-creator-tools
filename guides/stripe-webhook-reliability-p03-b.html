@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When payment retries outlive their idempotency keys</title>
+<meta name="description" content="Set a retry cutoff for Stripe API v1 and PayPal Create Order. Classify stale jobs, detect changed requests and recover timeouts without blind resubmission.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-b.html">
+<style>*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0c131e;--ink:#f1f6fc;--body:#c4cfde;--dim:#9cabbe;--rule:#293649;--plate:#121e2e;--mint:#62e2c3;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+body{margin:0;background:var(--bg);color:var(--body);font:17px/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #f9c879;outline-offset:4px}
+.wrap{width:min(1152px,90%);margin:auto}
+header{border-bottom:1px solid var(--rule)}
+header .wrap,.brand,.bar,.row,.total,.topline,footer .wrap{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header .wrap{min-height:74px}
+.brand{font-size:20px;font-weight:720;letter-spacing:-.65px;color:white}
+.brand svg{width:31px;height:32px;color:var(--mint)}
+.brand span{border-left:1px solid #354257;padding-left:16px;margin-left:5px;font-weight:480;font-size:15px;letter-spacing:0;color:var(--dim)}
+header a,footer a{text-decoration:none;font-size:14px}
+.hero{display:grid;grid-template-columns:1.42fr 1fr;align-items:center;gap:6%;padding:60px 0 54px}
+.eyebrow,.kicker,.tag,.bar,.total,.idx,.num,samp{font-family:var(--mono);font-size:12px}
+.eyebrow,.kicker,.tag{letter-spacing:1.25px;text-transform:uppercase;font-weight:600;color:var(--mint)}
+.eyebrow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.eyebrow:before{content:"";width:27px;height:2px;background:var(--mint)}
+h1,h2,h3,strong,th,summary{color:var(--ink)}
+h1{font-size:clamp(38px,4.12vw,59px);line-height:1.075;letter-spacing:-.039em;margin:21px 0}
+.lead{font-size:19px;line-height:1.55;margin:0;max-width:58ch}
+.meta{display:flex;flex-wrap:wrap;gap:7px 14px;color:var(--dim);font-size:13px;margin:24px 0 0}
+.meta span+span:before{content:"/";margin-right:14px;color:#536882}
+.trace{margin:0;background:linear-gradient(125deg,#162639,#101b2a 78%);border:1px solid #34465b;border-radius:15px;overflow:hidden;box-shadow:0 16px 44px #03080e38}
+.topline{padding:17px 22px;border-bottom:1px solid #304257;font-size:14px;font-weight:600;color:#e2eaf3}
+.tag{color:#aec1d7;font-size:10px}
+.flow{padding:12px 22px}
+.row{justify-content:start;position:relative;font-size:14px;gap:10px;min-height:44px}
+.row:before{content:"";position:absolute;left:4px;width:1px;height:100%;background:#41546a}
+.row:first-child:before{top:50%;height:50%}
+.row:last-child:before{bottom:50%;height:50%}
+.dot{position:relative;width:9px;height:9px;flex:none;border:2px solid #86baff;background:#142336;border-radius:50%}
+.row:first-child .dot{border-color:#ffbc73}
+.row:last-child .dot{border-color:var(--mint);background:var(--mint)}
+.row small{font:12px var(--mono);color:#a7bbd0;min-width:57px}
+.row b{font-weight:500;color:#dfe8f3}
+.row em{margin-left:auto;color:#b4c9e3;font:12px var(--mono);text-align:right}
+.row:first-child em{color:#ffbf82}
+.total{background:#112932;padding:15px 22px;color:var(--mint);border-top:1px solid #2b464d}
+.total b{font-size:14px}
+.layout{border-top:1px solid var(--rule);padding:44px 0 72px;display:grid;grid-template-columns:245px minmax(0,770px);gap:7%}
+nav{position:sticky;top:30px;align-self:start}
+.kicker{color:var(--dim);margin-bottom:14px;font-size:11px}
+nav a{display:flex;align-items:baseline;gap:11px;text-decoration:none;color:#b1bfd0;font-size:14px;line-height:1.45;border-left:2px solid var(--rule);padding:10px 0 10px 14px}
+nav a[aria-current],nav a:hover{border-color:var(--mint);color:var(--mint)}
+.idx{opacity:.8;flex:none;white-space:nowrap}
+section{scroll-margin-top:25px}
+section+section{border-top:1px solid var(--rule);padding-top:36px;margin-top:44px}
+h2{font-size:30px;line-height:1.25;letter-spacing:-.028em;margin:0 0 17px}
+.num{color:var(--mint);font-size:15px;vertical-align:middle;letter-spacing:.03em;margin-right:14px}
+h3{font-size:21px;line-height:1.35;letter-spacing:-.018em;margin:26px 0 10px}
+p{margin:0 0 17px}
+ol{padding-left:1.4em}
+li{margin:0 0 14px;padding-left:6px}
+li::marker{color:var(--mint);font:15px var(--mono)}
+p code,td code{color:#c7dcff;background:#1d2a3d;border-radius:4px;padding:2px 5px;font: .88em/1.6 var(--mono)}
+table{border-collapse:collapse;width:100%;font-size:15px;line-height:1.6;margin:22px 0}
+caption{text-align:left;color:#c4d7ef;margin-bottom:8px;font-weight:600}
+th,td{padding:15px;text-align:left;border:1px solid var(--rule);vertical-align:top}
+thead{background:#172436}
+th:first-child{width:28%}
+.example{border:1px solid #304058;border-radius:11px;overflow:hidden;margin:23px 0;background:#080f19}
+.bar{padding:9px 15px;background:var(--plate);border-bottom:1px solid var(--rule);color:#d9e3f3}
+.bar b{color:var(--mint);margin-right:10px}
+button{font:600 13px/1.4 system-ui;display:flex;align-items:center;gap:7px;background:#1a2a40;border:1px solid #415670;color:#f0f6ff;border-radius:6px;padding:8px 11px;cursor:pointer;white-space:nowrap}
+button:hover{border-color:var(--mint)}
+pre,samp{margin:0;display:block;padding:19px;overflow:auto;white-space:pre;font:14px/1.65 var(--mono);color:#deebfa;tab-size:4}
+pre code{font:inherit}
+.result{background:#0f2028;border-top:1px solid #263e46;padding:13px 19px}
+.result .kicker{color:#90cfc0;margin:0}
+samp{color:#c8eee6;padding:5px 0 0;font-size:13px}
+.kw{color:#b9a6ff}.lit{color:#89d9c1}.val{color:#ffcb8b}
+details{border-bottom:1px solid var(--rule);padding:16px 0}
+summary{cursor:pointer;font-weight:580}
+summary::marker{color:var(--mint)}
+details p{margin:12px 0 0}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:20px 0 0}
+.links a{display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--plate);border:1px solid var(--rule);padding:16px;border-radius:8px;text-decoration:none;line-height:1.4;font-size:15px}
+.links a:hover{border-color:var(--mint)}
+.links span{display:block;font-size:12px;color:#a9bad2;margin-bottom:5px}
+.other{font-size:14px;margin-top:20px;color:var(--dim)}
+.other a{color:#b8cde5}
+footer{border-top:1px solid var(--rule);padding:20px 0;color:var(--dim);font-size:13px}
+@media(max-width:1000px){.hero{gap:4%;grid-template-columns:1.2fr 1fr}.flow{padding:10px 14px}.layout{grid-template-columns:205px minmax(0,1fr);gap:4%}.row{font-size:13px;gap:7px}}
+@media(max-width:820px){.hero,.layout{display:block}.hero{padding:36px 0}.trace{margin-top:28px}.layout{padding:24px 0 48px}nav{position:static;display:grid;grid-template-columns:1fr 1fr;margin-bottom:34px;gap:4px}nav .kicker{grid-column:1/-1;margin-bottom:6px}nav a{padding:7px 8px}.lead{font-size:17px}.brand span{display:none}.row{min-height:40px}.flow{padding:8px 19px}}
+@media(max-width:550px){body{font-size:16px}.wrap{width:90%}header .wrap{min-height:60px}.brand{font-size:18px;gap:7px}.brand svg{width:26px}.eyebrow{font-size:11px;gap:8px}.meta{font-size:12px;gap:6px 9px}.meta span+span:before{margin-right:9px}.topline,.total{padding:13px 14px}.flow{padding:7px 12px}.row small{min-width:46px;font-size:10px}.row em{font-size:11px}.row b{font-size:12px}.total b{font-size:12px}h1{font-size:36px}h2{font-size:25px}.links{grid-template-columns:1fr}nav a{font-size:13px;gap:6px}pre{font-size:13px;padding:14px}th,td{font-size:14px;padding:9px}th:first-child{width:30%}.bar{padding:9px 10px}.bar b{display:block}.num{margin-right:9px}.tag{font-size:9px}}
+@media print{nav,button,footer,.links,.other{display:none}.layout,.hero{display:block}pre,samp{white-space:pre-wrap}.trace{margin-top:16px}*{color:#111!important;background:white!important;box-shadow:none!important}}
+</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-b.html#article", "headline": "When payment retries outlive their idempotency keys", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-b.html", "description": "Set a retry cutoff for Stripe API v1 and PayPal Create Order. Classify stale jobs, detect changed requests and recover timeouts without blind resubmission.", "inLanguage": "en", "articleSection": "Idempotency keys", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "dateModified": "2026-12-19", "proficiencyLevel": "Expert", "about": ["Stripe", "PayPal", "Idempotency keys"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Does retrying restart the retention clock?", "acceptedAnswer": {"@type": "Answer", "text": "Do not count on a sliding window. Preserve the earliest dispatch time across broker retries, migrations and manual replays."}}, {"@type": "Question", "name": "Does the 24-hour Stripe threshold prove a key was deleted?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is a conservative boundary for this v1 policy. You cannot infer the provider’s current cache contents from elapsed time."}}, {"@type": "Question", "name": "Can I use the webhook ID as my request key?", "acceptedAnswer": {"@type": "Answer", "text": "A delivery identifies an event. One business operation can generate several events, and its first dispatch can precede all of them. Assign the key when you create the operation."}}]}</script>
+</head>
+<body id="top">
+<header><div class="wrap"><div class="brand"><svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 16 2 30 9 16 16Z" fill="#193e42"/><path d="m2 16 14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck<span>Engineering guides</span></div><a href="#tools">Resources ↓</a></div></header>
+<main class="wrap"><article id="article">
+<div class="hero"><div>
+<div class="eyebrow">Payments &nbsp;/&nbsp; Idempotency keys</div>
+<h1>When payment retries outlive their idempotency keys</h1><p class="lead">A queue comes back after eight hours. Every message still has its original key. For PayPal Create Order, that key may already be too old to protect a retry.</p>
+<p class="meta"><span>Stripe + PayPal</span><span>Python &amp; SQLite</span><span>Guide 03B</span></p></div>
+<figure class="trace"><figcaption class="topline">PayPal · Create Order<span class="tag">Sample trace</span></figcaption><div class="flow"><div class="row"><i class="dot"></i><small>00:00</small><b>First send times out</b><em>Unknown</em></div><div class="row"><i class="dot"></i><small>05:55</small><b>Local retry cutoff</b><em>Hold</em></div><div class="row"><i class="dot"></i><small>06:00</small><b>Default window ends</b><em>Review</em></div><div class="row"><i class="dot"></i><small>08:00</small><b>Queue resumes</b><em>No POST</em></div></div><div class="total"><b>Reconcile first</b><span>8 h elapsed</span></div></figure></div>
+<div class="layout"><nav aria-label="On this page"><div class="kicker">On this page</div><a href="#diagnosis"><span class="idx">01</span>Read the endpoint contract</a><a href="#experiment"><span class="idx">02</span>Calculate the cutoff</a><a href="#query"><span class="idx">03</span>Triage the dead-letter queue</a><a href="#recovery"><span class="idx">04</span>Resolve unknown outcomes</a><a href="#faq"><span class="idx">05</span>Common questions</a><a href="#tools"><span class="idx">06</span>Tools &amp; resources</a></nav>
+<div><section id="diagnosis"><h2><span class="num" aria-hidden="true">01</span>Read the endpoint contract</h2><p>Stop automatic redrive for the affected operation. Pull the original dispatch record, the current job and the provider request log. Compare the first send time with the planned next arrival at the provider. A fresh queue timestamp only tells you when the broker saw the job.</p>
+<table><caption>Two different replay contracts</caption><thead><tr><th>Operation</th><th>What the key buys you</th></tr></thead><tbody>
+<tr><th>Stripe API v1 POST</th><td><code>Idempotency-Key</code> can replay the first executed response, including a 500. Keys can be removed once at least 24 hours old. Reuse after removal can execute a new operation.</td></tr>
+<tr><th>PayPal Orders v2 Create Order</th><td><code>PayPal-Request-Id</code> is stored for six hours by default for this endpoint. PayPal documents extensions by arrangement. A supported replay can return the latest status of the earlier request.</td></tr></tbody></table>
+<p>Read Stripe’s <a href="https://docs.stripe.com/api/idempotent_requests">API version distinction</a> before reusing a policy for v2. Stripe v1 validation failures or conflicts before execution can leave no saved result. For PayPal, check the <a href="https://developer.paypal.com/sdk/orders/v2/orders-create/">Create Order header definition</a> and <a href="https://developer.paypal.com/api/rest/reference/idempotency/">replay semantics</a>. Capture and refund endpoints need their own entries. Creating a second order can fragment a checkout even if neither order has captured money yet.</p>
+<p>Separate a transport timeout from an explicit rejection and from a received server error. This guide admits only unresolved transport timeouts to automatic replay. A stored Stripe 500 needs investigation. Generating a new key to bypass it risks repeating work that already happened.</p></section>
+<section id="experiment"><h2><span class="num" aria-hidden="true">02</span>Calculate the cutoff</h2><p>Before the first network write, persist the business operation ID, original key, environment, merchant, HTTP method, route, API version, immutable request and UTC time. Compare a new attempt with that evidence. Exclude rotating credentials and tracing headers. Preserve meaningful defaults, omitted fields, array order and exact decimal strings.</p>
+<p>Use the earliest possible dispatch as the clock origin. Subtract a margin for clock error and transit time. The example reserves five minutes and tests the boundary at exactly 05:55. This margin is an illustrative operating choice. Measure yours and disable automatic retries if clock uncertainty exceeds it.</p>
+<p class="kicker">Python 3.10+ · Synthetic data · Offline</p><figure class="example"><figcaption class="bar"><span><b>Python 3</b>Timeout policy boundaries</span>
+<button type="button" data-copy="code-1" aria-label="Copy timeout policy boundaries"><svg width="14" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M11 3V2Q11 1 10 1H3Q2 1 2 2V10Q2 11 3 11"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Timeout policy boundaries"><code class="language-python" id="code-1">WINDOW = {<span class="lit">&quot;</span><span class="lit">stripe-v1</span><span class="lit">&quot;</span>: <span class="val">86400</span>, <span class="lit">&quot;</span><span class="lit">paypal-create</span><span class="lit">&quot;</span>: <span class="val">21600</span>}
+
+<span class="kw">def</span> decide(route, first, now, same_request, outcome):
+    <span class="kw">if</span> outcome != <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span> or not same_request:
+        <span class="kw">return</span> <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>
+    <span class="kw">if</span> route not in WINDOW or first is <span class="kw">None</span> or now &lt; first:
+        <span class="kw">return</span> <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>
+    <span class="kw">if</span> now - first &gt;= WINDOW[route] - <span class="val">300</span>:
+        <span class="kw">return</span> <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>
+    <span class="kw">return</span> <span class="lit">&quot;</span><span class="lit">same-key</span><span class="lit">&quot;</span>
+
+tests = [
+    (<span class="lit">&quot;</span><span class="lit">paypal-create</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">21299</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">same-key</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">paypal-create</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">21300</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">paypal-create</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">28800</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">stripe-v1</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">28800</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">same-key</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">stripe-v1</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">86100</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">stripe-v1</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">60</span>, <span class="kw">False</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">stripe-v1</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">60</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">500</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">unknown</span><span class="lit">&quot;</span>, <span class="val">0</span>, <span class="val">60</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">paypal-create</span><span class="lit">&quot;</span>, <span class="kw">None</span>, <span class="val">60</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+    (<span class="lit">&quot;</span><span class="lit">stripe-v1</span><span class="lit">&quot;</span>, <span class="val">61</span>, <span class="val">60</span>, <span class="kw">True</span>, <span class="lit">&quot;</span><span class="lit">timeout</span><span class="lit">&quot;</span>, <span class="lit">&quot;</span><span class="lit">review</span><span class="lit">&quot;</span>),
+]
+<span class="kw">for</span> *args, expected in tests:
+    <span class="kw">assert</span> decide(*args) == expected
+<span class="kw">print</span>(<span class="kw">len</span>(tests), <span class="lit">&quot;</span><span class="lit">policy checks passed</span><span class="lit">&quot;</span>)</code></pre>
+<div class="result"><div class="kicker">Expected output</div><samp>10 policy checks passed</samp></div></figure>
+<p>The eight-hour Stripe case is eligible only under the fixture’s assumptions. The caller still needs an exclusive lease, an unchanged key and enough time to dispatch. Recompute the decision after backoff and immediately before sending. If the worker stalls, let the lease expire and recompute on the next attempt.</p></section>
+<section id="query"><h2><span class="num" aria-hidden="true">03</span>Triage the dead-letter queue</h2><p>Start with a read-only classification of a queue snapshot. This SQLite example uses integer UTC seconds relative to a fixed incident origin. The snapshot time is 08:00. A null time means the original send cannot be bounded. The rule table deliberately omits unreviewed routes.</p>
+<p class="kicker">SQLite 3.35+ · Fresh in-memory database</p><figure class="example"><figcaption class="bar"><span><b>SQLite</b>Queue snapshot at 08:00</span>
+<button type="button" data-copy="code-2" aria-label="Copy queue snapshot at 08:00"><svg width="14" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><rect x="5" y="5" width="9" height="10" rx="1.5"/><path d="M11 3V2Q11 1 10 1H3Q2 1 2 2V10Q2 11 3 11"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="Queue snapshot at 08:00"><code class="language-sql" id="code-2"><span class="kw">WITH</span> policy(route, seconds) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">&#x27;stripe-v1&#x27;</span>,<span class="val">86400</span>), (<span class="lit">&#x27;paypal-create&#x27;</span>,<span class="val">21600</span>)
+), queue(job,route,first_send,outcome) <span class="kw">AS</span> (
+  <span class="kw">VALUES</span> (<span class="lit">&#x27;A&#x27;</span>,<span class="lit">&#x27;paypal-create&#x27;</span>,<span class="val">0</span>,<span class="lit">&#x27;timeout&#x27;</span>),
+         (<span class="lit">&#x27;B&#x27;</span>,<span class="lit">&#x27;stripe-v1&#x27;</span>,<span class="val">0</span>,<span class="lit">&#x27;timeout&#x27;</span>),
+         (<span class="lit">&#x27;C&#x27;</span>,<span class="lit">&#x27;paypal-create&#x27;</span>,<span class="val">7500</span>,<span class="lit">&#x27;timeout&#x27;</span>),
+         (<span class="lit">&#x27;D&#x27;</span>,<span class="lit">&#x27;unreviewed&#x27;</span>,<span class="val">28500</span>,<span class="lit">&#x27;timeout&#x27;</span>),
+         (<span class="lit">&#x27;E&#x27;</span>,<span class="lit">&#x27;stripe-v1&#x27;</span>,<span class="kw">NULL</span>,<span class="lit">&#x27;timeout&#x27;</span>),
+         (<span class="lit">&#x27;F&#x27;</span>,<span class="lit">&#x27;stripe-v1&#x27;</span>,<span class="val">28000</span>,<span class="lit">&#x27;500&#x27;</span>)
+), clock(now_s) <span class="kw">AS</span> (<span class="kw">VALUES</span> (<span class="val">28800</span>))
+<span class="kw">SELECT</span> job, <span class="kw">CASE</span>
+  <span class="kw">WHEN</span> seconds <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">THEN</span> <span class="lit">&#x27;no policy&#x27;</span>
+  <span class="kw">WHEN</span> first_send <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">OR</span> first_send&gt;now_s <span class="kw">THEN</span> <span class="lit">&#x27;bad clock&#x27;</span>
+  <span class="kw">WHEN</span> outcome <span class="kw">IS</span> <span class="kw">NOT</span> <span class="lit">&#x27;timeout&#x27;</span> <span class="kw">THEN</span> <span class="lit">&#x27;inspect result&#x27;</span>
+  <span class="kw">WHEN</span> now_s-first_send&gt;=seconds-<span class="val">300</span> <span class="kw">THEN</span> <span class="lit">&#x27;past cutoff&#x27;</span>
+  <span class="kw">ELSE</span> <span class="lit">&#x27;check original request&#x27;</span> <span class="kw">END</span>
+<span class="kw">FROM</span> queue <span class="kw">LEFT</span> <span class="kw">JOIN</span> policy <span class="kw">USING</span>(route)
+<span class="kw">CROSS</span> <span class="kw">JOIN</span> clock <span class="kw">ORDER</span> <span class="kw">BY</span> job;</code></pre>
+<div class="result"><div class="kicker">Expected output</div><samp>A|past cutoff
+B|check original request
+C|past cutoff
+D|no policy
+E|bad clock
+F|inspect result</samp></div></figure>
+<p>Job C began at 02:05 and lands exactly on the conservative cutoff. Job D lacks a contract even though it is young. Job E has a plausible key but no clock origin. Job F has a prior 500. Only B is a candidate for the next preflight check. This report grants no permission to dispatch.</p>
+<h3>Check for competing senders</h3>
+<p>A broker retry, an operator replay and a background sweeper may all hold the same payload. Claim the operation with a conditional database update and a lease generation. Require that generation on completion writes. An expired lease cannot recall an HTTP request already in flight. Reconcile the uncertain attempt before allowing a competing send.</p></section>
+<section id="recovery"><h2><span class="num" aria-hidden="true">04</span>Resolve unknown outcomes</h2><ol><li><strong>Known provider object.</strong> Retrieve the original PaymentIntent or PayPal order under the same account. Match the merchant reference, currency, amount and intended action. An order that exists may still need approval. Record creation as resolved separately from payment completion.</li>
+<li><strong>No object ID.</strong> Search the provider request history, verified events and local response logs by the original correlation references. A delayed webhook or empty search result alone cannot prove failure. Keep the operation on hold if evidence is incomplete.</li>
+<li><strong>Changed parameters.</strong> Quarantine the replay. Reconstruct the immutable request from the dispatch record. If the customer changed the order, settle the earlier attempt first and explicitly authorize a distinct business operation.</li>
+<li><strong>Confirmed absence of effect.</strong> Document the evidence and approval for a replacement operation. Link its new key to the previous record. Keep the old operation closed to background retries.</li></ol>
+<p>Resume one operation class at a time. Audit every outgoing POST against its saved first-send time and key. Stop redrive on the first duplicate provider object, mismatched request or dispatch beyond the cutoff. Keep the operation history longer than the longest possible queue replay and reconciliation horizon.</p></section>
+<section id="faq"><h2><span class="num" aria-hidden="true">05</span>Common questions</h2><details><summary>Does retrying restart the retention clock?</summary><p>Do not count on a sliding window. Preserve the earliest dispatch time across broker retries, migrations and manual replays.</p></details><details><summary>Does the 24-hour Stripe threshold prove a key was deleted?</summary><p>No. It is a conservative boundary for this v1 policy. You cannot infer the provider’s current cache contents from elapsed time.</p></details><details><summary>Can I use the webhook ID as my request key?</summary><p>A delivery identifies an event. One business operation can generate several events, and its first dispatch can precede all of them. Assign the key when you create the operation.</p></details></section>
+<section id="tools"><h2><span class="num" aria-hidden="true">06</span>Tools &amp; resources</h2><p>Both exercises run locally with Python 3.10+ and the SQLite 3.35+ CLI. Use a fresh in-memory database with default list output. The examples use synthetic records and make no payment API calls.</p>
+<div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=stripe-webhook-reliability-p03-b&amp;utm_content=tools"><div><span>StackCheck · Browser tools</span>Explore diagnostics</div> ↗</a>
+<a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=stripe-webhook-reliability-p03-b&amp;utm_content=mskxvc"><div><span>Gumroad · Starter kit</span>Payment ledger &amp; idempotency</div> ↗</a></div>
+<p class="other">Other Gumroad resources · <a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=stripe-webhook-reliability-p03-b&amp;utm_content=wahvap">Agent memory kit</a> · <a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=stripe-webhook-reliability-p03-b&amp;utm_content=xrsiz">Video export kit</a> · <a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=stripe-webhook-reliability-p03-b&amp;utm_content=ayazln">ShortForge QA CLI</a></p></section></div></div>
+</article></main>
+<footer><div class="wrap">StackCheck · Payment engineering<a href="#top">Back to top ↑</a></div></footer>
+<script>const sections = [...document.querySelectorAll('section')];
+const links = [...document.querySelectorAll('nav a')];
+function highlight() {
+  const active = innerHeight + scrollY >= document.documentElement.scrollHeight - 2 ? sections.at(-1) : sections.filter(s => s.getBoundingClientRect().top <= 90).pop() || sections[0];
+  for (const link of links) {
+    if (link.hash === '#' + active.id) link.setAttribute('aria-current', 'location');
+    else link.removeAttribute('aria-current');
+  }
+}
+addEventListener('scroll', highlight, {passive:true});
+highlight();
+for (const button of document.querySelectorAll('button[data-copy]')) {
+  button.addEventListener('click', async () => {
+    const source = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(source.textContent);
+      copied = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(source);
+      const selection = getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+    clearTimeout(button.timer);
+    button.timer = setTimeout(() => { label.textContent = 'Copy'; }, 2200);
+  });
+}
+</script>
+</body></html>
