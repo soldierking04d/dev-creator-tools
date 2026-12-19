@@ -72,7 +72,7 @@ If the local database reports contention, inspect transaction duration and retry
 - Resume an obsolete worker and make sure its completion update affects zero rows.
 - Remove the simulated delivery receipt and check that recovery reconciles before sending anything again.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=stateless-multi-agent-wal-memory)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stateless-multi-agent-wal-memory)
 
 ## Frequently asked questions
 
@@ -95,3 +95,9 @@ Begin with the current job row, the latest accepted evidence and any unresolved 
 - [SQLite write-ahead logging](https://www.sqlite.org/wal.html)
 
 - [SQLite RETURNING](https://www.sqlite.org/lang_returning.html)
+
+## Related guides
+
+- [Claude Code subagent context isolation when two reviewers disagree](https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.md)
+- [Cursor rules for smaller, easier-to-review diffs](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.md)
+- [Share AGENTS.md between Codex and Claude Code](https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.md)

@@ -71,7 +71,7 @@ At close, group open suspense balances by case and age. Compare each group with 
 - Reduce the restored amount to 10,000 cents in a fresh fixture. Expect 2,000 cents in suspense and 8,500 cents in clearing.
 - Model a separately confirmed fee return with a new debit to clearing and credit to fees. Verify that the original fee remains available for inspection.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=chargeback-refund-reversal-immutable-ledger)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=chargeback-refund-reversal-immutable-ledger)
 
 ## Frequently asked questions
 
@@ -94,3 +94,8 @@ First verify that only one external refund occurred. Post a linked compensating 
 - [Stripe dispute lifecycle](https://docs.stripe.com/disputes/how-disputes-work)
 
 - [Stripe balance transaction object](https://docs.stripe.com/api/balance_transactions/object)
+
+## Related guides
+
+- [SQL queries to audit silent SaaS revenue leakage](https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.md)
+- [PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing](https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.md)

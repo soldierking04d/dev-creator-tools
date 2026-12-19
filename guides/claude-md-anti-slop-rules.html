@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>CLAUDE.md rules that catch plausible but wrong code</h1><p class="lead">Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.</p>
@@ -109,7 +109,7 @@
 <li>Read the final diff for a second parser or an extra abstraction that duplicates an existing conversion function.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=claude-md-anti-slop-rules">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=claude-md-anti-slop-rules">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Should I ban new helper functions?</h3><p>A blanket ban can leave a genuinely complex parser tangled. Ask what distinct responsibility the helper owns and whether another caller or boundary benefits. A name that merely conceals a fallback deserves closer review.</p>
 <h3>How can I tell whether the new instruction helped?</h3><p>Give two fresh sessions the same small repair task against equivalent starting states. Compare how they handle zero, missing input and write failures. Treat the comparison as evidence about this task, then repeat it on a different importer before generalizing.</p>
@@ -118,7 +118,8 @@
 <li><a href="https://code.claude.com/docs/en/memory">Claude Code project memory</a></li>
 <li><a href="https://docs.pytest.org/en/stable/reference/exit-codes.html">pytest exit codes</a></li>
 </ul><h2>Related guides</h2><ul>
-<li><a href="vibe-coding-production-refactor-checklist.html">A production refactor checklist for a vibe-coded app</a></li>
+<li><a href="prevent-ai-test-mock-cheating.html">Prevent AI-generated tests from passing when the implementation is broken</a></li>
+<li><a href="git-pre-commit-ai-diff-size-gate.html">Build a Git pre-commit size gate for AI-generated diffs</a></li>
 <li><a href="cursor-rules-minimal-diff-discipline.html">Cursor rules for smaller, easier-to-review diffs</a></li>
 </ul></article></main>
 <footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>

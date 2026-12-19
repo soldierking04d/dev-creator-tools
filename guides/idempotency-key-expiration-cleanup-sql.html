@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Expire idempotency keys in PostgreSQL without reopening old payments | StackCheck</title>
+<meta name="description" content="Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.html">
+<link rel="alternate" type="text/markdown" href="idempotency-key-expiration-cleanup-sql.md">
+<meta property="og:title" content="Expire idempotency keys in PostgreSQL without reopening old payments">
+<meta property="og:description" content="Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Expire idempotency keys in PostgreSQL without reopening old payments",
+  "description": "Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://www.postgresql.org/docs/current/sql-select.html",
+    "https://docs.stripe.com/api/idempotent_requests"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I use a partial unique index with now()?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Index predicates must be immutable. A moving clock changes which rows qualify without a corresponding write. Use an ordinary expiry index for cleanup and an explicit lifecycle or durable business key for uniqueness."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should a pending operation ever expire?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A worker lease can expire and allow another worker to investigate. That does not prove the remote payment failed. Look up the provider object or reconcile against settlement evidence before authorizing a new attempt."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does deleting rows immediately shrink the database?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Ordinary deletes leave dead tuples until vacuum can reclaim space for reuse. Disk files may remain the same size. Measure table growth and vacuum behavior over several cleanup cycles before deciding whether partitioning is warranted."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Expire idempotency keys in PostgreSQL without reopening old payments</h1><p class="lead">Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>The duplicate charge that appeared after housekeeping</h2>
+<p>An API caches each payment response for a day. A phone goes offline after submitting an order and retries two days later with the original key. The cleanup job has deleted the cache row, so the handler treats the request as new. The original payment still exists at the processor. The expensive mistake was giving a temporary response cache sole responsibility for a permanent business decision.</p>
+<p>Decide which promise expires. A server may stop returning the exact original HTTP body after a documented interval. That does not imply that an already settled order should be charged again. Keep a durable operation identity such as the tenant, order and payment attempt number. Bind the request key to that operation and to a digest of normalized parameters.</p>
+<p>Define the replay behavior before writing the deletion query. A known operation with identical parameters can return the current resource or an explicit response explaining that the original body expired. Reusing the key with a different amount should fail. An operation with an unknown provider outcome needs reconciliation even if its last update is several days old.</p>
+<h2>Separate operation records from disposable responses</h2>
+<p>The SQL creates a permanent logical identity and a short lived response table in an empty scratch database. The sample digest values are labels for test inputs. In an application compute a deterministic digest over the validated request fields including currency, amount and destination. Exclude transport details that change between legitimate retries.</p>
+<p>The candidate query chooses only completed or definitively declined operations whose cached bodies have expired. It orders by expiry and identity, limits each transaction and locks the selected cache rows. Other cleanup workers can skip those rows and process a different batch. The example assumes completed and declined are terminal states that cannot become pending again.</p>
+<p>The final join simulates a late retry. The operation still exists and its body is absent. The pending record retains its body even though its expiry is in the past. Production systems may need a separate privacy policy for pending payloads. Keep the minimum normalized facts needed to resolve an ambiguous payment and avoid storing sensitive card data in any cache.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">CREATE TABLE payment_operation (
+  tenant integer, request_key text, order_id text NOT NULL,
+  attempt integer NOT NULL, digest text NOT NULL,
+  state text NOT NULL CHECK (state IN (&#x27;pending&#x27;,&#x27;completed&#x27;,&#x27;declined&#x27;)),
+  PRIMARY KEY (tenant, request_key), UNIQUE (tenant, order_id, attempt)
+);
+CREATE TABLE response_cache (
+  tenant integer, request_key text, expires_at timestamptz NOT NULL,
+  body jsonb NOT NULL, PRIMARY KEY (tenant, request_key),
+  FOREIGN KEY (tenant, request_key) REFERENCES payment_operation
+);
+CREATE INDEX cache_expiry ON response_cache(expires_at, tenant, request_key);
+INSERT INTO payment_operation VALUES
+ (1,&#x27;a&#x27;,&#x27;sale1&#x27;,1,&#x27;inputA&#x27;,&#x27;completed&#x27;), (1,&#x27;b&#x27;,&#x27;sale2&#x27;,1,&#x27;inputB&#x27;,&#x27;pending&#x27;);
+INSERT INTO response_cache
+SELECT tenant, request_key, now() - interval &#x27;1 hour&#x27;, &#x27;{}&#x27;::jsonb
+FROM payment_operation;
+
+WITH batch AS (
+  SELECT c.tenant, c.request_key
+  FROM response_cache c JOIN payment_operation p USING (tenant, request_key)
+  WHERE c.expires_at &lt;= statement_timestamp()
+    AND p.state IN (&#x27;completed&#x27;,&#x27;declined&#x27;)
+  ORDER BY c.expires_at, c.tenant, c.request_key
+  LIMIT 100 FOR UPDATE OF c SKIP LOCKED
+)
+DELETE FROM response_cache c USING batch b
+WHERE (c.tenant,c.request_key) = (b.tenant,b.request_key)
+RETURNING c.request_key;
+
+SELECT p.request_key, p.state, p.digest, c.body IS NULL AS expired
+FROM payment_operation p LEFT JOIN response_cache c USING (tenant, request_key)
+ORDER BY p.request_key;</code></pre></div>
+<h2>Exercise the cleanup and replay races</h2>
+<p>Run the fixture once and inspect the deleted key. Repeat only the cleanup statement. It should return no additional rows. Insert several hundred eligible cache entries and run two workers in explicit transactions. Pause the first before commit and verify that the second chooses different keys. Roll back the first worker and confirm its rows become eligible again.</p>
+<p>A concurrent reader may observe the response immediately before deletion or see only the durable record immediately afterward. Both paths must resolve to the same operation. Create that identity with a unique constraint before dispatching work and reject conflicting parameters. Do not hold a database transaction open while waiting for the payment provider.</p>
+<p>A second key for the same order and attempt should also hit the durable uniqueness rule. When a customer intentionally starts a new attempt after a confirmed decline, allocate a new attempt number through a controlled state transition. A client timeout alone is insufficient evidence that the first attempt failed.</p>
+<h2>Choose retention from actual retry behavior</h2>
+<p>Measure delayed mobile requests, queue redeliveries and manual support replays separately. Compare their ages with the provider’s documented idempotency window. For example, Stripe API v1 keys may be removed after at least twenty four hours. An internal retry policy that outlives that protection needs its own business identity and a resolution path for uncertain results.</p>
+<p>Monitor deleted rows, the age of the oldest eligible response and the number of unresolved operations. A batch returning zero can mean that another worker holds the locks. With a large backlog, inspect the execution plan on representative data and watch dead tuples, vacuum progress and WAL volume. Tune the batch size and pause between transactions before raising concurrency.</p>
+<h2>Verification checklist</h2><ul>
+<li>Verify that only the completed fixture loses its cached body and both durable operations remain queryable.</li>
+<li>Replay the original key with the same fields and then with a changed amount after expiration.</li>
+<li>Test an alternate key for the same business attempt and confirm that it cannot dispatch another payment.</li>
+<li>Exercise concurrent cleanup, rollback and a delayed provider response before enabling a scheduled purge.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=idempotency-key-expiration-cleanup-sql">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I use a partial unique index with now()?</h3><p>Index predicates must be immutable. A moving clock changes which rows qualify without a corresponding write. Use an ordinary expiry index for cleanup and an explicit lifecycle or durable business key for uniqueness.</p>
+<h3>Should a pending operation ever expire?</h3><p>A worker lease can expire and allow another worker to investigate. That does not prove the remote payment failed. Look up the provider object or reconcile against settlement evidence before authorizing a new attempt.</p>
+<h3>Does deleting rows immediately shrink the database?</h3><p>Ordinary deletes leave dead tuples until vacuum can reclaim space for reuse. Disk files may remain the same size. Measure table growth and vacuum behavior over several cleanup cycles before deciding whether partitioning is warranted.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://www.postgresql.org/docs/current/sql-select.html">PostgreSQL row locking and SKIP LOCKED</a></li>
+<li><a href="https://docs.stripe.com/api/idempotent_requests">Stripe idempotent requests</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="stripe-webhook-idempotency-postgresql.html">Stripe webhook idempotency in PostgreSQL</a></li>
+<li><a href="prevent-ai-credit-wallet-race-conditions-sql.html">Prevent AI credit wallet race conditions with SQL</a></li>
+<li><a href="stripe-subscription-upgrade-proration-ledger.html">Reconcile a Stripe subscription upgrade with signed proration lines</a></li>
+<li><a href="detect-zombie-subscriptions-webhook-drift.html">Detect zombie subscriptions after missed or reordered webhooks</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

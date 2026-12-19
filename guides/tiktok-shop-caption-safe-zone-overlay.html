@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Build a TikTok Shop caption safe zone overlay from actual screen captures | StackCheck</title>
+<meta name="description" content="Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.html">
+<link rel="alternate" type="text/markdown" href="tiktok-shop-caption-safe-zone-overlay.md">
+<meta property="og:title" content="Build a TikTok Shop caption safe zone overlay from actual screen captures">
+<meta property="og:description" content="Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Build a TikTok Shop caption safe zone overlay from actual screen captures",
+  "description": "Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg-filters.html",
+    "https://ffmpeg.org/ffprobe.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is there a universal bottom margin for shopping videos?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The required margin depends on the visible card, device crop, text settings and viewing state. Keep a versioned set of measurements for the states you support. Retest when controls change or a campaign introduces a longer product title."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the expanded sheet covers most of the video?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Define which information must remain visible before expansion and repeat essential details in the appropriate product fields. Some states leave no usable caption rectangle. Document those states instead of promising continuous visibility."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I apply the command to landscape footage?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Reframe it first. The fixed scale in the example assumes a matching vertical aspect ratio. For a horizontal demonstration, decide which portion of the frame contains the evidence and crop or pad deliberately before measuring any screen coordinates."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Build a TikTok Shop caption safe zone overlay from actual screen captures</h1><p class="lead">Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>A readable subtitle disappears when the product card opens</h2>
+<p>A vertical product demonstration has two caption lines just above the lower edge. In the editor both are readable. On a phone the price label overlaps the second line, and expanding the product panel hides the measurement printed on the package. Moving everything up by a fixed percentage may solve one layout and cover the demonstration in another.</p>
+<p>Build a proof from representative screenshots of the actual viewing experience. Include the collapsed card, an expanded description, the action rail and any native captions you expect viewers to use. Record the device, display scaling, language and date. Interface experiments and longer translations can move controls substantially. Treat the numbers in this example as a design exercise and replace them with observations from your own screens.</p>
+<p>Use a reference frame with four visible corner marks and a center cross. Place it in a private preview or another permitted test surface. If an interface only appears in a different shopping state, flag that state as unverified. Avoid assuming the generic editing preview includes every commerce control.</p>
+<h2>Convert screen coordinates to source pixels</h2>
+<p>Suppose the visible video starts at screen coordinate one hundred twenty on the vertical axis and spans 1600 pixels in height. The source is 1920 pixels tall. A product card beginning at screen coordinate 1320 maps to <code>(1320 - 120) × 1920 / 1600</code>, or source row 1440. Use the same calculation independently for the horizontal axis when the full frame is visible.</p>
+<p>If the player crops the video to fill a different shape, the visible rectangle alone no longer gives the scale of the complete source. Use two known marks on each axis to solve the scale and translation. Project a third mark as a check. If the predicted position is wrong, revisit the crop and screen measurement before drawing an overlay.</p>
+<p>The command below makes a diagnostic copy from a square pixel vertical master. It shades the bottom, right and top hazards and outlines a candidate caption rectangle. The green outline spans columns 96 through 863 and rows 1040 through 1359. Those boundaries leave room above the example product card and beside the action rail.</p>
+<div class="snippet"><div class="row"><strong>bash</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">set -eu
+mkdir -p proof
+ffprobe -v error -select_streams v:0 \
+  -show_entries stream=width,height,sample_aspect_ratio \
+  -of default=nw=1 master.mp4
+ffmpeg -hide_banner -n -i master.mp4 -map 0:v:0 -map &#x27;0:a:0?&#x27; \
+  -vf &quot;scale=1080:1920,setsar=1,\
+drawbox=x=0:y=1440:w=1080:h=480:color=red@0.32:t=fill,\
+drawbox=x=888:y=0:w=192:h=1920:color=red@0.24:t=fill,\
+drawbox=x=0:y=0:w=1080:h=180:color=orange@0.3:t=fill,\
+drawbox=x=96:y=1040:w=768:h=320:color=lime:t=5&quot; \
+  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac proof/shop-zones.mp4</code></pre></div>
+<h2>Test actual glyphs against the rectangle</h2>
+<p>Render the longest localized price, the widest product name and the tallest two line caption using the delivery font. Include the stroke, shadow and any animated scale overshoot. A text anchor inside the rectangle does not guarantee that every glyph fits. Scrub the first and last frames of each entrance effect as well as the fully visible hold.</p>
+<p>Measure the remaining gap between the lowest visible pixel of the subtitle and the nearest overlay. In this example an eighty pixel gap separates the bottom of the green region from the card. A larger translated label may consume it. If simultaneous hazards leave too little space, shorten the sentence, move the demonstration or split the claim across two shots.</p>
+<p>A product name can fit perfectly and still hide an essential hand movement. Mark the visual area that proves the claim on the same frame. For a scale demonstration, keep the moving needle and its units visible. For a texture comparison, protect the moment the applicator crosses the surface.</p>
+<h2>Keep the proof out of the delivery folder</h2>
+<p>Save review copies under a directory your uploader never watches. Apply the approved subtitle positions to the clean source and render again without the diagnostic filters. Compare the proof and final at identical timecodes. Look for a different crop, missing font or line break introduced by the last export.</p>
+<p>Review the clean result at normal speed and phone size. Ask someone to read the price and unit while watching the action. If they can only do so when paused, the next adjustment is likely the reading interval or sentence length. Extra pixels alone cannot make a rushed caption legible.</p>
+<h2>Verification checklist</h2><ul>
+<li>Record the active picture bounds and confirm the coordinate conversion with an independent reference mark.</li>
+<li>Check more than one screen layout and include the largest product card you can reproduce.</li>
+<li>Inspect actual subtitle pixels, outlines and motion against both the overlay and the product demonstration.</li>
+<li>Export the clean source separately and confirm that no diagnostic stripe or rectangle survived.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=tiktok-shop-caption-safe-zone-overlay">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Is there a universal bottom margin for shopping videos?</h3><p>The required margin depends on the visible card, device crop, text settings and viewing state. Keep a versioned set of measurements for the states you support. Retest when controls change or a campaign introduces a longer product title.</p>
+<h3>What if the expanded sheet covers most of the video?</h3><p>Define which information must remain visible before expansion and repeat essential details in the appropriate product fields. Some states leave no usable caption rectangle. Document those states instead of promising continuous visibility.</p>
+<h3>Can I apply the command to landscape footage?</h3><p>Reframe it first. The fixed scale in the example assumes a matching vertical aspect ratio. For a horizontal demonstration, decide which portion of the frame contains the evidence and crop or pad deliberately before measuring any screen coordinates.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg drawbox and scale filters</a></li>
+<li><a href="https://ffmpeg.org/ffprobe.html">FFprobe video stream properties</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="youtube-shorts-0-3s-hook-retention-formula.html">How to test the first three seconds of a YouTube Short</a></li>
+<li><a href="ai-drama-commerce-pacing-cut-density-audit.html">Audit cut density in an AI-assisted product story</a></li>
+<li><a href="instagram-reels-vfr-audio-desync-ffmpeg.html">Fix Instagram Reels audio drift from variable frame rate footage</a></li>
+<li><a href="ffmpeg-detect-black-frames-silence-gaps.html">Detect black frames and silence gaps together with FFmpeg</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

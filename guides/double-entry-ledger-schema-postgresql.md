@@ -87,7 +87,7 @@ For historical reports, add both economic effective time and database recording 
 - Attempt a posting against the same account name in an unregistered currency. Confirm that the foreign key rejects it immediately.
 - Connect with the application role and verify that updates, deletes, truncation and direct additions to sealed journals all fail.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=double-entry-ledger-schema-postgresql)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=double-entry-ledger-schema-postgresql)
 
 ## Frequently asked questions
 
@@ -108,3 +108,11 @@ Record a linked correction that removes the obligation from the incorrect payabl
 - [PostgreSQL constraints and foreign keys](https://www.postgresql.org/docs/current/ddl-constraints.html)
 
 - [PostgreSQL deferred constraint triggers](https://www.postgresql.org/docs/current/sql-createtrigger.html)
+
+## Related guides
+
+- [PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing](https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.md)
+- [Reconcile a Stripe subscription upgrade with signed proration lines](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-subscription-upgrade-proration-ledger.md)
+- [Allocate rounding cents in a multi-currency PostgreSQL ledger](https://soldierking04d.github.io/dev-creator-tools/guides/multi-currency-cents-rounding-ledger-sql.md)
+- [Stripe webhook idempotency in PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.md)
+- [Prevent AI credit wallet race conditions with SQL](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.md)

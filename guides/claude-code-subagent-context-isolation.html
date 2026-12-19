@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Claude Code subagent context isolation when two reviewers disagree | StackCheck</title>
+<meta name="description" content="Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.html">
+<link rel="alternate" type="text/markdown" href="claude-code-subagent-context-isolation.md">
+<meta property="og:title" content="Claude Code subagent context isolation when two reviewers disagree">
+<meta property="og:description" content="Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Claude Code subagent context isolation when two reviewers disagree",
+  "description": "Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "AI coding & agent architecture",
+  "citation": [
+    "https://code.claude.com/docs/en/sub-agents",
+    "https://git-scm.com/docs/git-worktree"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Should I paste the whole parent conversation?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Usually the unresolved decision, input cases and exact paths are enough. A long transcript can include abandoned hypotheses that bias the reviewer toward repeating a conclusion. Add one missing dependency at a time when the report says it is blocked."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will a worktree protect secrets?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A worktree separates checked out files while sharing repository infrastructure. It is possible to read other directories if the environment permits it. Use disposable credentials, a restricted filesystem and an appropriate execution environment for confidential reviews."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the reviewer needs a generated schema?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Build it deterministically in the intended checkout before delegating. Include the generation command and expected relative output in the task. Compare its digest in the parent, especially when the generated file is ignored by Git and absent from a fresh worktree."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
+<h1>Claude Code subagent context isolation when two reviewers disagree</h1><p class="lead">Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.</p>
+<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<h2>Why a correct review can describe yesterday’s code</h2>
+<p>A parent session asks a reviewer whether the new importer rejects a blank quantity. The reviewer finds a default of zero and recommends a fix. The parent points to the line it just edited and declares the review stale. Both observations can be accurate. The edit may exist only in a working tree, the reviewer may have inspected a similarly named fixture, or the rule about blank values may exist only in the parent conversation.</p>
+<p>Begin with an actual disagreement that can be settled by reading one file. Write down the exact input, the expected outcome and the path relative to the repository root. Ask both sides for the expression that decides the outcome. Comparing two confident summaries obscures which file each side actually read.</p>
+<p>A fresh subagent has its own conversation context. Delegation supplies a task, and project instructions or configured skills can supply additional context. A fresh context can still read the same files as the parent. Conversely, a separate Git worktree can start without the changes you just made. Decide independently what the reviewer should know and which bytes it should inspect.</p>
+<h2>Give the reviewer a narrow reading assignment</h2>
+<p>Save the following definition as <code>.claude/agents/import-reviewer.md</code> in a disposable project. Start a new session after creating it manually and confirm that the named agent appears in the agent list. Use a sample importer with no credentials. The allowlist deliberately omits shell and edit tools so the review cannot accidentally fix its own reproduction through those tools.</p>
+<p>Prepare two input rows in the task message, one with a blank quantity and one with an explicit zero. State that the former must be rejected and the latter accepted. Include a relative source path and a revision label generated by the parent. The reviewer must distinguish a label it was told from evidence it observed independently.</p>
+<div class="snippet"><div class="row"><strong>markdown</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">---
+name: import-reviewer
+description: Inspect the supplied importer for blank versus zero handling.
+tools: Read, Grep, Glob
+---
+Use the supplied path and acceptance cases.
+Read the function and its caller before drawing a conclusion.
+If a path is missing, report BLOCKED and the missing path.
+For each case report:
+- input and expected result from the task
+- observed branch with relative path, line and short expression
+- predicted result or UNKNOWN if a dependency is missing
+Label the supplied revision as unverified.
+Do not claim a test ran. Return at most two findings.</code></pre></div>
+<h2>Run a controlled handoff experiment</h2>
+<p>Create a committed importer containing <code>return int(raw or 0)</code>. Ask for the named reviewer explicitly. Expect a finding for the empty string and a pass for the string zero. A claim that both rows fail is evidence to check whether the reviewer confused Python truthiness with integer conversion. The nonempty string zero is truthy.</p>
+<p>Now change only the working copy to raise a validation error before conversion when the string is empty. Record <code>git diff -- src/importer.py</code> in the parent and repeat with a fresh invocation. A reviewer sharing that directory should quote the guard. If it still quotes the fallback, compare relative paths, branch, ignored generated files and the actual delegation prompt before trying a larger model.</p>
+<p>For a control, create a detached checkout with <code>git worktree add --detach ../review-base HEAD</code> and start the comparison session there. The old behavior should return. That difference tests the checkout boundary without relying on the model to describe its environment. Remove the temporary worktree after verifying that it contains no work you want to keep.</p>
+<h2>Decide what should come back</h2>
+<p>A useful response has one source location per finding and a counterexample the parent can run. Have the parent execute the importer’s public entry point on those rows and compare the resulting records or errors. Static review cannot establish what the deployed wrapper does with exceptions. A wrapper that catches every error and substitutes zero invalidates the local fix.</p>
+<p>Keep the returned evidence small enough to check against the diff. If the agent cannot find the specified file, route the missing path back as an unresolved dependency. A search across every branch or a reconstruction from a test name would hide the original handoff error. For sensitive work, restrict filesystem access outside the model as well. A tool allowlist alone does not limit which readable files a read tool can open.</p>
+<h2>Verification checklist</h2><ul>
+<li>Confirm the reviewer appears by name and record which session and checkout supplied the task.</li>
+<li>Require different predictions for the two inputs after the guard is present, with a line reference for each prediction.</li>
+<li>Repeat against the committed checkout and explain every difference using the parent’s diff.</li>
+<li>Run the public importer independently and retain the failing row as a regression fixture.</li>
+</ul>
+<aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=claude-code-subagent-context-isolation">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Should I paste the whole parent conversation?</h3><p>Usually the unresolved decision, input cases and exact paths are enough. A long transcript can include abandoned hypotheses that bias the reviewer toward repeating a conclusion. Add one missing dependency at a time when the report says it is blocked.</p>
+<h3>Will a worktree protect secrets?</h3><p>A worktree separates checked out files while sharing repository infrastructure. It is possible to read other directories if the environment permits it. Use disposable credentials, a restricted filesystem and an appropriate execution environment for confidential reviews.</p>
+<h3>What if the reviewer needs a generated schema?</h3><p>Build it deterministically in the intended checkout before delegating. Include the generation command and expected relative output in the task. Compare its digest in the parent, especially when the generated file is ignored by Git and absent from a fresh worktree.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://code.claude.com/docs/en/sub-agents">Claude Code custom subagents</a></li>
+<li><a href="https://git-scm.com/docs/git-worktree">Git worktree lifecycle</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="stateless-multi-agent-wal-memory.html">Stateless agents with a write-ahead work log</a></li>
+<li><a href="stop-llm-context-rot-3kb-budget.html">Use a 3 KB handoff to reduce context drift</a></li>
+<li><a href="vibe-coding-production-refactor-checklist.html">A production refactor checklist for a vibe-coded app</a></li>
+<li><a href="codex-cli-noninteractive-ci-recipes.html">Codex CLI noninteractive CI recipes for dependable JSON reviews</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

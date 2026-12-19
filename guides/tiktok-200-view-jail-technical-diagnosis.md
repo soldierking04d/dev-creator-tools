@@ -52,7 +52,7 @@ Review the new post at the same observation age as the comparison group. If view
 - Watch the published clip with sound and muted. Note the first frame that answers the viewer’s question.
 - Compare similar posts at the same age and document one change for the next lesson.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=tiktok-200-view-jail-technical-diagnosis)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=tiktok-200-view-jail-technical-diagnosis)
 
 ## Frequently asked questions
 
@@ -79,3 +79,8 @@ Play the clip in real time. Half-second samples can miss a one-frame flash, an a
 - [ffprobe options and output formats](https://ffmpeg.org/ffprobe.html)
 
 - [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+## Related guides
+
+- [Animate a map with FFmpeg zoompan without jitter or a stretched coastline](https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.md)
+- [How to remove private video metadata while preserving AI disclosures](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.md)

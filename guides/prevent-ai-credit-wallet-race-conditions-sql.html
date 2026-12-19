@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Prevent AI credit wallet race conditions with SQL</h1><p class="lead">Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.</p>
@@ -134,7 +134,7 @@ SELECT available FROM wallet WHERE team = &#x27;design&#x27;;</code></pre></div>
 <li>Submit simultaneous cancellation and completion callbacks. Confirm only one transition from held succeeds and reconcile its credit movement to the final wallet.</li>
 </ul>
 <aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=prevent-ai-credit-wallet-race-conditions-sql">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=prevent-ai-credit-wallet-race-conditions-sql">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>What should the API return for insufficient credits?</h3><p>Map the known reservation failure to a clear business response with a refreshed available balance. Keep lock timeouts and connectivity errors distinguishable so clients can retry uncertain operations with their original identifiers.</p>
 <h3>Can a Redis lock replace the conditional update?</h3><p>A lock can reduce contention, but a lease may expire during a pause. Keep the durable balance check wherever the money is committed so a delayed worker cannot bypass the budget.</p>
@@ -143,6 +143,9 @@ SELECT available FROM wallet WHERE team = &#x27;design&#x27;;</code></pre></div>
 <li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL Read Committed behavior</a></li>
 <li><a href="https://www.postgresql.org/docs/current/explicit-locking.html">PostgreSQL row locks and deadlocks</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="postgresql-advisory-locks-vs-select-for-update.html">PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing</a></li>
+<li><a href="idempotency-key-expiration-cleanup-sql.html">Expire idempotency keys in PostgreSQL without reopening old payments</a></li>
+<li><a href="ai-api-prepaid-wallet-auto-topup-race-fix.html">Fix concurrent auto top-ups in a prepaid AI API wallet</a></li>
 <li><a href="double-entry-ledger-schema-postgresql.html">A double-entry ledger schema for PostgreSQL</a></li>
 <li><a href="reconcile-stripe-payout-csv-with-orders-sql.html">Reconcile a Stripe payout CSV with orders using SQL</a></li>
 </ul></article></main>

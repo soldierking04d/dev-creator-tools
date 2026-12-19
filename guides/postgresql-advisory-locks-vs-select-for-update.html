@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing | StackCheck</title>
+<meta name="description" content="Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.html">
+<link rel="alternate" type="text/markdown" href="postgresql-advisory-locks-vs-select-for-update.md">
+<meta property="og:title" content="PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing">
+<meta property="og:description" content="Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing",
+  "description": "Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://www.postgresql.org/docs/current/explicit-locking.html",
+    "https://www.postgresql.org/docs/current/transaction-iso.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I use SKIP LOCKED to create missing invoices?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Skipping locked rows is useful when workers can choose another queued job. It cannot distinguish an absent invoice from a busy invoice in a lookup that returns nothing. Preserve uniqueness and use a separate queue if distributing work."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does a transaction lock work in autocommit mode?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The acquisition statement finishes its own transaction immediately, releasing the lock before subsequent statements run. Use an explicit transaction and ensure the connection pool keeps all statements on the same backend until commit or rollback."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How can I see who is waiting?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Inspect `pg_stat_activity` and `pg_blocking_pids(pid)` from a third connection with appropriate visibility. Compare transaction start times and wait events. A long idle transaction holding the desired row often explains a timeout better than an expensive query plan."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing</h1><p class="lead">Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>Two workers both lock an empty result</h2>
+<p>A billing job opens a transaction and selects the current invoice for an account with <code>FOR UPDATE</code>. It finds nothing, calculates the charges and inserts a draft. A second worker runs the same query during the calculation. It also finds nothing. Both workers believe they own the right to create the first invoice for that month.</p>
+<p>The query locked every matching row. There were zero such rows. Under the usual Read Committed isolation level, a row lock on an empty result does not reserve a future key. A unique constraint on the business identity is the last line of defense. Coordination is useful when duplicate preparation is expensive or when several related writes must observe the same decision.</p>
+<p>Write the identity down before choosing a lock. Here one invoice belongs to an account and the first calendar day of a billing month. This simplified example assumes a single currency and billing contract per account. A service with separate contracts or currencies must include those dimensions wherever the business identity is enforced.</p>
+<h2>Run the same transaction in two connections</h2>
+<p>Use an empty scratch database and two independent sessions. Run the setup once in session A and commit it before starting either experiment. The first transaction demonstrates a lock on an existing parent account. Pause before the insert, then run the transaction in session B. A short lock timeout makes contention visible without leaving a second terminal hanging indefinitely.</p>
+<p>The alternative transaction coordinates on an application chosen pair of integers. Both sessions must use the same convention for the same work. The first integer reserves a namespace for this operation and the second identifies the account. This deliberately serializes all months for one account. It does not lock an account row or prevent a writer that ignores the convention.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">-- Setup once, in autocommit mode.
+CREATE TABLE demo_account (id integer PRIMARY KEY);
+CREATE TABLE demo_invoice (
+  account_id integer REFERENCES demo_account,
+  month_start date NOT NULL CHECK (extract(day FROM month_start) = 1),
+  PRIMARY KEY (account_id, month_start)
+);
+INSERT INTO demo_account VALUES (42);
+
+-- Experiment A. Run in each session, pausing the first after SELECT.
+BEGIN;
+SET LOCAL lock_timeout = &#x27;2s&#x27;;
+SELECT id FROM demo_account WHERE id = 42 FOR UPDATE;
+INSERT INTO demo_invoice VALUES (42, DATE &#x27;2026-03-01&#x27;)
+ON CONFLICT DO NOTHING RETURNING *;
+COMMIT;
+
+-- Experiment B. Both workers use this version for April.
+BEGIN;
+SET LOCAL lock_timeout = &#x27;2s&#x27;;
+SELECT pg_advisory_xact_lock(701, 42);
+INSERT INTO demo_invoice VALUES (42, DATE &#x27;2026-04-01&#x27;)
+ON CONFLICT DO NOTHING RETURNING *;
+COMMIT;
+
+SELECT * FROM demo_invoice ORDER BY month_start;</code></pre></div>
+<h2>Choose the smallest resource that really exists</h2>
+<p>Prefer the parent row when every invoice belongs to a durable account and the transaction must read its billing settings consistently. Check the returned row count before proceeding. A deleted account produces the same empty result problem as a missing invoice. The foreign key in the example also prevents a draft from referencing an absent parent.</p>
+<p>An advisory lock is useful for work with no natural existing row or for a coordination rule spanning multiple tables. Use a documented key mapping that fits PostgreSQL’s supported integer signatures. A lossy hash can serialize unrelated accounts. An inconsistent mapping can let two workers enter the same critical section. Treat key changes as a migration that must cover mixed application versions.</p>
+<p>At Read Committed, perform the dependent read in a separate statement after acquiring the lock so it can see a previous holder’s commit. A statement that both waits and reads may use a snapshot taken before the wait. Under stronger isolation levels, plan for serialization failures and retry the whole transaction with a bounded policy.</p>
+<h2>Interpret a timeout and a conflict differently</h2>
+<p>If session B exceeds its lock timeout, roll back the failed transaction before retrying. If A commits and B subsequently acquires the lock, the second insert should return no row for the existing month. The application must interpret that result as already present and load the existing identifier. Never send a second invoice just because the SQL statement completed successfully.</p>
+<p>Repeat the exercise without either explicit lock while keeping the unique key. A competing insert can still wait for the first writer to finish. After commit, the constraint prevents duplicate rows. For a single cheap insert this may be the simplest adequate design.</p>
+<p>When one job touches multiple accounts, acquire locks in consistent account order. Keep external calls outside the transaction and record durable work for a later dispatcher. A transaction scoped advisory lock releases at transaction end, which makes it easier to reason about with pooled connections than a session lock that survives a commit.</p>
+<h2>Verification checklist</h2><ul>
+<li>Reproduce the empty child lookup in two sessions before adding a stable lock target.</li>
+<li>Verify that a competing worker waits or times out and can retry after rolling back.</li>
+<li>Check that a repeated insert returns zero rows and that each account and month has only one draft.</li>
+<li>Test a writer that skips the coordination step and confirm the business key still prevents duplicates.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=postgresql-advisory-locks-vs-select-for-update">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I use SKIP LOCKED to create missing invoices?</h3><p>Skipping locked rows is useful when workers can choose another queued job. It cannot distinguish an absent invoice from a busy invoice in a lookup that returns nothing. Preserve uniqueness and use a separate queue if distributing work.</p>
+<h3>Does a transaction lock work in autocommit mode?</h3><p>The acquisition statement finishes its own transaction immediately, releasing the lock before subsequent statements run. Use an explicit transaction and ensure the connection pool keeps all statements on the same backend until commit or rollback.</p>
+<h3>How can I see who is waiting?</h3><p>Inspect <code>pg_stat_activity</code> and <code>pg_blocking_pids(pid)</code> from a third connection with appropriate visibility. Compare transaction start times and wait events. A long idle transaction holding the desired row often explains a timeout better than an expensive query plan.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://www.postgresql.org/docs/current/explicit-locking.html">PostgreSQL explicit locking</a></li>
+<li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL transaction isolation</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="double-entry-ledger-schema-postgresql.html">A double-entry ledger schema for PostgreSQL</a></li>
+<li><a href="prevent-ai-credit-wallet-race-conditions-sql.html">Prevent AI credit wallet race conditions with SQL</a></li>
+<li><a href="chargeback-refund-reversal-immutable-ledger.html">Record refunds, chargebacks and reversals in an immutable ledger</a></li>
+<li><a href="stripe-subscription-upgrade-proration-ledger.html">Reconcile a Stripe subscription upgrade with signed proration lines</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

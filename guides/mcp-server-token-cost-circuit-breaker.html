@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>Build a token budget for noisy MCP tools</h1><p class="lead">Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.</p>
@@ -124,7 +124,7 @@ class SearchBudget:
 <li>Confirm that restarting a single tool call cannot accidentally recreate the entire task budget.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=mcp-server-token-cost-circuit-breaker">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=mcp-server-token-cost-circuit-breaker">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Is this a dollar-denominated cap?</h3><p>No. It bounds newly admitted search text under the supplied counter. A financial cap needs provider usage, applicable pricing, generated output and all other billable work, including requests that resend earlier results.</p>
 <h3>Should errors consume the call allowance?</h3><p>Usually yes for a bounded search loop. The example charges an attempt before fetching. If transient failures deserve a retry, implement a small explicit retry policy with a deadline and include those attempts in operational metrics.</p>
@@ -133,6 +133,7 @@ class SearchBudget:
 <li><a href="https://modelcontextprotocol.io/specification/2025-06-18/server/tools">MCP tool results and error handling</a></li>
 <li><a href="https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/cancellation">MCP cancellation semantics</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="mcp-tool-schema-token-compression.html">Compress MCP tool schemas without changing which calls are valid</a></li>
 <li><a href="stop-llm-context-rot-3kb-budget.html">Use a 3 KB handoff to reduce context drift</a></li>
 <li><a href="ai-agent-pre-completion-test-gate.html">A pre-completion test gate for coding agents</a></li>
 </ul></article></main>

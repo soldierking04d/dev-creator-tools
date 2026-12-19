@@ -66,7 +66,7 @@ Save the shot timings and the answers with each cut. Use them to explain the edi
 - Check whether the physical cause and effect are visible in a continuous product demonstration.
 - Review the final audio, captions, commercial disclosures and AI labels on a phone.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ai-drama-commerce-pacing-cut-density-audit)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-drama-commerce-pacing-cut-density-audit)
 
 ## Frequently asked questions
 
@@ -89,3 +89,11 @@ Preserve the required disclosure and make it readable. Recover time from repeate
 - [TikTok guidance on AI-generated content](https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content)
 
 - [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+## Related guides
+
+- [Build a TikTok Shop caption safe zone overlay from actual screen captures](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.md)
+- [Detect black frames and silence gaps together with FFmpeg](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-detect-black-frames-silence-gaps.md)
+- [Animate a map with FFmpeg zoompan without jitter or a stretched coastline](https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.md)
+- [TikTok shows zero views after a desktop upload. What can you verify?](https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.md)
+- [Build an automated ffprobe preflight for short-video exports](https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.md)

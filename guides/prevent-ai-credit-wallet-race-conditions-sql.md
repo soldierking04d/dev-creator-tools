@@ -81,7 +81,7 @@ For high traffic teams, measure lock wait time separately from inference latency
 - Roll back the first transaction in a separate run. Verify the waiting job succeeds and the abandoned reservation disappears.
 - Submit simultaneous cancellation and completion callbacks. Confirm only one transition from held succeeds and reconcile its credit movement to the final wallet.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=prevent-ai-credit-wallet-race-conditions-sql)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=prevent-ai-credit-wallet-race-conditions-sql)
 
 ## Frequently asked questions
 
@@ -102,3 +102,11 @@ This example rolls them back, which permits a later retry after a top up. Produc
 - [PostgreSQL Read Committed behavior](https://www.postgresql.org/docs/current/transaction-iso.html)
 
 - [PostgreSQL row locks and deadlocks](https://www.postgresql.org/docs/current/explicit-locking.html)
+
+## Related guides
+
+- [PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing](https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.md)
+- [Expire idempotency keys in PostgreSQL without reopening old payments](https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.md)
+- [Fix concurrent auto top-ups in a prepaid AI API wallet](https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.md)
+- [A double-entry ledger schema for PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.md)
+- [Reconcile a Stripe payout CSV with orders using SQL](https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.md)

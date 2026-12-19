@@ -70,7 +70,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>Stateless agents with a write-ahead work log</h1><p class="lead">Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.</p>
@@ -126,7 +126,7 @@ COMMIT;
 <li>Remove the simulated delivery receipt and check that recovery reconciles before sending anything again.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=stateless-multi-agent-wal-memory">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=stateless-multi-agent-wal-memory">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Can I use a Markdown handoff instead?</h3><p>For one writer and low-impact tasks, a short file with evidence links may be sufficient. Concurrent claims need a reliable arbitration mechanism. Two writers replacing the same summary can silently lose each other’s decisions.</p>
 <h3>Does a lease guarantee that only one worker runs?</h3><p>No. Slow workers may continue after a lease expires. Treat the lease as a signal for recovery and use a version check wherever a stale action could change accepted state.</p>
@@ -136,6 +136,7 @@ COMMIT;
 <li><a href="https://www.sqlite.org/wal.html">SQLite write-ahead logging</a></li>
 <li><a href="https://www.sqlite.org/lang_returning.html">SQLite RETURNING</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="claude-code-subagent-context-isolation.html">Claude Code subagent context isolation when two reviewers disagree</a></li>
 <li><a href="cursor-rules-minimal-diff-discipline.html">Cursor rules for smaller, easier-to-review diffs</a></li>
 <li><a href="agents-md-codex-claude-shared-config.html">Share AGENTS.md between Codex and Claude Code</a></li>
 </ul></article></main>

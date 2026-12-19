@@ -70,7 +70,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Record refunds, chargebacks and reversals in an immutable ledger</h1><p class="lead">Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.</p>
@@ -125,7 +125,7 @@ ORDER BY charge_ref, account;</code></pre></div>
 <li>Model a separately confirmed fee return with a new debit to clearing and credit to fees. Verify that the original fee remains available for inspection.</li>
 </ul>
 <aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=chargeback-refund-reversal-immutable-ledger">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=chargeback-refund-reversal-immutable-ledger">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Does winning automatically return the dispute fee?</h3><p>Fee treatment can depend on the applicable arrangement. Use the processor’s actual balance activity for the case and record a fee return only when supported by a distinct confirmed amount.</p>
 <h3>What if the customer withdraws the dispute?</h3><p>Keep tracking the case until the processor reports its resolution and any funds movement can be reconciled. A customer message is useful evidence but insufficient to establish the balance available for payout.</p>
@@ -136,7 +136,7 @@ ORDER BY charge_ref, account;</code></pre></div>
 <li><a href="https://docs.stripe.com/api/balance_transactions/object">Stripe balance transaction object</a></li>
 </ul><h2>Related guides</h2><ul>
 <li><a href="audit-silent-revenue-leakage-saas-queries.html">SQL queries to audit silent SaaS revenue leakage</a></li>
-<li><a href="stripe-webhook-idempotency-postgresql.html">Stripe webhook idempotency in PostgreSQL</a></li>
+<li><a href="postgresql-advisory-locks-vs-select-for-update.html">PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing</a></li>
 </ul></article></main>
 <footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>

@@ -72,7 +72,7 @@ After repairing the migration, rerun the original closed period and at least one
 - Introduce an invoice for a workspace outside the contract population. The full join should expose the unexpected charge for review.
 - Rebuild expectations from a frozen contract extract and compare the row count with independently recorded subscription items before trusting a clean report.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=audit-silent-revenue-leakage-saas-queries)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=audit-silent-revenue-leakage-saas-queries)
 
 ## Frequently asked questions
 
@@ -93,3 +93,9 @@ Maintain an effective-dated crosswalk and report unmatched identifiers before co
 - [Stripe invoice status and remaining balance](https://docs.stripe.com/api/invoices/object)
 
 - [PostgreSQL grouping and outer joins](https://www.postgresql.org/docs/current/queries-table-expressions.html)
+
+## Related guides
+
+- [Detect zombie subscriptions after missed or reordered webhooks](https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.md)
+- [Database design for usage-based AI token billing](https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.md)
+- [Record refunds, chargebacks and reversals in an immutable ledger](https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.md)

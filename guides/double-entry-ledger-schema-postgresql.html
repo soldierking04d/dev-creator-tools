@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>A double-entry ledger schema for PostgreSQL</h1><p class="lead">Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.</p>
@@ -140,7 +140,7 @@ COMMIT;</code></pre></div>
 <li>Connect with the application role and verify that updates, deletes, truncation and direct additions to sealed journals all fail.</li>
 </ul>
 <aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=double-entry-ledger-schema-postgresql">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=double-entry-ledger-schema-postgresql">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Why store signed amounts instead of debit and credit columns?</h3><p>A signed amount makes summation simple and prevents a line from containing both sides. Two columns also work if a constraint requires exactly one positive side and the other side to be zero.</p>
 <h3>Can one journal record a foreign exchange conversion?</h3><p>This design uses a separate balanced journal for each currency. Link the journals with a conversion reference and retain the agreed rate, fee and rounding details. Never add nominal amounts across currencies.</p>
@@ -149,6 +149,9 @@ COMMIT;</code></pre></div>
 <li><a href="https://www.postgresql.org/docs/current/ddl-constraints.html">PostgreSQL constraints and foreign keys</a></li>
 <li><a href="https://www.postgresql.org/docs/current/sql-createtrigger.html">PostgreSQL deferred constraint triggers</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="postgresql-advisory-locks-vs-select-for-update.html">PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing</a></li>
+<li><a href="stripe-subscription-upgrade-proration-ledger.html">Reconcile a Stripe subscription upgrade with signed proration lines</a></li>
+<li><a href="multi-currency-cents-rounding-ledger-sql.html">Allocate rounding cents in a multi-currency PostgreSQL ledger</a></li>
 <li><a href="stripe-webhook-idempotency-postgresql.html">Stripe webhook idempotency in PostgreSQL</a></li>
 <li><a href="prevent-ai-credit-wallet-race-conditions-sql.html">Prevent AI credit wallet race conditions with SQL</a></li>
 </ul></article></main>

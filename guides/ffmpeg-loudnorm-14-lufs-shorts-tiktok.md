@@ -83,7 +83,7 @@ Finish by matching playback volume across a few recent recipes. Listen once on h
 - Use identical audio, trims and channel layouts in both measurement and processing.
 - Read the decoded delivery file’s input loudness and true peak, then listen at a fixed volume.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ffmpeg-loudnorm-14-lufs-shorts-tiktok)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ffmpeg-loudnorm-14-lufs-shorts-tiktok)
 
 ## Frequently asked questions
 
@@ -106,3 +106,9 @@ Decide how the mono track will play in the intended layout. Build that mix first
 - [FFmpeg stream selection, metadata and error handling](https://ffmpeg.org/ffmpeg.html)
 
 - [YouTube upload encoding recommendations](https://support.google.com/youtube/answer/1722171)
+
+## Related guides
+
+- [Match a YouTube Shorts loop seam by waveform and frame count](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.md)
+- [How to remove private video metadata while preserving AI disclosures](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.md)
+- [How to test the first three seconds of a YouTube Short](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.md)

@@ -66,7 +66,7 @@ Check that the local population was scoped independently. If the local query sta
 - Add the missing refund to the local fixture and confirm that the exception list clears. Change equal amounts in gross and fee to exercise a mismatch with unchanged net.
 - Reconcile each settlement currency independently and retain the bank reference alongside the payout evidence for the completed review.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=reconcile-stripe-payout-csv-with-orders-sql)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=reconcile-stripe-payout-csv-with-orders-sql)
 
 ## Frequently asked questions
 
@@ -89,3 +89,8 @@ Check the balance transaction availability date, payout membership and report in
 - [Stripe balance transaction fields](https://docs.stripe.com/api/balance_transactions/object)
 
 - [PostgreSQL joined tables](https://www.postgresql.org/docs/current/queries-table-expressions.html)
+
+## Related guides
+
+- [Prevent AI credit wallet race conditions with SQL](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.md)
+- [Handle out-of-order Stripe webhooks without rolling back access](https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.md)

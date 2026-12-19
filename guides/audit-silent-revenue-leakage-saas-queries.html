@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>SQL queries to audit silent SaaS revenue leakage</h1><p class="lead">Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.</p>
@@ -125,7 +125,7 @@ WHERE status = &#x27;open&#x27; AND remaining &gt; 0
 <li>Rebuild expectations from a frozen contract extract and compare the row count with independently recorded subscription items before trusting a clean report.</li>
 </ul>
 <aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=audit-silent-revenue-leakage-saas-queries">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=audit-silent-revenue-leakage-saas-queries">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Should an unpaid invoice count as lost revenue?</h3><p>An unpaid invoice represents a different operational problem from a missing charge. Keep outstanding balances separate and follow the organization’s accounting policy for recognizing revenue, impairment or write-offs.</p>
 <h3>How can I avoid false alerts during a billing run?</h3><p>Use an explicit completion marker or a measured processing window for each billing cohort. Show pending drafts and delayed runs separately so a slow batch cannot silently suppress the audit indefinitely.</p>
@@ -134,6 +134,7 @@ WHERE status = &#x27;open&#x27; AND remaining &gt; 0
 <li><a href="https://docs.stripe.com/api/invoices/object">Stripe invoice status and remaining balance</a></li>
 <li><a href="https://www.postgresql.org/docs/current/queries-table-expressions.html">PostgreSQL grouping and outer joins</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="detect-zombie-subscriptions-webhook-drift.html">Detect zombie subscriptions after missed or reordered webhooks</a></li>
 <li><a href="usage-based-ai-token-billing-database-design.html">Database design for usage-based AI token billing</a></li>
 <li><a href="chargeback-refund-reversal-immutable-ledger.html">Record refunds, chargebacks and reversals in an immutable ledger</a></li>
 </ul></article></main>

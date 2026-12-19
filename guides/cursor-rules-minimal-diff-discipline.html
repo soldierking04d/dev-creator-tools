@@ -70,7 +70,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>Cursor rules for smaller, easier-to-review diffs</h1><p class="lead">Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.</p>
@@ -113,7 +113,7 @@ Leave pre-existing work intact and flag overlapping edits for review.</code></pr
 <li>Check that every generated artifact has a documented reason to change and that unrelated edits survived.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=cursor-rules-minimal-diff-discipline">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=cursor-rules-minimal-diff-discipline">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Should I set a hard line limit?</h3><p>Use a size threshold to trigger review if your team finds it useful. A hard cutoff can encourage compressed code or missing tests. The key question is whether removing a hunk would weaken the demonstrated repair.</p>
 <h3>Why is my rule ignored in a test file?</h3><p>Check the file extension and directory against the glob. A separate tests folder may be outside the pattern. Include the relevant path through your editor’s rule controls or reference the rule explicitly for this task.</p>
@@ -123,6 +123,8 @@ Leave pre-existing work intact and flag overlapping edits for review.</code></pr
 <li><a href="https://git-scm.com/docs/git-diff">Git diff reference</a></li>
 <li><a href="https://git-scm.com/docs/git-status">Git status reference</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="cursor-large-monorepo-indexing-fix.html">Fix Cursor indexing gaps in a large monorepo without hiding source</a></li>
+<li><a href="git-pre-commit-ai-diff-size-gate.html">Build a Git pre-commit size gate for AI-generated diffs</a></li>
 <li><a href="claude-md-anti-slop-rules.html">CLAUDE.md rules that catch plausible but wrong code</a></li>
 <li><a href="stateless-multi-agent-wal-memory.html">Stateless agents with a write-ahead work log</a></li>
 </ul></article></main>

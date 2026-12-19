@@ -1,0 +1,167 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Fix concurrent auto top-ups in a prepaid AI API wallet | StackCheck</title>
+<meta name="description" content="Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.html">
+<link rel="alternate" type="text/markdown" href="ai-api-prepaid-wallet-auto-topup-race-fix.md">
+<meta property="og:title" content="Fix concurrent auto top-ups in a prepaid AI API wallet">
+<meta property="og:description" content="Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Fix concurrent auto top-ups in a prepaid AI API wallet",
+  "description": "Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://www.postgresql.org/docs/current/indexes-partial.html",
+    "https://docs.stripe.com/payments/payment-intents",
+    "https://docs.stripe.com/api/idempotent_requests"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why not use a random key on each retry?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A fresh key describes a different operation to the provider. Persist the refill identity before dispatch and reuse the same key and parameters across transport retries while the provider still protects that key."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the webhook arrives before the API response?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Include the durable operation reference in permitted provider metadata and verify it against the actual payment. Apply the guarded transition once. A later API response should attach matching evidence without moving a paid request back to a pending state."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I release a stuck request after ten minutes?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A timeout is a reason to investigate. A payment can succeed while the response is lost. Reclaim the worker lease separately, look up the provider state and require definitive failure or an explicit reviewed resolution before opening a replacement request."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Fix concurrent auto top-ups in a prepaid AI API wallet</h1><p class="lead">Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>Ten inference workers notice the same low balance</h2>
+<p>A prepaid API account has four dollars left. The customer authorized a twenty dollar refill when the balance falls below five. Ten inference workers finish in parallel and each reads the same low balance. All ten send a charge. The usage ledger can be perfectly accurate while the customer receives ten unwanted payments.</p>
+<p>Separate consumption from replenishment. A usage reservation controls how much work the account can start. A refill request records permission to attempt a payment. A successful payment creates spendable credit. Pending funds should never increase available capacity. A failed or uncertain payment must leave a visible decision for the next worker.</p>
+<p>Pick one authoritative wallet row for the account and currency. Store the threshold, refill amount, enabled flag and spending controls alongside a versioned customer authorization. The example uses a single USD wallet and integer cents. It assumes the balance is already net of usage reservations. In a system with separate holds, calculate available funds under the same synchronization rule.</p>
+<h2>Reserve the refill before talking to the provider</h2>
+<p>Run the setup once in a disposable database. Run the reservation block in two sessions and pause the first after locking the wallet. The second should wait, then see the first open refill. A partial unique index independently prevents more than one unresolved refill for the same wallet. The generated request ID is the durable operation identity.</p>
+<p>Commit that reservation before making any network call. A dispatcher can claim queued rows using a short lease, persist the provider reference and reuse a stable idempotency key derived from the account and refill ID. The row itself serves as durable work if the original process exits immediately after commit. Use the same payment parameters on every permitted retry.</p>
+<p>The final block simulates a verified successful payment for the first request in this fresh fixture. It checks the wallet, request, amount and currency. It changes the request state, inserts one credit and increments the wallet inside a single transaction. The wallet lock comes first in both paths to reduce deadlock risk. A repeated success finds no eligible transition and adds nothing.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">CREATE TABLE prepaid (
+  id integer PRIMARY KEY, currency text NOT NULL, available bigint NOT NULL,
+  threshold bigint NOT NULL, refill bigint NOT NULL CHECK (refill &gt; 0),
+  enabled boolean NOT NULL
+);
+CREATE TABLE funding (
+  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+  wallet integer NOT NULL REFERENCES prepaid, amount bigint NOT NULL,
+  currency text NOT NULL, state text NOT NULL
+    CHECK (state IN (&#x27;queued&#x27;,&#x27;sent&#x27;,&#x27;unknown&#x27;,&#x27;paid&#x27;,&#x27;declined&#x27;)),
+  payment text UNIQUE
+);
+CREATE UNIQUE INDEX one_open ON funding(wallet)
+  WHERE state IN (&#x27;queued&#x27;,&#x27;sent&#x27;,&#x27;unknown&#x27;);
+CREATE TABLE credit (
+  funding_id bigint PRIMARY KEY REFERENCES funding,
+  wallet integer NOT NULL REFERENCES prepaid, amount bigint NOT NULL
+);
+INSERT INTO prepaid VALUES (7,&#x27;usd&#x27;,400,500,2000,true);
+
+-- Reservation, safe to repeat.
+BEGIN;
+SELECT id FROM prepaid WHERE id=7 FOR UPDATE;
+INSERT INTO funding(wallet,amount,currency,state)
+SELECT id,refill,currency,&#x27;queued&#x27; FROM prepaid
+WHERE id=7 AND enabled AND available &lt; threshold
+ON CONFLICT (wallet) WHERE state IN (&#x27;queued&#x27;,&#x27;sent&#x27;,&#x27;unknown&#x27;)
+DO NOTHING RETURNING id;
+COMMIT;
+
+-- Verified success fixture, safe to replay.
+BEGIN;
+SELECT id FROM prepaid WHERE id=7 FOR UPDATE;
+WITH settled AS (
+  UPDATE funding SET state=&#x27;paid&#x27;,payment=&#x27;pay_demo&#x27;
+  WHERE id=1 AND wallet=7 AND amount=2000 AND currency=&#x27;usd&#x27;
+    AND (payment IS NULL OR payment=&#x27;pay_demo&#x27;)
+    AND state IN (&#x27;queued&#x27;,&#x27;sent&#x27;,&#x27;unknown&#x27;)
+  RETURNING id,wallet,amount
+), posted AS (
+  INSERT INTO credit SELECT id,wallet,amount FROM settled
+  RETURNING wallet,amount
+)
+UPDATE prepaid p SET available=p.available+c.amount
+FROM posted c WHERE p.id=c.wallet RETURNING p.available;
+COMMIT;
+SELECT available,(SELECT count(*) FROM credit WHERE wallet=7) AS credits
+FROM prepaid WHERE id=7;</code></pre></div>
+<h2>Walk through the ambiguous outcomes</h2>
+<p>After the first reservation the balance should still be 400. The second reservation should return zero rows. The first verified settlement raises the balance to 2400. Replay exactly the same success and check that the wallet remains at 2400 and only one credit exists. Try a different amount before the first successful settlement and verify that no credit is created.</p>
+<p>In production, validate the webhook signature and reconcile the actual provider object, account, environment, captured amount and currency against the stored request. Bind the provider payment identity uniquely within its scope. The SQL uses a fixed provider reference for demonstration. A zero row transition needs investigation unless an identical completed payment already explains it.</p>
+<p>A timeout after dispatch is the dangerous case. Keep the request unresolved and retrieve the existing payment before attempting anything new. If provider idempotency protection may have expired, stop automatic resubmission until the previous outcome is known. Never turn an expired worker lease into permission to create a second payment.</p>
+<h2>Bound legitimate repeated refills</h2>
+<p>One pending payment per wallet prevents concurrent duplicates. It does not prevent a sequence of successful refills during a traffic spike. Enforce a daily amount cap, cooldown and customer opt out under the wallet lock. Include unsettled reservations when calculating cap usage and store the effective policy with each decision.</p>
+<p>After a confirmed decline, stop rapid retries and surface a payment action to the customer. Track the age of unresolved requests, repeated declines and credit mismatches. Reconcile the wallet projection against immutable usage and credit records. This example isolates the concurrency mechanism. A deployed billing system also needs authorization checks, a complete journal and separate handling for reversals and disputes.</p>
+<h2>Verification checklist</h2><ul>
+<li>Start competing reservation transactions and confirm that exactly one unresolved request survives.</li>
+<li>Verify that queued funds cannot finance a new inference request and a wrong amount cannot settle the refill.</li>
+<li>Replay a confirmed success and check both the wallet total and the immutable credit count.</li>
+<li>Simulate a dispatcher crash after payment submission and require reconciliation before any replacement charge.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=ai-api-prepaid-wallet-auto-topup-race-fix">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Why not use a random key on each retry?</h3><p>A fresh key describes a different operation to the provider. Persist the refill identity before dispatch and reuse the same key and parameters across transport retries while the provider still protects that key.</p>
+<h3>What if the webhook arrives before the API response?</h3><p>Include the durable operation reference in permitted provider metadata and verify it against the actual payment. Apply the guarded transition once. A later API response should attach matching evidence without moving a paid request back to a pending state.</p>
+<h3>Can I release a stuck request after ten minutes?</h3><p>A timeout is a reason to investigate. A payment can succeed while the response is lost. Reclaim the worker lease separately, look up the provider state and require definitive failure or an explicit reviewed resolution before opening a replacement request.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://www.postgresql.org/docs/current/indexes-partial.html">PostgreSQL partial indexes</a></li>
+<li><a href="https://docs.stripe.com/payments/payment-intents">Stripe PaymentIntent lifecycle</a></li>
+<li><a href="https://docs.stripe.com/api/idempotent_requests">Stripe idempotent retry behavior</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="prevent-ai-credit-wallet-race-conditions-sql.html">Prevent AI credit wallet race conditions with SQL</a></li>
+<li><a href="stripe-webhook-idempotency-postgresql.html">Stripe webhook idempotency in PostgreSQL</a></li>
+<li><a href="multi-currency-cents-rounding-ledger-sql.html">Allocate rounding cents in a multi-currency PostgreSQL ledger</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

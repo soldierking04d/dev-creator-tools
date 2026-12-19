@@ -510,5 +510,359 @@
         "https://ffmpeg.org/ffmpeg-filters.html"
       ]
     ]
+  },
+  {
+    "slug": "instagram-reels-vfr-audio-desync-ffmpeg",
+    "title": "Fix Instagram Reels audio drift from variable frame rate footage",
+    "description": "Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.",
+    "sections": [
+      [
+        "A clap starts in sync and ends four frames late",
+        "A phone recording plays correctly in the camera roll. After editing for Reels, a hand clap near the beginning looks convincing, but a closing product tap sounds early. Moving the entire soundtrack fixes the tap and spoils the clap. That is the signature of a timing problem that changes over the clip. A fixed offset alone cannot explain both observations.\n\nKeep the camera file, the editor export and a local copy of the upload candidate. For each, identify three visible impacts with sharp audio transients near the beginning, middle and end. Measure sound time minus picture time using the same convention throughout. A negative value means the sound arrives early. Check the source with wired monitoring or a waveform display to remove Bluetooth latency from the measurement.\n\nIf the three measurements are roughly minus eighty milliseconds, investigate a consistent start offset. If they are zero, minus sixty and minus one hundred twenty milliseconds, investigate a clock or frame interpretation error. If the change occurs at one cut, inspect that edit for a slipped audio region or missing packet before converting the entire project."
+      ],
+      [
+        "Examine the presentation timeline before encoding",
+        "The following Bash recipe expects a short file called `camera.mov` with one intended video track and one intended audio track. It prints stream information and a sample of decoded presentation times, then builds a new MP4. It assumes the original presentation timestamps already describe synchronized action. Work from that source when an intermediate editor has discarded them.\n\nCompare successive frame times. At thirty frames per second most steps should be near 0.0333 seconds. Occasional rounding differences of a single timebase tick are ordinary. A sustained mixture of substantially different intervals can indicate variable capture cadence. The nominal and average rate fields alone cannot establish the timing of a particular frame.\n\nThe `fps` filter selects or duplicates pictures on a regular output grid using their presentation timestamps. It can preserve a visible pause by repeating a frame. Replacing the timeline with a formula based only on frame number would erase that pause and move every later visual event."
+      ],
+      [
+        "Choose a cadence and keep the original relationship",
+        "Thirty is an example for a project edited on a thirty frame grid. A project built around fractional broadcast cadence may need `30000/1001` instead. Confirm the intended sequence rate before changing it. Conforming a clip by interpreting every captured frame at a new rate deliberately changes its duration, which is a separate operation from resampling a timeline.\n\nThe example encodes audio at forty eight kilohertz and leaves deliberate track offsets alone. Changing the sample rate during encoding does not repair a soundtrack recorded against a faulty clock. Avoid resetting video and audio to zero independently when one track intentionally starts later. Check stream start times along with the first visible impact.\n\nIf the source audio itself drifts, measure the elapsed sound interval between two known events and divide it by the corresponding picture interval. For audio that spans 60.12 seconds over exactly 60 seconds of picture, an experimental `atempo=1.002` shortens that interval. Align the first landmark separately, check the middle one and reject the correction if the drift is nonlinear."
+      ],
+      [
+        "Verify the file that will actually be uploaded",
+        "Import the new copy into a clean timeline with the intended rate. Disable automatic speed adjustments. Export a short section around the problematic cut and measure the same three landmarks in the finished sequence. A stable camera conversion followed by a drifting editor export directs the investigation toward project settings or a secondary audio recording.\n\nKeep a local reference of the delivered file. If only platform playback looks wrong, compare another device and repeat after processing has completed. Do not keep stretching the master to compensate for one playback path."
+      ]
+    ],
+    "language": "bash",
+    "code": "set -eu\nffprobe -v error -show_entries \\\n  stream=index,codec_type,start_time,duration,time_base,r_frame_rate,avg_frame_rate,sample_rate \\\n  -of json camera.mov\nffprobe -v error -select_streams v:0 -show_frames \\\n  -show_entries frame=best_effort_timestamp_time -of csv=p=0 camera.mov \\\n  > camera-times.csv\nsed -n '1,20p' camera-times.csv\nffmpeg -hide_banner -n -i camera.mov -map 0:v:0 -map 0:a:0 \\\n  -vf \"fps=30,format=yuv420p\" -c:v libx264 -crf 18 \\\n  -c:a aac -ar 48000 -b:a 192k -movflags +faststart reels-cfr.mp4\nffprobe -v error -select_streams v:0 -count_frames \\\n  -show_entries stream=nb_read_frames,avg_frame_rate,duration \\\n  -of default=nw=1 reels-cfr.mp4",
+    "checks": [
+      "Record signed sync errors for three identifiable impacts in both the camera source and the editor export.",
+      "Inspect consecutive decoded timestamps across a suspected gap as well as the first few frames.",
+      "Check the intended track selection, cadence and start offset before replacing media in an existing edit.",
+      "Verify the final file on a second playback path and keep a copy of the unmodified source."
+    ],
+    "faq": [
+      [
+        "Can I fix this with an input frame rate flag?",
+        "For a timestamped phone recording, forcing an input rate can reinterpret timing that was already correct. Inspect decoded presentation times first. Input rate declarations are useful for sources such as image sequences that lack their own playback clock."
+      ],
+      [
+        "Why did the duration change by a small amount?",
+        "A video grid ends on a frame boundary and compressed audio uses blocks of samples. Inspect decoded event alignment and the last visible frame before treating a small container duration discrepancy as evidence of accumulating drift."
+      ],
+      [
+        "Will this preserve HDR from my phone?",
+        "This example assumes an SDR source suitable for an eight bit delivery copy. Inspect color primaries, transfer characteristics and mastering metadata first. Use a deliberate color managed conversion for HDR footage and compare highlights on a suitable display."
+      ]
+    ],
+    "sources": [
+      [
+        "FFmpeg video filter reference",
+        "https://ffmpeg.org/ffmpeg-filters.html"
+      ],
+      [
+        "FFprobe stream and frame options",
+        "https://ffmpeg.org/ffprobe.html"
+      ]
+    ],
+    "related": [
+      "short-video-cfr-gop-color-space-bt709-export",
+      "automated-ffprobe-preflight-qa-pipeline"
+    ]
+  },
+  {
+    "slug": "tiktok-shop-caption-safe-zone-overlay",
+    "title": "Build a TikTok Shop caption safe zone overlay from actual screen captures",
+    "description": "Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.",
+    "sections": [
+      [
+        "A readable subtitle disappears when the product card opens",
+        "A vertical product demonstration has two caption lines just above the lower edge. In the editor both are readable. On a phone the price label overlaps the second line, and expanding the product panel hides the measurement printed on the package. Moving everything up by a fixed percentage may solve one layout and cover the demonstration in another.\n\nBuild a proof from representative screenshots of the actual viewing experience. Include the collapsed card, an expanded description, the action rail and any native captions you expect viewers to use. Record the device, display scaling, language and date. Interface experiments and longer translations can move controls substantially. Treat the numbers in this example as a design exercise and replace them with observations from your own screens.\n\nUse a reference frame with four visible corner marks and a center cross. Place it in a private preview or another permitted test surface. If an interface only appears in a different shopping state, flag that state as unverified. Avoid assuming the generic editing preview includes every commerce control."
+      ],
+      [
+        "Convert screen coordinates to source pixels",
+        "Suppose the visible video starts at screen coordinate one hundred twenty on the vertical axis and spans 1600 pixels in height. The source is 1920 pixels tall. A product card beginning at screen coordinate 1320 maps to `(1320 - 120) × 1920 / 1600`, or source row 1440. Use the same calculation independently for the horizontal axis when the full frame is visible.\n\nIf the player crops the video to fill a different shape, the visible rectangle alone no longer gives the scale of the complete source. Use two known marks on each axis to solve the scale and translation. Project a third mark as a check. If the predicted position is wrong, revisit the crop and screen measurement before drawing an overlay.\n\nThe command below makes a diagnostic copy from a square pixel vertical master. It shades the bottom, right and top hazards and outlines a candidate caption rectangle. The green outline spans columns 96 through 863 and rows 1040 through 1359. Those boundaries leave room above the example product card and beside the action rail."
+      ],
+      [
+        "Test actual glyphs against the rectangle",
+        "Render the longest localized price, the widest product name and the tallest two line caption using the delivery font. Include the stroke, shadow and any animated scale overshoot. A text anchor inside the rectangle does not guarantee that every glyph fits. Scrub the first and last frames of each entrance effect as well as the fully visible hold.\n\nMeasure the remaining gap between the lowest visible pixel of the subtitle and the nearest overlay. In this example an eighty pixel gap separates the bottom of the green region from the card. A larger translated label may consume it. If simultaneous hazards leave too little space, shorten the sentence, move the demonstration or split the claim across two shots.\n\nA product name can fit perfectly and still hide an essential hand movement. Mark the visual area that proves the claim on the same frame. For a scale demonstration, keep the moving needle and its units visible. For a texture comparison, protect the moment the applicator crosses the surface."
+      ],
+      [
+        "Keep the proof out of the delivery folder",
+        "Save review copies under a directory your uploader never watches. Apply the approved subtitle positions to the clean source and render again without the diagnostic filters. Compare the proof and final at identical timecodes. Look for a different crop, missing font or line break introduced by the last export.\n\nReview the clean result at normal speed and phone size. Ask someone to read the price and unit while watching the action. If they can only do so when paused, the next adjustment is likely the reading interval or sentence length. Extra pixels alone cannot make a rushed caption legible."
+      ]
+    ],
+    "language": "bash",
+    "code": "set -eu\nmkdir -p proof\nffprobe -v error -select_streams v:0 \\\n  -show_entries stream=width,height,sample_aspect_ratio \\\n  -of default=nw=1 master.mp4\nffmpeg -hide_banner -n -i master.mp4 -map 0:v:0 -map '0:a:0?' \\\n  -vf \"scale=1080:1920,setsar=1,\\\ndrawbox=x=0:y=1440:w=1080:h=480:color=red@0.32:t=fill,\\\ndrawbox=x=888:y=0:w=192:h=1920:color=red@0.24:t=fill,\\\ndrawbox=x=0:y=0:w=1080:h=180:color=orange@0.3:t=fill,\\\ndrawbox=x=96:y=1040:w=768:h=320:color=lime:t=5\" \\\n  -c:v libx264 -crf 18 -pix_fmt yuv420p -c:a aac proof/shop-zones.mp4",
+    "checks": [
+      "Record the active picture bounds and confirm the coordinate conversion with an independent reference mark.",
+      "Check more than one screen layout and include the largest product card you can reproduce.",
+      "Inspect actual subtitle pixels, outlines and motion against both the overlay and the product demonstration.",
+      "Export the clean source separately and confirm that no diagnostic stripe or rectangle survived."
+    ],
+    "faq": [
+      [
+        "Is there a universal bottom margin for shopping videos?",
+        "The required margin depends on the visible card, device crop, text settings and viewing state. Keep a versioned set of measurements for the states you support. Retest when controls change or a campaign introduces a longer product title."
+      ],
+      [
+        "What if the expanded sheet covers most of the video?",
+        "Define which information must remain visible before expansion and repeat essential details in the appropriate product fields. Some states leave no usable caption rectangle. Document those states instead of promising continuous visibility."
+      ],
+      [
+        "Can I apply the command to landscape footage?",
+        "Reframe it first. The fixed scale in the example assumes a matching vertical aspect ratio. For a horizontal demonstration, decide which portion of the frame contains the evidence and crop or pad deliberately before measuring any screen coordinates."
+      ]
+    ],
+    "sources": [
+      [
+        "FFmpeg drawbox and scale filters",
+        "https://ffmpeg.org/ffmpeg-filters.html"
+      ],
+      [
+        "FFprobe video stream properties",
+        "https://ffmpeg.org/ffprobe.html"
+      ]
+    ],
+    "related": [
+      "youtube-shorts-0-3s-hook-retention-formula",
+      "ai-drama-commerce-pacing-cut-density-audit"
+    ]
+  },
+  {
+    "slug": "ffmpeg-detect-black-frames-silence-gaps",
+    "title": "Detect black frames and silence gaps together with FFmpeg",
+    "description": "Turn blackdetect and silencedetect logs into overlapping review intervals, then test a known bad splice without confusing a dramatic pause with missing media.",
+    "sections": [
+      [
+        "A bad splice hides between two good shots",
+        "A batch render finishes without a decoder error. During playback the speaker vanishes for a quarter of a second and the soundtrack drops out at the same edit. The source clips are intact. A common cause is an empty region between adjacent events on the editing timeline. The encoder faithfully represented that region as valid black pictures and quiet audio.\n\nMeasure three things separately. A black interval may be an intentional transition. A silent interval may be a pause under a title card. Their overlap is a useful way to prioritize inspection when the program normally contains continuous narration and picture. Keep the individual intervals as well because an accidental video dropout under uninterrupted music will never satisfy both tests.\n\nSelect a representative clean scene, a deliberate fade and a known gap. Record their expected timestamps from the edit. Start with conservative settings and compare the detector output against those observations. The same settings can behave very differently on a dark interview and a bright screen recording."
+      ],
+      [
+        "Find overlaps on a shared playback clock",
+        "Save this Python script as `gaps.py` and run `python3 gaps.py render.mp4`. It requires FFmpeg on the executable path and expects both video and audio. It explicitly maps the first of each. The null output discards the decoded media while keeping the filter diagnostics. A missing stream or decoder failure should stop the scan so an empty report cannot masquerade as a pass.\n\nHere the video detector needs at least ninety eight percent of pixels below its black threshold for a minimum interval of one tenth of a second. The pixel threshold is relative to the luma range. The audio detector uses a level of minus forty five decibels and a minimum quiet duration of fifteen hundredths of a second. Treat these as starting values for a particular review."
+      ],
+      [
+        "Create a predictable failure before trusting the scan",
+        "Generate a three second fixture with `ffmpeg -f lavfi -i testsrc2=s=320x180:r=30:d=3 -f lavfi -i sine=d=3 -vf \"drawbox=color=black:t=fill:enable='between(t,1,1.4)'\" -af \"volume=0:enable='between(t,1.1,1.6)'\" -c:v ffv1 -c:a pcm_s16le gap.mkv`. Run the script on that file. You should see one shared interval beginning near 1.1 seconds and ending near 1.4 seconds.\n\nThe exact boundary depends on video frame times and audio processing blocks. The overlap starts at the later of the two starts and finishes at the earlier end. Adding the separate durations would double count the portion where both signals are absent. Reviewing only equal start times would miss this deliberately staggered failure.\n\nRepeat the fixture with the audio mute removed. Black detection should still report the same picture gap, while the overlap list should be empty. That control tests the interpretation of the report as well as the filters."
+      ],
+      [
+        "Investigate the frames on both sides",
+        "Open the reported region with at least half a second of context on either side. Look for the outgoing and incoming edit boundaries, listen for a clipped syllable and check whether the gap exists on the master timeline. Correct the missing media or transition there. Automatically cutting every qualifying interval can remove intentional pauses and change caption timing throughout the program.\n\nFor a one frame flash at thirty frames per second, the example duration threshold is too high. Use `blackdetect=d=0` in a second scan and review short intervals separately. A final black frame can have an ambiguous end timestamp, so inspect the decoded tail directly. Test individual channels separately if a missing microphone can be hidden by a live music channel.\n\nStore the FFmpeg version, command, original interval lists and editorial decision with the export. When a later encode introduces a new gap, those records make it possible to distinguish a changed threshold from a changed timeline."
+      ]
+    ],
+    "language": "python",
+    "code": "import re, subprocess, sys\n\nproc = subprocess.run([\n    \"ffmpeg\", \"-hide_banner\", \"-nostats\", \"-xerror\", \"-i\", sys.argv[1],\n    \"-map\", \"0:v:0\", \"-map\", \"0:a:0\",\n    \"-vf\", \"blackdetect=d=0.10:pic_th=0.98:pix_th=0.10\",\n    \"-af\", \"silencedetect=n=-45dB:d=0.15\", \"-f\", \"null\", \"-\"\n], stderr=subprocess.PIPE, text=True)\nif proc.returncode:\n    sys.exit(proc.stderr[-2000:])\nnum = r\"([-+]?\\d+(?:\\.\\d+)?(?:[eE][-+]?\\d+)?)\"\ndef intervals(kind):\n    found, start = [], None\n    for edge, value in re.findall(kind + r\"_(start|end):\\s*\" + num, proc.stderr):\n        if edge == \"start\" and start is None:\n            start = float(value)\n        elif edge == \"end\" and start is not None:\n            found.append((start, float(value)))\n            start = None\n        else:\n            sys.exit(\"Unexpected detector sequence for \" + kind)\n    if start is not None:\n        sys.exit(\"Inspect open interval at EOF for \" + kind)\n    return found\n\nblack, quiet = intervals(\"black\"), intervals(\"silence\")\nprint(\"black\", black, \"quiet\", quiet)\nfor a, b in black:\n    for c, d in quiet:\n        lo, hi = max(a, c), min(b, d)\n        if hi > lo:\n            print(f\"review {lo:.3f} to {hi:.3f} ({hi-lo:.3f}s)\")",
+    "checks": [
+      "Confirm both selected streams contain the program material and reject decoder errors.",
+      "Run a staggered synthetic gap and verify the intersection against the expected edit points.",
+      "Repeat with continuous sound and preserve the isolated black interval in the report.",
+      "Inspect the last frames and short flashes separately when they matter for delivery."
+    ],
+    "faq": [
+      [
+        "Why does a dark scene trigger the detector?",
+        "The filter measures pixel brightness and area. A dark set can satisfy both thresholds while still containing meaningful detail. Compare the darkest intended shot with a true blank frame before adjusting the required area or pixel threshold."
+      ],
+      [
+        "Can I use this on an audio-free clip?",
+        "The combined script deliberately rejects a missing track. For silent deliverables, map video alone and remove the audio filter and overlap logic. Record that audio was intentionally absent so the result cannot be confused with a passed sound check."
+      ],
+      [
+        "Why did a soft noise floor hide a pause?",
+        "A room tone or dither above the chosen level keeps the signal active. Measure the quietest intended passage and set the threshold relative to that recording. Speech detection requires a different test from measuring sample amplitude."
+      ]
+    ],
+    "sources": [
+      [
+        "FFmpeg detection filters",
+        "https://ffmpeg.org/ffmpeg-filters.html"
+      ],
+      [
+        "FFmpeg mapping and null output",
+        "https://ffmpeg.org/ffmpeg.html"
+      ]
+    ],
+    "related": [
+      "automated-ffprobe-preflight-qa-pipeline",
+      "ai-drama-commerce-pacing-cut-density-audit"
+    ]
+  },
+  {
+    "slug": "youtube-shorts-loop-seam-waveform-match",
+    "title": "Match a YouTube Shorts loop seam by waveform and frame count",
+    "description": "Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.",
+    "sections": [
+      [
+        "The last frame matches and the loop still clicks",
+        "A six second Short ends on the same view of a desk where it begins. The hand is clear of the frame and the lighting matches, yet every repeat has a sharp tick. Looking closely at the audio reveals a bass note cut at a positive peak and restarted at a negative peak. Matching picture composition did nothing to address that discontinuity.\n\nChoose the duration in video frames first. At thirty frames per second, one hundred eighty frames last six seconds. At forty eight thousand audio samples per second that is exactly 288000 samples per channel. A shift of only one video frame moves the cut by sixteen hundred samples. That is a coarse adjustment when the waveform is changing hundreds of times per second.\n\nUse a source with handles before and after the desired interval. A continuous recording or a music stem you have permission to edit works well. Dialogue that starts at the first sample rarely leaves enough room for a sliding edit. In that case edit a separate ambience or music bed and preserve the spoken line on its own track."
+      ],
+      [
+        "Search for a better pair of endpoints",
+        "Export a mono analysis stem with `ffmpeg -i bed.wav -ar 48000 -ac 1 -c:a pcm_s16le analysis.wav`. Include at least seven seconds of audio. The Python script searches around a planned start half a second into the file. Every candidate contains exactly six seconds. It compares the samples just before the proposed start with the samples just before the proposed end.\n\nThose earlier samples stand in for the waveform history that would naturally precede the first sample. The score also penalizes a jump between the actual last and first samples. A low score favors similar local phase and level. It cannot recognize the correct musical downbeat, the tail of a spoken word or a change of harmony.\n\nThe output is a mono audition file containing three consecutive copies and a printed source sample index. Listen around seconds six and twelve without watching the timeline. Compare those joins with the original planned cut at sample 24000. Use headphones at a safe listening level and listen again through a small speaker."
+      ],
+      [
+        "Transfer the decision to the stereo master",
+        "Apply the selected start and exclusive end sample numbers to a stereo master already prepared at the same sample rate and timeline origin. For example, a winning start of 24120 gives an end of 312120. Use `atrim=start_sample=24120:end_sample=312120,asetpts=PTS-STARTPTS` on that audio stream. The mono analysis file is useful for auditioning the search and should stay out of the final stereo mix.\n\nListen to left and right independently. A pair of out of phase signals can cancel when summed to mono and hide a click. If the channels disagree strongly, compute the score separately for both and rank candidates by the larger error. Keep a common cut position for the stereo pair to preserve their timing relationship.\n\nIf no candidate sounds convincing, try a different musical bar or overlap a short copy of matching ambience from the source handles. A crossfade between two entire six second copies shortens their combined duration by the overlap. Account for that overlap explicitly before cutting a final cycle of exactly one hundred eighty frames."
+      ],
+      [
+        "Inspect the encoded repeat",
+        "For a moving camera, compare the last few positions with the first few. Movement should advance by one ordinary step across the seam. Repeating the identical endpoint at both edges can create a visible hesitation even when the still frames look perfect side by side.\n\nDecode the exported upload candidate back to PCM and check its length, leading silence and tail. Repeat the decoded cycle in an editor. If the original audition is smooth and the encoded version clicks, investigate padding, trimming and the player’s treatment of compressed audio. A clean local repeat establishes a reference without promising gapless behavior on every platform client."
+      ]
+    ],
+    "language": "python",
+    "code": "import array, sys, wave\n\nwith wave.open(\"analysis.wav\", \"rb\") as source:\n    if (source.getframerate(), source.getnchannels(), source.getsampwidth()) != (48000, 1, 2):\n        sys.exit(\"Expected 48 kHz mono PCM16\")\n    samples = array.array(\"h\", source.readframes(source.getnframes()))\nif sys.byteorder != \"little\":\n    samples.byteswap()\nlength, window = 6 * 48000, 192\nif len(samples) < 26400 + length:\n    sys.exit(\"Need more audio after the planned cut\")\n\ndef error(start):\n    end = start + length\n    history = sum((samples[start-i] - samples[end-i]) ** 2\n                  for i in range(1, window + 1))\n    jump = samples[end-1] - samples[start]\n    return history / window + jump ** 2\n\nstart = min(range(21600, 26401), key=error)\nprint(start, start + length, error(24000), error(start))\ncycle = samples[start:start+length]\nif sys.byteorder != \"little\":\n    cycle.byteswap()\nwith wave.open(\"audition.wav\", \"wb\") as out:\n    out.setparams((1, 2, 48000, 0, \"NONE\", \"not compressed\"))\n    out.writeframes(cycle.tobytes() * 3)",
+    "checks": [
+      "Confirm that the chosen frame count and sample count describe the same duration at the delivery rates.",
+      "Compare the suggested boundary against the original musical downbeat and listen to two consecutive joins.",
+      "Transfer the sample positions to both original channels and inspect each channel for a discontinuity.",
+      "Decode the final file, verify the last motion step and audition multiple repeats before publishing."
+    ],
+    "faq": [
+      [
+        "Is a zero crossing sufficient?",
+        "Two crossings can have opposite slopes or belong to different instruments. The signal may turn abruptly even though both samples are near zero. Compare a short surrounding window and listen to the rhythmic transition before accepting the cut."
+      ],
+      [
+        "How do I handle fractional video rates?",
+        "Use the exact rational rate when converting frame counts to sample counts. Some frame counts give fractional sample positions. Choose a compatible cycle length where possible and avoid rounding an independent duration for every repeated segment."
+      ],
+      [
+        "Why does the score favor a quiet passage?",
+        "Squared differences are small near silence even when the musical phrases do not match. Limit the search to an acceptable rhythmic window and compare candidates by ear. A quiet seam that drops the beat is still a failed edit."
+      ]
+    ],
+    "sources": [
+      [
+        "FFmpeg audio trimming filters",
+        "https://ffmpeg.org/ffmpeg-filters.html"
+      ],
+      [
+        "Python PCM wave files",
+        "https://docs.python.org/3/library/wave.html"
+      ]
+    ],
+    "related": [
+      "ffmpeg-loudnorm-14-lufs-shorts-tiktok",
+      "youtube-shorts-0-3s-hook-retention-formula"
+    ]
+  },
+  {
+    "slug": "batch-burn-word-level-srt-subtitles-ffmpeg",
+    "title": "Batch burn word-level SRT subtitles with FFmpeg and libass",
+    "description": "Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.",
+    "sections": [
+      [
+        "Why the right words appear on the wrong clip",
+        "An editor exports a folder of vertical videos and another folder of word timestamps. A shell loop sorts both lists and pairs them by position. One missing translation shifts every later subtitle file onto the next video. FFmpeg returns success because both inputs are valid. The first reliable fix is to make the pairing rule explicit and abort the batch before rendering any ambiguous pair.\n\nThis example requires one UTF-8 SRT file beside every lowercase MP4 with exactly the same stem. The video already has its delivery dimensions and a zero based timeline. Each cue contains a word or a short phrase with its own start and end. The script burns the supplied intervals as written. It cannot recover word timing from an ordinary sentence subtitle.\n\nCheck that your build lists the `subtitles` filter with `ffmpeg -hide_banner -filters`. That filter uses libass. If it is missing, install a build with that support before debugging paths or fonts. Confirm the chosen typeface covers every language in the batch on the rendering machine."
+      ],
+      [
+        "Validate the cue sequence and isolate filter paths",
+        "Put inputs in `incoming` and save this Python script beside that directory. Run it from the parent directory. It accepts a deliberately narrow SRT format with numeric indices and comma separated milliseconds. The parser rejects empty bodies, malformed timestamps, reversed intervals and overlapping cues. It also stops on an unmatched subtitle or an existing output to avoid silently overwriting prior work.\n\nPassing a list of arguments to the subprocess avoids shell interpolation. Filter expressions still have their own escaping rules, so the script copies each subtitle into a temporary working directory under a constant filename. The video and output paths are absolute arguments outside the filter expression. A filename like `Chef's demo 2.mp4` never enters the filter parser.\n\nThe example assumes one writer per output folder. Each encode goes into a temporary file on the same filesystem and is renamed after FFmpeg succeeds. A failed encode can leave earlier completed outputs in place. Move verified results to a separate archive before retrying the unfinished subset."
+      ],
+      [
+        "Check what a word means on the frame grid",
+        "A timestamp can describe a ten millisecond cue even when no delivered frame falls inside it. At thirty frames per second, adjacent frames are about thirty three milliseconds apart. A short cue may appear on one frame or disappear completely depending on its phase. Inspect the rendered sequence one frame at a time around rapid speech and punctuation.\n\nDo not blindly extend every short word. Extending a cue past the next start creates collisions and can push later words into another line. Merge tightly spaced words into a readable phrase while keeping the first start and final end. Listen to the voice at normal speed and check whether the grouped phrase still follows the speaker.\n\nFor an effect where an entire line stays visible and one active word changes color, use an ASS karaoke authoring workflow with explicit syllable durations. Independent SRT cues replace each other. They contain no durable description of a highlighted word inside a persistent line."
+      ],
+      [
+        "Verify the output after a font or layout change",
+        "Choose one fixture with a long word, one with punctuation and one with a non-Latin script. Render them on the actual production host. Compare line breaks, missing glyphs, the baseline and the gap above any product controls. A successful process exit can still hide a fallback font that changes the text width.\n\nReview the first spoken word and the final word near the cut. A subtitle beginning after the last video frame is syntactically valid and never visible. For long batches, compare the last cue time with the video duration from FFprobe and flag obvious overruns before dispatch. Keep the source captions for accessibility and later corrections."
+      ]
+    ],
+    "language": "python",
+    "code": "from pathlib import Path\nimport re, subprocess, tempfile\n\ndef millis(s):\n    m = re.fullmatch(r\"(\\d{2}):([0-5]\\d):([0-5]\\d),(\\d{3})\", s)\n    if not m:\n        raise ValueError(s)\n    h, minute, sec, ms = map(int, m.groups())\n    return ((h * 60 + minute) * 60 + sec) * 1000 + ms\n\nsrc = Path(\"incoming\").resolve()\nout = Path(\"burned\").resolve()\nout.mkdir(exist_ok=True)\nvideos = sorted(src.glob(\"*.mp4\"))\nif not videos or {v.with_suffix(\".srt\") for v in videos} != set(src.glob(\"*.srt\")):\n    raise SystemExit(\"Expected one matching SRT per MP4\")\njobs = []\nfor video in videos:\n    text = video.with_suffix(\".srt\").read_text(encoding=\"utf-8-sig\")\n    previous = 0\n    for block in re.split(r\"\\n[ \\t]*\\n+\", text.strip()):\n        index, timing, body = block.split(\"\\n\", 2)\n        a, b = map(millis, timing.split(\" --> \"))\n        if not index.isdigit() or not body.strip() or a < previous or b <= a:\n            raise ValueError((video.name, timing))\n        previous = b\n    final = out / video.name\n    if final.exists():\n        raise FileExistsError(final)\n    jobs.append((video, text, final))\n\nfor video, text, final in jobs:\n    with tempfile.TemporaryDirectory(dir=out) as work:\n        temp = Path(work)\n        (temp / \"words.srt\").write_text(text, encoding=\"utf-8\")\n        subprocess.run([\n            \"ffmpeg\", \"-v\", \"error\", \"-n\", \"-i\", str(video),\n            \"-map\", \"0:v:0\", \"-map\", \"0:a:0?\", \"-vf\",\n            \"subtitles=words.srt:force_style='FontSize=18,Outline=2,MarginV=36'\",\n            \"-c:v\", \"libx264\", \"-crf\", \"18\", \"-pix_fmt\", \"yuv420p\",\n            \"-c:a\", \"aac\", \"result.mp4\"\n        ], cwd=work, check=True)\n        (temp / \"result.mp4\").rename(final)",
+    "checks": [
+      "Confirm one matching subtitle per input and test an apostrophe and spaces in a filename.",
+      "Add an overlapping cue to the final input and verify that validation stops before the first encode.",
+      "Inspect very short cues against actual frame times and group words where readability suffers.",
+      "Check representative glyphs, the first and last spoken word and the clean output directory before delivery."
+    ],
+    "faq": [
+      [
+        "Why is the subtitle visible twice?",
+        "The input may already have burned text or the player may display a sidecar automatically. Open the output in a separate folder with external subtitles disabled and inspect a decoded frame. Existing burned pixels require the original clean video."
+      ],
+      [
+        "Can I copy the video stream to save time?",
+        "Drawing text changes decoded pixels, so the filtered video must be encoded again. An unchanged compatible audio stream can often be copied. The example encodes audio for predictable MP4 compatibility across a mixed source folder."
+      ],
+      [
+        "Why are captions consistently early?",
+        "Check whether the transcription service received audio with leading silence removed. Compare the first and last visible words with the waveform. A constant offset can be corrected in the timestamps, while increasing drift requires a separate clock investigation."
+      ]
+    ],
+    "sources": [
+      [
+        "FFmpeg subtitle rendering",
+        "https://ffmpeg.org/ffmpeg-filters.html"
+      ],
+      [
+        "Python subprocess argument handling",
+        "https://docs.python.org/3/library/subprocess.html"
+      ]
+    ],
+    "related": [
+      "automated-ffprobe-preflight-qa-pipeline",
+      "short-video-cfr-gop-color-space-bt709-export"
+    ]
+  },
+  {
+    "slug": "faceless-map-animation-ken-burns-ffmpeg",
+    "title": "Animate a map with FFmpeg zoompan without jitter or a stretched coastline",
+    "description": "Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.",
+    "sections": [
+      [
+        "A smooth camera path begins with the right map crop",
+        "A narrator describes a crossing between two towns. The editor places a wide map inside a vertical canvas and animates a zoom toward the destination. The coastline looks stretched, the town name slides under the caption and the final frames appear to shake. These are separate errors in aspect ratio, framing and pixel sampling.\n\nStart with a map you own or have permission to reproduce. Check attribution requirements and keep the required credit visible in the final composition. Use a static high resolution export with readable labels and a known projection. A visual pan across an image does not calculate geographic distance or a travel route. Use a geographic tool upstream if those quantities matter to the narration.\n\nChoose the opening view before deciding on the zoom. For the example, export a portrait PNG that already contains both towns and the relevant river. Its dimensions are 2160 by 3840, exactly twice the output size on each axis. Do not squeeze a wide screenshot into this rectangle. Crop in the map editor or render a fresh portrait view at the intended scale."
+      ],
+      [
+        "Calculate the destination rectangle",
+        "At zoom one the camera shows the entire prepared map. At zoom 1.5 the visible width is 1440 source pixels and the visible height is 2560. That leaves 720 horizontal pixels and 1280 vertical pixels of possible travel. The example places the crop origin seventy percent across that spare width and forty percent down the spare height.\n\nThe resulting final origin is approximately column 504 and row 512. The camera sees the region from there to column 1944 and row 3072, excluding the far edge. A destination at source coordinate 1500 by 1800 should land near output coordinate 747 by 966. Calculate that point by subtracting the crop origin and multiplying by the output dimension divided by the visible source dimension.\n\nThe filter below uses the output frame number to drive a cosine ease. Frame zero starts at the wide view and frame 179 reaches the target. There are exactly 180 output frames. Supply a single still image without an input loop because the filter produces the entire move from that one frame."
+      ],
+      [
+        "Diagnose stepping and label shimmer",
+        "The zoom expression changes continuously, but the crop ultimately lands on a pixel grid. Small movements can round to the same position for several frames and then jump. The example performs the move on a larger working image and uses a full resolution chroma format before converting to the final delivery format. Compare it with a version at native input resolution if memory is limited.\n\nInspect diagonal rivers, thin roads and small type at normal speed. Shimmer often comes from fine detail passing through different resampling phases. Increase the source line weight, reduce label density or render a simpler base map. Enlarging an already blurry screenshot cannot recover missing place names.\n\nKeep fixed narration captions and attribution in an output space overlay after the camera move. Labels that should travel with the landscape belong in the source image or in a separate layer transformed by the same crop. Mixing the two coordinate systems is a common reason a marker slowly drifts away from its town."
+      ],
+      [
+        "Time the move against the spoken explanation",
+        "Read the narration with the animation at normal speed. The departure point should remain identifiable when the viewer hears its name. The destination should be readable before the camera settles. If the viewer must search for the endpoint, consider holding the final framing or simplifying the landmark labels before increasing the zoom.\n\nExtract the first, middle and last frames and compare their map positions against the intended crop. Inspect the last few frames separately for repeated motion or a sudden stop. A six second animation may need a slightly earlier arrival so the final destination has enough reading time. Reserve that hold explicitly in the frame budget instead of adding an accidental extra cycle."
+      ]
+    ],
+    "language": "bash",
+    "code": "set -eu\nsize=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height \\\n  -of csv=s=x:p=0 map.png)\ntest \"$size\" = 2160x3840 || { echo \"Prepare a 2160x3840 map\"; exit 1; }\nffmpeg -hide_banner -n -i map.png \\\n  -vf \"scale=4320:7680:flags=lanczos,format=yuv444p,\\\nzoompan=z='1+0.25*(1-cos(PI*on/179))':x='(iw-iw/zoom)*0.70':\\\ny='(ih-ih/zoom)*0.40':d=180:s=1080x1920:fps=30,setsar=1,format=yuv420p\" \\\n  -frames:v 180 -an -c:v libx264 -crf 18 -movflags +faststart move.mp4\nffprobe -v error -count_frames -select_streams v:0 \\\n  -show_entries stream=width,height,nb_read_frames,duration -of json move.mp4\nffmpeg -v error -n -i move.mp4 -vf \"select='eq(n,0)+eq(n,90)+eq(n,179)'\" \\\n  -fps_mode vfr check-%02d.png",
+    "checks": [
+      "Verify the source aspect ratio and permission to reproduce the map and its attribution.",
+      "Calculate the destination crop and predict where one recognizable landmark should appear in output pixels.",
+      "Decode the full output and check for one hundred eighty frames, square pixels and a six second duration.",
+      "Compare three extracted frames and watch the thinnest lines and labels during normal playback."
+    ],
+    "faq": [
+      [
+        "Why does my move keep restarting?",
+        "A looped image input feeds additional still frames into the filter. Each input frame can generate a complete animation when duration is set to 180. Use one source frame for one move and cap the output explicitly."
+      ],
+      [
+        "Can I point the camera at a latitude and longitude?",
+        "The filter works in image coordinates. Project geographic coordinates into the original map’s pixel space using its actual bounds and projection first. Check several known points because a simple linear latitude conversion can introduce substantial errors."
+      ],
+      [
+        "What if the final label hits the edge?",
+        "Compute the entire label rectangle at the final zoom. Move the crop origin within its legal range or reduce the zoom until the text fits with room for delivery controls. Protect any nearby river or boundary needed to interpret the name."
+      ]
+    ],
+    "sources": [
+      [
+        "FFmpeg zoompan and scale",
+        "https://ffmpeg.org/ffmpeg-filters.html"
+      ],
+      [
+        "FFmpeg image sequence formats",
+        "https://ffmpeg.org/ffmpeg-formats.html"
+      ]
+    ],
+    "related": [
+      "short-video-cfr-gop-color-space-bt709-export",
+      "ai-drama-commerce-pacing-cut-density-audit"
+    ]
   }
 ]

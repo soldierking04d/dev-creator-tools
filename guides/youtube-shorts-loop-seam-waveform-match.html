@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Match a YouTube Shorts loop seam by waveform and frame count | StackCheck</title>
+<meta name="description" content="Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.html">
+<link rel="alternate" type="text/markdown" href="youtube-shorts-loop-seam-waveform-match.md">
+<meta property="og:title" content="Match a YouTube Shorts loop seam by waveform and frame count">
+<meta property="og:description" content="Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Match a YouTube Shorts loop seam by waveform and frame count",
+  "description": "Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg-filters.html",
+    "https://docs.python.org/3/library/wave.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is a zero crossing sufficient?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Two crossings can have opposite slopes or belong to different instruments. The signal may turn abruptly even though both samples are near zero. Compare a short surrounding window and listen to the rhythmic transition before accepting the cut."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How do I handle fractional video rates?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Use the exact rational rate when converting frame counts to sample counts. Some frame counts give fractional sample positions. Choose a compatible cycle length where possible and avoid rounding an independent duration for every repeated segment."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does the score favor a quiet passage?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Squared differences are small near silence even when the musical phrases do not match. Limit the search to an acceptable rhythmic window and compare candidates by ear. A quiet seam that drops the beat is still a failed edit."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Match a YouTube Shorts loop seam by waveform and frame count</h1><p class="lead">Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>The last frame matches and the loop still clicks</h2>
+<p>A six second Short ends on the same view of a desk where it begins. The hand is clear of the frame and the lighting matches, yet every repeat has a sharp tick. Looking closely at the audio reveals a bass note cut at a positive peak and restarted at a negative peak. Matching picture composition did nothing to address that discontinuity.</p>
+<p>Choose the duration in video frames first. At thirty frames per second, one hundred eighty frames last six seconds. At forty eight thousand audio samples per second that is exactly 288000 samples per channel. A shift of only one video frame moves the cut by sixteen hundred samples. That is a coarse adjustment when the waveform is changing hundreds of times per second.</p>
+<p>Use a source with handles before and after the desired interval. A continuous recording or a music stem you have permission to edit works well. Dialogue that starts at the first sample rarely leaves enough room for a sliding edit. In that case edit a separate ambience or music bed and preserve the spoken line on its own track.</p>
+<h2>Search for a better pair of endpoints</h2>
+<p>Export a mono analysis stem with <code>ffmpeg -i bed.wav -ar 48000 -ac 1 -c:a pcm_s16le analysis.wav</code>. Include at least seven seconds of audio. The Python script searches around a planned start half a second into the file. Every candidate contains exactly six seconds. It compares the samples just before the proposed start with the samples just before the proposed end.</p>
+<p>Those earlier samples stand in for the waveform history that would naturally precede the first sample. The score also penalizes a jump between the actual last and first samples. A low score favors similar local phase and level. It cannot recognize the correct musical downbeat, the tail of a spoken word or a change of harmony.</p>
+<p>The output is a mono audition file containing three consecutive copies and a printed source sample index. Listen around seconds six and twelve without watching the timeline. Compare those joins with the original planned cut at sample 24000. Use headphones at a safe listening level and listen again through a small speaker.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">import array, sys, wave
+
+with wave.open(&quot;analysis.wav&quot;, &quot;rb&quot;) as source:
+    if (source.getframerate(), source.getnchannels(), source.getsampwidth()) != (48000, 1, 2):
+        sys.exit(&quot;Expected 48 kHz mono PCM16&quot;)
+    samples = array.array(&quot;h&quot;, source.readframes(source.getnframes()))
+if sys.byteorder != &quot;little&quot;:
+    samples.byteswap()
+length, window = 6 * 48000, 192
+if len(samples) &lt; 26400 + length:
+    sys.exit(&quot;Need more audio after the planned cut&quot;)
+
+def error(start):
+    end = start + length
+    history = sum((samples[start-i] - samples[end-i]) ** 2
+                  for i in range(1, window + 1))
+    jump = samples[end-1] - samples[start]
+    return history / window + jump ** 2
+
+start = min(range(21600, 26401), key=error)
+print(start, start + length, error(24000), error(start))
+cycle = samples[start:start+length]
+if sys.byteorder != &quot;little&quot;:
+    cycle.byteswap()
+with wave.open(&quot;audition.wav&quot;, &quot;wb&quot;) as out:
+    out.setparams((1, 2, 48000, 0, &quot;NONE&quot;, &quot;not compressed&quot;))
+    out.writeframes(cycle.tobytes() * 3)</code></pre></div>
+<h2>Transfer the decision to the stereo master</h2>
+<p>Apply the selected start and exclusive end sample numbers to a stereo master already prepared at the same sample rate and timeline origin. For example, a winning start of 24120 gives an end of 312120. Use <code>atrim=start_sample=24120:end_sample=312120,asetpts=PTS-STARTPTS</code> on that audio stream. The mono analysis file is useful for auditioning the search and should stay out of the final stereo mix.</p>
+<p>Listen to left and right independently. A pair of out of phase signals can cancel when summed to mono and hide a click. If the channels disagree strongly, compute the score separately for both and rank candidates by the larger error. Keep a common cut position for the stereo pair to preserve their timing relationship.</p>
+<p>If no candidate sounds convincing, try a different musical bar or overlap a short copy of matching ambience from the source handles. A crossfade between two entire six second copies shortens their combined duration by the overlap. Account for that overlap explicitly before cutting a final cycle of exactly one hundred eighty frames.</p>
+<h2>Inspect the encoded repeat</h2>
+<p>For a moving camera, compare the last few positions with the first few. Movement should advance by one ordinary step across the seam. Repeating the identical endpoint at both edges can create a visible hesitation even when the still frames look perfect side by side.</p>
+<p>Decode the exported upload candidate back to PCM and check its length, leading silence and tail. Repeat the decoded cycle in an editor. If the original audition is smooth and the encoded version clicks, investigate padding, trimming and the player’s treatment of compressed audio. A clean local repeat establishes a reference without promising gapless behavior on every platform client.</p>
+<h2>Verification checklist</h2><ul>
+<li>Confirm that the chosen frame count and sample count describe the same duration at the delivery rates.</li>
+<li>Compare the suggested boundary against the original musical downbeat and listen to two consecutive joins.</li>
+<li>Transfer the sample positions to both original channels and inspect each channel for a discontinuity.</li>
+<li>Decode the final file, verify the last motion step and audition multiple repeats before publishing.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=youtube-shorts-loop-seam-waveform-match">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Is a zero crossing sufficient?</h3><p>Two crossings can have opposite slopes or belong to different instruments. The signal may turn abruptly even though both samples are near zero. Compare a short surrounding window and listen to the rhythmic transition before accepting the cut.</p>
+<h3>How do I handle fractional video rates?</h3><p>Use the exact rational rate when converting frame counts to sample counts. Some frame counts give fractional sample positions. Choose a compatible cycle length where possible and avoid rounding an independent duration for every repeated segment.</p>
+<h3>Why does the score favor a quiet passage?</h3><p>Squared differences are small near silence even when the musical phrases do not match. Limit the search to an acceptable rhythmic window and compare candidates by ear. A quiet seam that drops the beat is still a failed edit.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg audio trimming filters</a></li>
+<li><a href="https://docs.python.org/3/library/wave.html">Python PCM wave files</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="ffmpeg-loudnorm-14-lufs-shorts-tiktok.html">Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS</a></li>
+<li><a href="youtube-shorts-0-3s-hook-retention-formula.html">How to test the first three seconds of a YouTube Short</a></li>
+<li><a href="ffmpeg-detect-black-frames-silence-gaps.html">Detect black frames and silence gaps together with FFmpeg</a></li>
+<li><a href="batch-burn-word-level-srt-subtitles-ffmpeg.html">Batch burn word-level SRT subtitles with FFmpeg and libass</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

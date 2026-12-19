@@ -58,7 +58,7 @@ Finish by removing duplicate build instructions from old contributor notes or li
 - Inspect any override or local file that changes which instructions are selected without copying its private contents.
 - Regenerate the catalog twice and confirm that translated forms survive a clean build and a fresh session.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=agents-md-codex-claude-shared-config)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=agents-md-codex-claude-shared-config)
 
 ## Frequently asked questions
 
@@ -79,3 +79,9 @@ Put a short-lived exception in the specific task or a dated release document wit
 - [OpenAI guidance for AGENTS.md](https://developers.openai.com/codex/guides/agents-md/)
 
 - [Claude Code project instructions and imports](https://code.claude.com/docs/en/memory)
+
+## Related guides
+
+- [Codex CLI noninteractive CI recipes for dependable JSON reviews](https://soldierking04d.github.io/dev-creator-tools/guides/codex-cli-noninteractive-ci-recipes.md)
+- [Stateless agents with a write-ahead work log](https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.md)
+- [Use a 3 KB handoff to reduce context drift](https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.md)

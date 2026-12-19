@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Detect zombie subscriptions after missed or reordered webhooks | StackCheck</title>
+<meta name="description" content="Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.html">
+<link rel="alternate" type="text/markdown" href="detect-zombie-subscriptions-webhook-drift.md">
+<meta property="og:title" content="Detect zombie subscriptions after missed or reordered webhooks">
+<meta property="og:description" content="Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Detect zombie subscriptions after missed or reordered webhooks",
+  "description": "Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Payments & AI-credit billing",
+  "citation": [
+    "https://docs.stripe.com/api/subscriptions/list",
+    "https://docs.stripe.com/webhooks"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I revoke everything missing from the export?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A missing row can result from pagination failure, a status filter, an account migration or a mapping error. Retrieve the individual object in the correct account and check alternative grants before considering a revocation."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "How should a grace period appear in the audit?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Persist the effective cutoff and policy version alongside the grant. Compare the audit time with that cutoff in a consistent time zone. A past due subscription still inside an approved grace period is an expected exception."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if all webhook deliveries show success?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A successful response can mean that the endpoint accepted an event while a downstream worker later failed. Trace the event through durable storage, processing attempts, grant updates and cache invalidation. Compare the final authorization decision with the provider record."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
+<h1>Detect zombie subscriptions after missed or reordered webhooks</h1><p class="lead">Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.</p>
+<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<h2>One customer keeps access and another loses it</h2>
+<p>Support receives two tickets on the same morning. A former customer can still export reports after cancellation. A paying customer receives an upgrade prompt on every page. Replaying the latest webhook for each account might repair those records while leaving the rest of the affected cohort invisible. A useful audit compares the actual access decision with an independent source of billing state.</p>
+<p>Define the unit of comparison carefully. A subscription ID belongs to a provider account and a mode. A customer can own several subscriptions and a workspace can receive access through a contract outside the provider. Compare individual subscription grants first. Recompute the combined workspace entitlement only after inspecting every eligible grant.</p>
+<p>This walkthrough assumes a narrow plan where active and trialing subscriptions grant access and canceled or unpaid subscriptions do not. Past due, paused, incomplete and other states require a separate policy review. A subscription scheduled to cancel at period end can remain active until the effective cutoff. A cancellation request alone should never be treated as proof that the cutoff has passed.</p>
+<h2>Build a snapshot with a completeness record</h2>
+<p>Fetch the intended account and mode using the provider’s pagination mechanism. Stripe’s subscription list excludes canceled subscriptions by default. Request the status coverage you need, such as <code>status=all</code>, and keep the run incomplete until every page succeeds. Record the run start, finish, cursor history and a row count. Mark a failed page or an interrupted export as incomplete.</p>
+<p>The fixture below represents one completed run with a fixed start time. It compares a local table of individual grants to a staged provider snapshot. The join includes the provider account and mode even in this small example. In a real database include a run identifier in staging so overlapping collectors cannot mix different snapshots.</p>
+<p>The cases deliberately separate an absent row from a confirmed status conflict. A subscription present only at the provider may indicate a failed provisioning job. A grant present only locally can be a stale mapping, an omitted page or a migrated account. Neither observation alone establishes what the workspace should be allowed to do.</p>
+<div class="snippet"><div class="row"><strong>sql</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">WITH run(complete, started) AS (
+  VALUES (true, TIMESTAMPTZ &#x27;2026-07-01 12:00:00+00&#x27;)
+), grants(acct, live, sub, enabled, changed) AS (
+  SELECT &#x27;shop&#x27;, false, id, flag,
+         TIMESTAMPTZ &#x27;2026-07-01 12:00:00+00&#x27; + delta * interval &#x27;1 minute&#x27;
+  FROM (VALUES (&#x27;a&#x27;,true,-5),(&#x27;b&#x27;,false,-5),(&#x27;c&#x27;,true,-5),
+               (&#x27;d&#x27;,true,1),(&#x27;e&#x27;,true,-5)) v(id,flag,delta)
+), remote(acct, live, sub, status) AS (
+  SELECT &#x27;shop&#x27;, false, id, state
+  FROM (VALUES (&#x27;a&#x27;,&#x27;canceled&#x27;),(&#x27;b&#x27;,&#x27;active&#x27;),(&#x27;d&#x27;,&#x27;canceled&#x27;),
+               (&#x27;e&#x27;,&#x27;trialing&#x27;),(&#x27;f&#x27;,&#x27;active&#x27;)) v(id,state)
+), audit AS (
+  SELECT acct, live, sub, g.enabled, r.status,
+    CASE
+      WHEN g.changed &gt;= started THEN &#x27;recheck recent change&#x27;
+      WHEN r.sub IS NULL AND NOT complete THEN &#x27;incomplete scan&#x27;
+      WHEN r.sub IS NULL THEN &#x27;absent from snapshot&#x27;
+      WHEN g.sub IS NULL THEN &#x27;missing local mapping&#x27;
+      WHEN r.status IN (&#x27;canceled&#x27;,&#x27;unpaid&#x27;) AND g.enabled THEN &#x27;stale grant&#x27;
+      WHEN r.status IN (&#x27;active&#x27;,&#x27;trialing&#x27;) AND NOT g.enabled THEN &#x27;missing grant&#x27;
+      WHEN r.status NOT IN (&#x27;canceled&#x27;,&#x27;unpaid&#x27;,&#x27;active&#x27;,&#x27;trialing&#x27;) THEN &#x27;policy review&#x27;
+    END AS reason
+  FROM grants g FULL JOIN remote r USING (acct,live,sub)
+  CROSS JOIN run
+)
+SELECT * FROM audit WHERE reason IS NOT NULL ORDER BY sub;</code></pre></div>
+<h2>Read the exception list before making changes</h2>
+<p>The example should produce a stale grant, a missing grant, a local record absent from the scan, a provider record without a local mapping and one recent change. The matching trial should disappear from the result. Flip the completeness flag to false and verify that the missing remote record becomes an incomplete scan warning.</p>
+<p>The recent change is particularly important. A provider scan can span several minutes and its pages do not necessarily describe one instant. A webhook processed locally after the scan started may be newer than the corresponding staged row. Recheck those objects directly and compare their current state before deciding whether a repair is still needed.</p>
+<p>For each confirmed mismatch, retrieve the current provider record, read the local version and compute the expected grant using the same versioned policy as the application. Submit a repair that succeeds only if the local version still matches. A concurrent webhook should invalidate the proposed update and trigger another comparison.</p>
+<h2>Make a recurring audit useful to support</h2>
+<p>Log the original grant, observed provider status, effective date, policy version and resulting decision. Keep a separate count for unresolved identities so a broken importer cannot appear to improve drift merely by losing records. Track the time from a confirmed discrepancy to a verified repair and distinguish lost access from excess access.</p>
+<p>Start in report only mode and compare a sample of cases against support history. Verify a repaired subscription through the actual authorization path, including session caches and feature flags. A corrected database row may take time to reach a cached workspace decision. If many mismatches share one event type or deployment window, inspect delivery failures and consumer acknowledgements before replaying the backlog.</p>
+<h2>Verification checklist</h2><ul>
+<li>Confirm the provider account, mode, pagination completion and inclusion of canceled subscriptions.</li>
+<li>Test matching grants, both directions of drift, unknown mappings and a local change during collection.</li>
+<li>Simulate an interrupted scan and prohibit automated repairs based on missing rows from that run.</li>
+<li>Recheck current provider state and local version before a repair, then verify access through the application.</li>
+</ul>
+<aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=detect-zombie-subscriptions-webhook-drift">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I revoke everything missing from the export?</h3><p>A missing row can result from pagination failure, a status filter, an account migration or a mapping error. Retrieve the individual object in the correct account and check alternative grants before considering a revocation.</p>
+<h3>How should a grace period appear in the audit?</h3><p>Persist the effective cutoff and policy version alongside the grant. Compare the audit time with that cutoff in a consistent time zone. A past due subscription still inside an approved grace period is an expected exception.</p>
+<h3>What if all webhook deliveries show success?</h3><p>A successful response can mean that the endpoint accepted an event while a downstream worker later failed. Trace the event through durable storage, processing attempts, grant updates and cache invalidation. Compare the final authorization decision with the provider record.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://docs.stripe.com/api/subscriptions/list">Stripe subscription list filters</a></li>
+<li><a href="https://docs.stripe.com/webhooks">Stripe webhook delivery behavior</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="handle-out-of-order-stripe-webhooks.html">Handle out-of-order Stripe webhooks without rolling back access</a></li>
+<li><a href="audit-silent-revenue-leakage-saas-queries.html">SQL queries to audit silent SaaS revenue leakage</a></li>
+<li><a href="idempotency-key-expiration-cleanup-sql.html">Expire idempotency keys in PostgreSQL without reopening old payments</a></li>
+<li><a href="multi-currency-cents-rounding-ledger-sql.html">Allocate rounding cents in a multi-currency PostgreSQL ledger</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

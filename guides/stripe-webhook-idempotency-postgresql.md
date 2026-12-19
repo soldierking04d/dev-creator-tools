@@ -77,7 +77,7 @@ Track the age of the oldest unresolved eligible invoice alongside duplicate rece
 - Change only the event reference and repeat the worker operation. Expect two receipts and exactly 400 exports in total.
 - Interrupt processing after the receipt commit. Verify that a restarted worker discovers the pending invoice without another webhook delivery.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=stripe-webhook-idempotency-postgresql)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stripe-webhook-idempotency-postgresql)
 
 ## Frequently asked questions
 
@@ -98,3 +98,9 @@ Two qualifying invoices create two awards under this policy. If the contract cap
 - [Stripe webhook delivery and duplicate handling](https://docs.stripe.com/webhooks)
 
 - [PostgreSQL INSERT and ON CONFLICT](https://www.postgresql.org/docs/current/sql-insert.html)
+
+## Related guides
+
+- [Expire idempotency keys in PostgreSQL without reopening old payments](https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.md)
+- [Fix concurrent auto top-ups in a prepaid AI API wallet](https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.md)
+- [A double-entry ledger schema for PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.md)

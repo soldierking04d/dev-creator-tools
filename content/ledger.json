@@ -442,5 +442,371 @@
       ]
     ],
     "language": "sql"
+  },
+  {
+    "slug": "postgresql-advisory-locks-vs-select-for-update",
+    "title": "PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing",
+    "description": "Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.",
+    "sections": [
+      [
+        "Two workers both lock an empty result",
+        "A billing job opens a transaction and selects the current invoice for an account with `FOR UPDATE`. It finds nothing, calculates the charges and inserts a draft. A second worker runs the same query during the calculation. It also finds nothing. Both workers believe they own the right to create the first invoice for that month.\n\nThe query locked every matching row. There were zero such rows. Under the usual Read Committed isolation level, a row lock on an empty result does not reserve a future key. A unique constraint on the business identity is the last line of defense. Coordination is useful when duplicate preparation is expensive or when several related writes must observe the same decision.\n\nWrite the identity down before choosing a lock. Here one invoice belongs to an account and the first calendar day of a billing month. This simplified example assumes a single currency and billing contract per account. A service with separate contracts or currencies must include those dimensions wherever the business identity is enforced."
+      ],
+      [
+        "Run the same transaction in two connections",
+        "Use an empty scratch database and two independent sessions. Run the setup once in session A and commit it before starting either experiment. The first transaction demonstrates a lock on an existing parent account. Pause before the insert, then run the transaction in session B. A short lock timeout makes contention visible without leaving a second terminal hanging indefinitely.\n\nThe alternative transaction coordinates on an application chosen pair of integers. Both sessions must use the same convention for the same work. The first integer reserves a namespace for this operation and the second identifies the account. This deliberately serializes all months for one account. It does not lock an account row or prevent a writer that ignores the convention."
+      ],
+      [
+        "Choose the smallest resource that really exists",
+        "Prefer the parent row when every invoice belongs to a durable account and the transaction must read its billing settings consistently. Check the returned row count before proceeding. A deleted account produces the same empty result problem as a missing invoice. The foreign key in the example also prevents a draft from referencing an absent parent.\n\nAn advisory lock is useful for work with no natural existing row or for a coordination rule spanning multiple tables. Use a documented key mapping that fits PostgreSQL’s supported integer signatures. A lossy hash can serialize unrelated accounts. An inconsistent mapping can let two workers enter the same critical section. Treat key changes as a migration that must cover mixed application versions.\n\nAt Read Committed, perform the dependent read in a separate statement after acquiring the lock so it can see a previous holder’s commit. A statement that both waits and reads may use a snapshot taken before the wait. Under stronger isolation levels, plan for serialization failures and retry the whole transaction with a bounded policy."
+      ],
+      [
+        "Interpret a timeout and a conflict differently",
+        "If session B exceeds its lock timeout, roll back the failed transaction before retrying. If A commits and B subsequently acquires the lock, the second insert should return no row for the existing month. The application must interpret that result as already present and load the existing identifier. Never send a second invoice just because the SQL statement completed successfully.\n\nRepeat the exercise without either explicit lock while keeping the unique key. A competing insert can still wait for the first writer to finish. After commit, the constraint prevents duplicate rows. For a single cheap insert this may be the simplest adequate design.\n\nWhen one job touches multiple accounts, acquire locks in consistent account order. Keep external calls outside the transaction and record durable work for a later dispatcher. A transaction scoped advisory lock releases at transaction end, which makes it easier to reason about with pooled connections than a session lock that survives a commit."
+      ]
+    ],
+    "language": "sql",
+    "code": "-- Setup once, in autocommit mode.\nCREATE TABLE demo_account (id integer PRIMARY KEY);\nCREATE TABLE demo_invoice (\n  account_id integer REFERENCES demo_account,\n  month_start date NOT NULL CHECK (extract(day FROM month_start) = 1),\n  PRIMARY KEY (account_id, month_start)\n);\nINSERT INTO demo_account VALUES (42);\n\n-- Experiment A. Run in each session, pausing the first after SELECT.\nBEGIN;\nSET LOCAL lock_timeout = '2s';\nSELECT id FROM demo_account WHERE id = 42 FOR UPDATE;\nINSERT INTO demo_invoice VALUES (42, DATE '2026-03-01')\nON CONFLICT DO NOTHING RETURNING *;\nCOMMIT;\n\n-- Experiment B. Both workers use this version for April.\nBEGIN;\nSET LOCAL lock_timeout = '2s';\nSELECT pg_advisory_xact_lock(701, 42);\nINSERT INTO demo_invoice VALUES (42, DATE '2026-04-01')\nON CONFLICT DO NOTHING RETURNING *;\nCOMMIT;\n\nSELECT * FROM demo_invoice ORDER BY month_start;",
+    "checks": [
+      "Reproduce the empty child lookup in two sessions before adding a stable lock target.",
+      "Verify that a competing worker waits or times out and can retry after rolling back.",
+      "Check that a repeated insert returns zero rows and that each account and month has only one draft.",
+      "Test a writer that skips the coordination step and confirm the business key still prevents duplicates."
+    ],
+    "faq": [
+      [
+        "Can I use SKIP LOCKED to create missing invoices?",
+        "Skipping locked rows is useful when workers can choose another queued job. It cannot distinguish an absent invoice from a busy invoice in a lookup that returns nothing. Preserve uniqueness and use a separate queue if distributing work."
+      ],
+      [
+        "Does a transaction lock work in autocommit mode?",
+        "The acquisition statement finishes its own transaction immediately, releasing the lock before subsequent statements run. Use an explicit transaction and ensure the connection pool keeps all statements on the same backend until commit or rollback."
+      ],
+      [
+        "How can I see who is waiting?",
+        "Inspect `pg_stat_activity` and `pg_blocking_pids(pid)` from a third connection with appropriate visibility. Compare transaction start times and wait events. A long idle transaction holding the desired row often explains a timeout better than an expensive query plan."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL explicit locking",
+        "https://www.postgresql.org/docs/current/explicit-locking.html"
+      ],
+      [
+        "PostgreSQL transaction isolation",
+        "https://www.postgresql.org/docs/current/transaction-iso.html"
+      ]
+    ],
+    "related": [
+      "double-entry-ledger-schema-postgresql",
+      "prevent-ai-credit-wallet-race-conditions-sql"
+    ]
+  },
+  {
+    "slug": "stripe-subscription-upgrade-proration-ledger",
+    "title": "Reconcile a Stripe subscription upgrade with signed proration lines",
+    "description": "Separate the unused-plan credit, replacement charge and cash collection. Replay a finalized invoice in PostgreSQL without recognizing the upgrade twice.",
+    "sections": [
+      [
+        "A twelve dollar upgrade produces three different numbers",
+        "A customer changes plans midway through a billing period. The invoice shows a credit of twelve dollars for unused service and a charge of twenty four dollars for the new service. The support screen reports a twenty four dollar sale because it summed only positive lines. A second report shows twelve dollars collected even though the payment is still waiting for authentication.\n\nKeep the plan change, invoice adjustments and cash settlement as separate facts. The example produces a net increase of twelve dollars in the amount billed before taxes or other adjustments. It says nothing about how much cash arrived. A credit balance could cover the invoice, a charge could fail or collection could happen on a later date.\n\nTrace one subscription item through a test mode change. Capture the provider account, mode, subscription, item, prior price, replacement price, quantity and effective time. Record the invoice identifier after the update. A subscription with several items needs the existing item ID when replacing a price. An unintended extra item can look like a proration error while billing both prices."
+      ],
+      [
+        "Compare the preview with the finalized lines",
+        "Preview the proposed change with a chosen `subscription_details.proration_date` and pass the corresponding `proration_date` on the subscription update. Use the same item, price and quantity. For an immediate invoice, review the effect of `proration_behavior=always_invoice` and the payment behavior for your integration. Creating prorations without invoicing them immediately can leave adjustments for a later invoice.\n\nA preview is a quote. Store its inputs for explanation and import actual invoice lines only from a finalized billing record. Retrieve every page of lines and inspect the proration indicator under the parent details for the API version you pinned. Keep the service period and any references to credited lines. A negative adjustment by itself is insufficient evidence that the line is a subscription proration.\n\nThe SQL below uses a normalized fixture for one connected account in test mode. It stages signed minor units and repeats the import. The primary key preserves line identity across deliveries. The mismatch query catches an existing identity arriving with changed economic data, a case that indiscriminate conflict handling might otherwise conceal."
+      ],
+      [
+        "Read the resulting entries as a billing journal",
+        "Expect two lines and a net amount of 1200 minor units. In a simplified accrual model the unused service credit reduces receivables by 1200 and reverses the associated deferred service amount. The new service charge increases receivables and the corresponding deferred amount by 2400. Actual account selection and revenue timing depend on the service and the accounting policy.\n\nBalance each posting in its own currency. Keep tax, discounts, customer balance applications and unrelated invoice items visible when reconciling to the document total. The sum of the proration subset is rarely a safe substitute for the amount due. An invoice paid entirely by customer credit may have no new card charge.\n\nIn production, run the import and comparison in one transaction and abort on any mismatch before posting. Use a separate unique posting identity so two deliveries cannot generate duplicate journal entries from the same stored lines. Preserve the raw invoice reference and record subsequent credit notes as linked adjustments."
+      ],
+      [
+        "Investigate an upgrade that was never collected",
+        "Check whether the previous invoice was unpaid at the time of the change. A credit for unused time can be calculated under the assumption that earlier service was paid. Review the provider’s guidance for unpaid invoices before issuing another credit or manually collecting an adjustment.\n\nSimulate a payment requiring customer action. The billing journal should show the invoice and the collection record should remain unresolved until verified settlement evidence arrives. Apply your entitlement policy explicitly for pending upgrades. A successful API response to a subscription edit alone cannot tell support that money changed hands."
+      ]
+    ],
+    "language": "sql",
+    "code": "CREATE TEMP TABLE change_line (\n  account text, live boolean, invoice text, line_id text,\n  currency text NOT NULL, amount bigint NOT NULL,\n  service_from date NOT NULL, service_to date NOT NULL,\n  PRIMARY KEY (account, live, invoice, line_id)\n);\nCREATE TEMP TABLE incoming AS SELECT * FROM change_line WITH NO DATA;\nINSERT INTO incoming VALUES\n ('acct_demo',false,'in_demo','il_old','usd',-1200,'2026-06-16','2026-07-01'),\n ('acct_demo',false,'in_demo','il_new','usd', 2400,'2026-06-16','2026-07-01');\n\nINSERT INTO change_line SELECT * FROM incoming ON CONFLICT DO NOTHING;\nINSERT INTO change_line SELECT * FROM incoming ON CONFLICT DO NOTHING;\n\nSELECT i.line_id AS conflicting_line\nFROM incoming i JOIN change_line c USING (account, live, invoice, line_id)\nWHERE (i.currency, i.amount, i.service_from, i.service_to)\n   IS DISTINCT FROM (c.currency, c.amount, c.service_from, c.service_to);\n\nSELECT account, live, invoice, currency, count(*) AS lines, sum(amount) AS net\nFROM change_line GROUP BY account, live, invoice, currency;",
+    "checks": [
+      "Match the existing subscription item and quantity between the quote and the confirmed update.",
+      "Retrieve every finalized invoice line and preserve its sign, currency, period and provider identity.",
+      "Replay the import twice, then modify an incoming amount and confirm the conflict query exposes it.",
+      "Reconcile the billing subtotal independently from tax, balance applications, payment attempts and actual cash settlement."
+    ],
+    "faq": [
+      [
+        "Why is my manual half-month estimate wrong?",
+        "The actual service boundaries, effective second, quantity, discounts and billing mode affect the calculation. Compare a preview made at a fixed time with the final line periods. Dividing a monthly list price by thirty can produce a different result."
+      ],
+      [
+        "Should a negative proration trigger a refund?",
+        "A negative adjustment can reduce an invoice or contribute to a credit balance. A refund is a separate movement against a payment. Inspect the invoice and customer balance before assuming the customer received cash."
+      ],
+      [
+        "What if two webhooks describe the same adjustment?",
+        "Deduplicate the transport events for processing and also enforce uniqueness on the invoice line and posting identities. Separate events can legitimately describe the same document. Reload the billing record and investigate changed fields before recording any correction."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe subscription prorations",
+        "https://docs.stripe.com/billing/subscriptions/prorations"
+      ],
+      [
+        "Stripe invoice preview",
+        "https://docs.stripe.com/api/invoices/create_preview"
+      ],
+      [
+        "Stripe subscription updates",
+        "https://docs.stripe.com/api/subscriptions/update"
+      ]
+    ],
+    "related": [
+      "double-entry-ledger-schema-postgresql",
+      "handle-out-of-order-stripe-webhooks"
+    ]
+  },
+  {
+    "slug": "idempotency-key-expiration-cleanup-sql",
+    "title": "Expire idempotency keys in PostgreSQL without reopening old payments",
+    "description": "Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.",
+    "sections": [
+      [
+        "The duplicate charge that appeared after housekeeping",
+        "An API caches each payment response for a day. A phone goes offline after submitting an order and retries two days later with the original key. The cleanup job has deleted the cache row, so the handler treats the request as new. The original payment still exists at the processor. The expensive mistake was giving a temporary response cache sole responsibility for a permanent business decision.\n\nDecide which promise expires. A server may stop returning the exact original HTTP body after a documented interval. That does not imply that an already settled order should be charged again. Keep a durable operation identity such as the tenant, order and payment attempt number. Bind the request key to that operation and to a digest of normalized parameters.\n\nDefine the replay behavior before writing the deletion query. A known operation with identical parameters can return the current resource or an explicit response explaining that the original body expired. Reusing the key with a different amount should fail. An operation with an unknown provider outcome needs reconciliation even if its last update is several days old."
+      ],
+      [
+        "Separate operation records from disposable responses",
+        "The SQL creates a permanent logical identity and a short lived response table in an empty scratch database. The sample digest values are labels for test inputs. In an application compute a deterministic digest over the validated request fields including currency, amount and destination. Exclude transport details that change between legitimate retries.\n\nThe candidate query chooses only completed or definitively declined operations whose cached bodies have expired. It orders by expiry and identity, limits each transaction and locks the selected cache rows. Other cleanup workers can skip those rows and process a different batch. The example assumes completed and declined are terminal states that cannot become pending again.\n\nThe final join simulates a late retry. The operation still exists and its body is absent. The pending record retains its body even though its expiry is in the past. Production systems may need a separate privacy policy for pending payloads. Keep the minimum normalized facts needed to resolve an ambiguous payment and avoid storing sensitive card data in any cache."
+      ],
+      [
+        "Exercise the cleanup and replay races",
+        "Run the fixture once and inspect the deleted key. Repeat only the cleanup statement. It should return no additional rows. Insert several hundred eligible cache entries and run two workers in explicit transactions. Pause the first before commit and verify that the second chooses different keys. Roll back the first worker and confirm its rows become eligible again.\n\nA concurrent reader may observe the response immediately before deletion or see only the durable record immediately afterward. Both paths must resolve to the same operation. Create that identity with a unique constraint before dispatching work and reject conflicting parameters. Do not hold a database transaction open while waiting for the payment provider.\n\nA second key for the same order and attempt should also hit the durable uniqueness rule. When a customer intentionally starts a new attempt after a confirmed decline, allocate a new attempt number through a controlled state transition. A client timeout alone is insufficient evidence that the first attempt failed."
+      ],
+      [
+        "Choose retention from actual retry behavior",
+        "Measure delayed mobile requests, queue redeliveries and manual support replays separately. Compare their ages with the provider’s documented idempotency window. For example, Stripe API v1 keys may be removed after at least twenty four hours. An internal retry policy that outlives that protection needs its own business identity and a resolution path for uncertain results.\n\nMonitor deleted rows, the age of the oldest eligible response and the number of unresolved operations. A batch returning zero can mean that another worker holds the locks. With a large backlog, inspect the execution plan on representative data and watch dead tuples, vacuum progress and WAL volume. Tune the batch size and pause between transactions before raising concurrency."
+      ]
+    ],
+    "language": "sql",
+    "code": "CREATE TABLE payment_operation (\n  tenant integer, request_key text, order_id text NOT NULL,\n  attempt integer NOT NULL, digest text NOT NULL,\n  state text NOT NULL CHECK (state IN ('pending','completed','declined')),\n  PRIMARY KEY (tenant, request_key), UNIQUE (tenant, order_id, attempt)\n);\nCREATE TABLE response_cache (\n  tenant integer, request_key text, expires_at timestamptz NOT NULL,\n  body jsonb NOT NULL, PRIMARY KEY (tenant, request_key),\n  FOREIGN KEY (tenant, request_key) REFERENCES payment_operation\n);\nCREATE INDEX cache_expiry ON response_cache(expires_at, tenant, request_key);\nINSERT INTO payment_operation VALUES\n (1,'a','sale1',1,'inputA','completed'), (1,'b','sale2',1,'inputB','pending');\nINSERT INTO response_cache\nSELECT tenant, request_key, now() - interval '1 hour', '{}'::jsonb\nFROM payment_operation;\n\nWITH batch AS (\n  SELECT c.tenant, c.request_key\n  FROM response_cache c JOIN payment_operation p USING (tenant, request_key)\n  WHERE c.expires_at <= statement_timestamp()\n    AND p.state IN ('completed','declined')\n  ORDER BY c.expires_at, c.tenant, c.request_key\n  LIMIT 100 FOR UPDATE OF c SKIP LOCKED\n)\nDELETE FROM response_cache c USING batch b\nWHERE (c.tenant,c.request_key) = (b.tenant,b.request_key)\nRETURNING c.request_key;\n\nSELECT p.request_key, p.state, p.digest, c.body IS NULL AS expired\nFROM payment_operation p LEFT JOIN response_cache c USING (tenant, request_key)\nORDER BY p.request_key;",
+    "checks": [
+      "Verify that only the completed fixture loses its cached body and both durable operations remain queryable.",
+      "Replay the original key with the same fields and then with a changed amount after expiration.",
+      "Test an alternate key for the same business attempt and confirm that it cannot dispatch another payment.",
+      "Exercise concurrent cleanup, rollback and a delayed provider response before enabling a scheduled purge."
+    ],
+    "faq": [
+      [
+        "Can I use a partial unique index with now()?",
+        "Index predicates must be immutable. A moving clock changes which rows qualify without a corresponding write. Use an ordinary expiry index for cleanup and an explicit lifecycle or durable business key for uniqueness."
+      ],
+      [
+        "Should a pending operation ever expire?",
+        "A worker lease can expire and allow another worker to investigate. That does not prove the remote payment failed. Look up the provider object or reconcile against settlement evidence before authorizing a new attempt."
+      ],
+      [
+        "Does deleting rows immediately shrink the database?",
+        "Ordinary deletes leave dead tuples until vacuum can reclaim space for reuse. Disk files may remain the same size. Measure table growth and vacuum behavior over several cleanup cycles before deciding whether partitioning is warranted."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL row locking and SKIP LOCKED",
+        "https://www.postgresql.org/docs/current/sql-select.html"
+      ],
+      [
+        "Stripe idempotent requests",
+        "https://docs.stripe.com/api/idempotent_requests"
+      ]
+    ],
+    "related": [
+      "stripe-webhook-idempotency-postgresql",
+      "prevent-ai-credit-wallet-race-conditions-sql"
+    ]
+  },
+  {
+    "slug": "detect-zombie-subscriptions-webhook-drift",
+    "title": "Detect zombie subscriptions after missed or reordered webhooks",
+    "description": "Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.",
+    "sections": [
+      [
+        "One customer keeps access and another loses it",
+        "Support receives two tickets on the same morning. A former customer can still export reports after cancellation. A paying customer receives an upgrade prompt on every page. Replaying the latest webhook for each account might repair those records while leaving the rest of the affected cohort invisible. A useful audit compares the actual access decision with an independent source of billing state.\n\nDefine the unit of comparison carefully. A subscription ID belongs to a provider account and a mode. A customer can own several subscriptions and a workspace can receive access through a contract outside the provider. Compare individual subscription grants first. Recompute the combined workspace entitlement only after inspecting every eligible grant.\n\nThis walkthrough assumes a narrow plan where active and trialing subscriptions grant access and canceled or unpaid subscriptions do not. Past due, paused, incomplete and other states require a separate policy review. A subscription scheduled to cancel at period end can remain active until the effective cutoff. A cancellation request alone should never be treated as proof that the cutoff has passed."
+      ],
+      [
+        "Build a snapshot with a completeness record",
+        "Fetch the intended account and mode using the provider’s pagination mechanism. Stripe’s subscription list excludes canceled subscriptions by default. Request the status coverage you need, such as `status=all`, and keep the run incomplete until every page succeeds. Record the run start, finish, cursor history and a row count. Mark a failed page or an interrupted export as incomplete.\n\nThe fixture below represents one completed run with a fixed start time. It compares a local table of individual grants to a staged provider snapshot. The join includes the provider account and mode even in this small example. In a real database include a run identifier in staging so overlapping collectors cannot mix different snapshots.\n\nThe cases deliberately separate an absent row from a confirmed status conflict. A subscription present only at the provider may indicate a failed provisioning job. A grant present only locally can be a stale mapping, an omitted page or a migrated account. Neither observation alone establishes what the workspace should be allowed to do."
+      ],
+      [
+        "Read the exception list before making changes",
+        "The example should produce a stale grant, a missing grant, a local record absent from the scan, a provider record without a local mapping and one recent change. The matching trial should disappear from the result. Flip the completeness flag to false and verify that the missing remote record becomes an incomplete scan warning.\n\nThe recent change is particularly important. A provider scan can span several minutes and its pages do not necessarily describe one instant. A webhook processed locally after the scan started may be newer than the corresponding staged row. Recheck those objects directly and compare their current state before deciding whether a repair is still needed.\n\nFor each confirmed mismatch, retrieve the current provider record, read the local version and compute the expected grant using the same versioned policy as the application. Submit a repair that succeeds only if the local version still matches. A concurrent webhook should invalidate the proposed update and trigger another comparison."
+      ],
+      [
+        "Make a recurring audit useful to support",
+        "Log the original grant, observed provider status, effective date, policy version and resulting decision. Keep a separate count for unresolved identities so a broken importer cannot appear to improve drift merely by losing records. Track the time from a confirmed discrepancy to a verified repair and distinguish lost access from excess access.\n\nStart in report only mode and compare a sample of cases against support history. Verify a repaired subscription through the actual authorization path, including session caches and feature flags. A corrected database row may take time to reach a cached workspace decision. If many mismatches share one event type or deployment window, inspect delivery failures and consumer acknowledgements before replaying the backlog."
+      ]
+    ],
+    "language": "sql",
+    "code": "WITH run(complete, started) AS (\n  VALUES (true, TIMESTAMPTZ '2026-07-01 12:00:00+00')\n), grants(acct, live, sub, enabled, changed) AS (\n  SELECT 'shop', false, id, flag,\n         TIMESTAMPTZ '2026-07-01 12:00:00+00' + delta * interval '1 minute'\n  FROM (VALUES ('a',true,-5),('b',false,-5),('c',true,-5),\n               ('d',true,1),('e',true,-5)) v(id,flag,delta)\n), remote(acct, live, sub, status) AS (\n  SELECT 'shop', false, id, state\n  FROM (VALUES ('a','canceled'),('b','active'),('d','canceled'),\n               ('e','trialing'),('f','active')) v(id,state)\n), audit AS (\n  SELECT acct, live, sub, g.enabled, r.status,\n    CASE\n      WHEN g.changed >= started THEN 'recheck recent change'\n      WHEN r.sub IS NULL AND NOT complete THEN 'incomplete scan'\n      WHEN r.sub IS NULL THEN 'absent from snapshot'\n      WHEN g.sub IS NULL THEN 'missing local mapping'\n      WHEN r.status IN ('canceled','unpaid') AND g.enabled THEN 'stale grant'\n      WHEN r.status IN ('active','trialing') AND NOT g.enabled THEN 'missing grant'\n      WHEN r.status NOT IN ('canceled','unpaid','active','trialing') THEN 'policy review'\n    END AS reason\n  FROM grants g FULL JOIN remote r USING (acct,live,sub)\n  CROSS JOIN run\n)\nSELECT * FROM audit WHERE reason IS NOT NULL ORDER BY sub;",
+    "checks": [
+      "Confirm the provider account, mode, pagination completion and inclusion of canceled subscriptions.",
+      "Test matching grants, both directions of drift, unknown mappings and a local change during collection.",
+      "Simulate an interrupted scan and prohibit automated repairs based on missing rows from that run.",
+      "Recheck current provider state and local version before a repair, then verify access through the application."
+    ],
+    "faq": [
+      [
+        "Can I revoke everything missing from the export?",
+        "A missing row can result from pagination failure, a status filter, an account migration or a mapping error. Retrieve the individual object in the correct account and check alternative grants before considering a revocation."
+      ],
+      [
+        "How should a grace period appear in the audit?",
+        "Persist the effective cutoff and policy version alongside the grant. Compare the audit time with that cutoff in a consistent time zone. A past due subscription still inside an approved grace period is an expected exception."
+      ],
+      [
+        "What if all webhook deliveries show success?",
+        "A successful response can mean that the endpoint accepted an event while a downstream worker later failed. Trace the event through durable storage, processing attempts, grant updates and cache invalidation. Compare the final authorization decision with the provider record."
+      ]
+    ],
+    "sources": [
+      [
+        "Stripe subscription list filters",
+        "https://docs.stripe.com/api/subscriptions/list"
+      ],
+      [
+        "Stripe webhook delivery behavior",
+        "https://docs.stripe.com/webhooks"
+      ]
+    ],
+    "related": [
+      "handle-out-of-order-stripe-webhooks",
+      "audit-silent-revenue-leakage-saas-queries"
+    ]
+  },
+  {
+    "slug": "multi-currency-cents-rounding-ledger-sql",
+    "title": "Allocate rounding cents in a multi-currency PostgreSQL ledger",
+    "description": "Split signed invoice totals across lines without losing a minor unit. Compare USD, JPY and three-decimal accounting amounts with a deterministic remainder rule.",
+    "sections": [
+      [
+        "Three equal lines cannot all receive the same cent",
+        "A one dollar adjustment belongs equally to three order lines. Rounding the individual shares to thirty three cents yields a total of ninety nine. An engineer fixes the discrepancy by adding a penny to the last row returned by the database. The report balances until a different query plan changes which row comes last. A subsequent refund reverses a different allocation.\n\nDecide which total is authoritative. For an imported invoice, preserve the provider’s signed integer amount in its stated unit. For an internally priced invoice, specify whether the contract rounds each line or the aggregate and how it handles a half unit. These policies can yield different correct totals. The allocation below begins after that decision has already been made.\n\nRecord the currency and unit convention with every amount. A value of one hundred means one dollar in ordinary USD cents and one hundred whole yen in JPY. A three decimal accounting currency uses a thousand minor units per major unit. Provider specific charge and payout rules can differ from the accounting convention. Validate each integration separately before moving a ledger quantity into an API request."
+      ],
+      [
+        "Allocate integers using quotient and remainder",
+        "The SQL fixture assumes positive integer weights. It splits the absolute total by each weight, takes the whole quotient and retains the exact remainder of the division. The missing units go to the largest remainders first, with immutable line identifiers breaking ties. The original sign is applied only after allocation so a full reversal mirrors the original distribution.\n\nFor a hundred minor units and three equal weights, every initial share is thirty three and every remainder is one. Line ten wins the tie. For a negative hundred the same line receives minus thirty four. The last fixture uses unequal weights and an amount of one thousand and one minor units to expose cases where the largest line should receive the extra unit.\n\nThe example casts to `numeric` before taking the absolute value and multiplying. This keeps intermediate products outside the overflow limits of signed integer arithmetic and avoids floating point comparisons. The `div` and `mod` functions operate directly on the exact numerator and denominator. There is no intermediate decimal approximation of one third."
+      ],
+      [
+        "Check the arithmetic and the ordering",
+        "The final column must be zero on every row. It compares the sum of allocated units with the original signed total within each document and currency. Reverse the physical order of the input rows and rerun. Every allocation should stay attached to the same line. A stable total alone would miss a tie breaking change.\n\nTry a one unit total across five equal weights. Exactly one line should get the unit and four should get zero. Then try a zero total and verify every share is zero. Reject missing, negative or zero weights at the input boundary for this policy. If zero weight lines are valid in your business, define their treatment explicitly and reject an all zero denominator.\n\nMake the document identity include tenant and provider scope in a shared database. Enforce unique line identifiers, one authoritative total per document and currency, and positive weights with constraints. The example repeats the total in each fixture row for readability. A production query can join immutable line weights to a single document header."
+      ],
+      [
+        "Reverse the historical allocation",
+        "Store the awarded amounts, policy version and tie breaking identifiers with the original posting. If a refund reverses the whole transaction, negate the stored shares. Recomputing from updated product weights can move a cent to a different merchant even when the total still balances. For partial reversals, track prior refunds by line and cap each remaining refundable amount.\n\nKeep exchange rate differences in separate postings with an explicit quote and timestamp. Summing minor units across currencies has no economic meaning. If settlement converts several source lines into one target amount, reconcile the provider’s target total in that currency and apply a documented allocation rule there as well."
+      ]
+    ],
+    "language": "sql",
+    "code": "WITH items(doc, currency, total, line, weight) AS (\n  VALUES ('sale','USD',100,10,1), ('sale','USD',100,20,1),\n         ('sale','USD',100,30,1), ('undo','USD',-100,10,1),\n         ('undo','USD',-100,20,1), ('undo','USD',-100,30,1),\n         ('rail','JPY',1,10,1), ('rail','JPY',1,20,1),\n         ('book','KWD',1001,10,1), ('book','KWD',1001,20,2)\n), raw AS (\n  SELECT *, abs(total::numeric) * weight AS numerator,\n         sum(weight::numeric) OVER (PARTITION BY doc,currency) AS denom\n  FROM items\n), shares AS (\n  SELECT *, div(numerator,denom) AS base, mod(numerator,denom) AS rem\n  FROM raw\n), ranked AS (\n  SELECT *, abs(total::numeric) - sum(base) OVER w AS leftover,\n         row_number() OVER (w ORDER BY rem DESC, line) AS priority\n  FROM shares WINDOW w AS (PARTITION BY doc,currency)\n), allocated AS (\n  SELECT *, sign(total::numeric) *\n    (base + CASE WHEN priority <= leftover THEN 1 ELSE 0 END) AS units\n  FROM ranked\n)\nSELECT doc,currency,line,units,\n       sum(units) OVER (PARTITION BY doc,currency) - total AS difference\nFROM allocated ORDER BY doc,currency,line;",
+    "checks": [
+      "Check that every document balances in its own currency and that ties use a stable unique line key.",
+      "Compare a full negative adjustment with the exact opposite of every original line allocation.",
+      "Exercise a total smaller than the number of lines and reject invalid weights before division.",
+      "Verify provider amount conventions independently for charges, refunds and payouts before serializing requests."
+    ],
+    "faq": [
+      [
+        "Why avoid rounding each share with round()?",
+        "Independently rounding three equal shares of a hundred units produces ninety nine units. Rounding can be appropriate when the contract defines line totals independently. Here the document total has already been fixed and every unit must be assigned."
+      ],
+      [
+        "Should the largest line always receive the extra unit?",
+        "The largest fractional remainder wins under this policy. In the example with 1001 units and weights one and two, the smaller line has the larger remainder and receives 334 units. The larger line receives 667."
+      ],
+      [
+        "How do I display the result?",
+        "Use the currency metadata and a decimal formatter at the presentation boundary. Keep integer units and the unit convention available for reconciliation. Never parse a localized display string back into a settlement amount."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL numeric precision",
+        "https://www.postgresql.org/docs/current/datatype-numeric.html"
+      ],
+      [
+        "PostgreSQL mathematical functions",
+        "https://www.postgresql.org/docs/current/functions-math.html"
+      ],
+      [
+        "Stripe currency exceptions",
+        "https://docs.stripe.com/currencies"
+      ]
+    ],
+    "related": [
+      "usage-based-ai-token-billing-database-design",
+      "double-entry-ledger-schema-postgresql"
+    ]
+  },
+  {
+    "slug": "ai-api-prepaid-wallet-auto-topup-race-fix",
+    "title": "Fix concurrent auto top-ups in a prepaid AI API wallet",
+    "description": "Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.",
+    "sections": [
+      [
+        "Ten inference workers notice the same low balance",
+        "A prepaid API account has four dollars left. The customer authorized a twenty dollar refill when the balance falls below five. Ten inference workers finish in parallel and each reads the same low balance. All ten send a charge. The usage ledger can be perfectly accurate while the customer receives ten unwanted payments.\n\nSeparate consumption from replenishment. A usage reservation controls how much work the account can start. A refill request records permission to attempt a payment. A successful payment creates spendable credit. Pending funds should never increase available capacity. A failed or uncertain payment must leave a visible decision for the next worker.\n\nPick one authoritative wallet row for the account and currency. Store the threshold, refill amount, enabled flag and spending controls alongside a versioned customer authorization. The example uses a single USD wallet and integer cents. It assumes the balance is already net of usage reservations. In a system with separate holds, calculate available funds under the same synchronization rule."
+      ],
+      [
+        "Reserve the refill before talking to the provider",
+        "Run the setup once in a disposable database. Run the reservation block in two sessions and pause the first after locking the wallet. The second should wait, then see the first open refill. A partial unique index independently prevents more than one unresolved refill for the same wallet. The generated request ID is the durable operation identity.\n\nCommit that reservation before making any network call. A dispatcher can claim queued rows using a short lease, persist the provider reference and reuse a stable idempotency key derived from the account and refill ID. The row itself serves as durable work if the original process exits immediately after commit. Use the same payment parameters on every permitted retry.\n\nThe final block simulates a verified successful payment for the first request in this fresh fixture. It checks the wallet, request, amount and currency. It changes the request state, inserts one credit and increments the wallet inside a single transaction. The wallet lock comes first in both paths to reduce deadlock risk. A repeated success finds no eligible transition and adds nothing."
+      ],
+      [
+        "Walk through the ambiguous outcomes",
+        "After the first reservation the balance should still be 400. The second reservation should return zero rows. The first verified settlement raises the balance to 2400. Replay exactly the same success and check that the wallet remains at 2400 and only one credit exists. Try a different amount before the first successful settlement and verify that no credit is created.\n\nIn production, validate the webhook signature and reconcile the actual provider object, account, environment, captured amount and currency against the stored request. Bind the provider payment identity uniquely within its scope. The SQL uses a fixed provider reference for demonstration. A zero row transition needs investigation unless an identical completed payment already explains it.\n\nA timeout after dispatch is the dangerous case. Keep the request unresolved and retrieve the existing payment before attempting anything new. If provider idempotency protection may have expired, stop automatic resubmission until the previous outcome is known. Never turn an expired worker lease into permission to create a second payment."
+      ],
+      [
+        "Bound legitimate repeated refills",
+        "One pending payment per wallet prevents concurrent duplicates. It does not prevent a sequence of successful refills during a traffic spike. Enforce a daily amount cap, cooldown and customer opt out under the wallet lock. Include unsettled reservations when calculating cap usage and store the effective policy with each decision.\n\nAfter a confirmed decline, stop rapid retries and surface a payment action to the customer. Track the age of unresolved requests, repeated declines and credit mismatches. Reconcile the wallet projection against immutable usage and credit records. This example isolates the concurrency mechanism. A deployed billing system also needs authorization checks, a complete journal and separate handling for reversals and disputes."
+      ]
+    ],
+    "language": "sql",
+    "code": "CREATE TABLE prepaid (\n  id integer PRIMARY KEY, currency text NOT NULL, available bigint NOT NULL,\n  threshold bigint NOT NULL, refill bigint NOT NULL CHECK (refill > 0),\n  enabled boolean NOT NULL\n);\nCREATE TABLE funding (\n  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,\n  wallet integer NOT NULL REFERENCES prepaid, amount bigint NOT NULL,\n  currency text NOT NULL, state text NOT NULL\n    CHECK (state IN ('queued','sent','unknown','paid','declined')),\n  payment text UNIQUE\n);\nCREATE UNIQUE INDEX one_open ON funding(wallet)\n  WHERE state IN ('queued','sent','unknown');\nCREATE TABLE credit (\n  funding_id bigint PRIMARY KEY REFERENCES funding,\n  wallet integer NOT NULL REFERENCES prepaid, amount bigint NOT NULL\n);\nINSERT INTO prepaid VALUES (7,'usd',400,500,2000,true);\n\n-- Reservation, safe to repeat.\nBEGIN;\nSELECT id FROM prepaid WHERE id=7 FOR UPDATE;\nINSERT INTO funding(wallet,amount,currency,state)\nSELECT id,refill,currency,'queued' FROM prepaid\nWHERE id=7 AND enabled AND available < threshold\nON CONFLICT (wallet) WHERE state IN ('queued','sent','unknown')\nDO NOTHING RETURNING id;\nCOMMIT;\n\n-- Verified success fixture, safe to replay.\nBEGIN;\nSELECT id FROM prepaid WHERE id=7 FOR UPDATE;\nWITH settled AS (\n  UPDATE funding SET state='paid',payment='pay_demo'\n  WHERE id=1 AND wallet=7 AND amount=2000 AND currency='usd'\n    AND (payment IS NULL OR payment='pay_demo')\n    AND state IN ('queued','sent','unknown')\n  RETURNING id,wallet,amount\n), posted AS (\n  INSERT INTO credit SELECT id,wallet,amount FROM settled\n  RETURNING wallet,amount\n)\nUPDATE prepaid p SET available=p.available+c.amount\nFROM posted c WHERE p.id=c.wallet RETURNING p.available;\nCOMMIT;\nSELECT available,(SELECT count(*) FROM credit WHERE wallet=7) AS credits\nFROM prepaid WHERE id=7;",
+    "checks": [
+      "Start competing reservation transactions and confirm that exactly one unresolved request survives.",
+      "Verify that queued funds cannot finance a new inference request and a wrong amount cannot settle the refill.",
+      "Replay a confirmed success and check both the wallet total and the immutable credit count.",
+      "Simulate a dispatcher crash after payment submission and require reconciliation before any replacement charge."
+    ],
+    "faq": [
+      [
+        "Why not use a random key on each retry?",
+        "A fresh key describes a different operation to the provider. Persist the refill identity before dispatch and reuse the same key and parameters across transport retries while the provider still protects that key."
+      ],
+      [
+        "What if the webhook arrives before the API response?",
+        "Include the durable operation reference in permitted provider metadata and verify it against the actual payment. Apply the guarded transition once. A later API response should attach matching evidence without moving a paid request back to a pending state."
+      ],
+      [
+        "Can I release a stuck request after ten minutes?",
+        "A timeout is a reason to investigate. A payment can succeed while the response is lost. Reclaim the worker lease separately, look up the provider state and require definitive failure or an explicit reviewed resolution before opening a replacement request."
+      ]
+    ],
+    "sources": [
+      [
+        "PostgreSQL partial indexes",
+        "https://www.postgresql.org/docs/current/indexes-partial.html"
+      ],
+      [
+        "Stripe PaymentIntent lifecycle",
+        "https://docs.stripe.com/payments/payment-intents"
+      ],
+      [
+        "Stripe idempotent retry behavior",
+        "https://docs.stripe.com/api/idempotent_requests"
+      ]
+    ],
+    "related": [
+      "prevent-ai-credit-wallet-race-conditions-sql",
+      "stripe-webhook-idempotency-postgresql"
+    ]
   }
 ]

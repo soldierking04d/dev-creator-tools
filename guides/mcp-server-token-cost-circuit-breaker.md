@@ -71,7 +71,7 @@ When the circuit opens, report which tool stopped, how much allowance remains an
 - Compare model-facing text with the original tool result to detect duplicate structured and text representations.
 - Confirm that restarting a single tool call cannot accidentally recreate the entire task budget.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=mcp-server-token-cost-circuit-breaker)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=mcp-server-token-cost-circuit-breaker)
 
 ## Frequently asked questions
 
@@ -92,3 +92,9 @@ Cutting arbitrary bytes may create invalid data or remove a qualifier that chang
 - [MCP tool results and error handling](https://modelcontextprotocol.io/specification/2025-06-18/server/tools)
 
 - [MCP cancellation semantics](https://modelcontextprotocol.io/specification/2025-06-18/basic/utilities/cancellation)
+
+## Related guides
+
+- [Compress MCP tool schemas without changing which calls are valid](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-tool-schema-token-compression.md)
+- [Use a 3 KB handoff to reduce context drift](https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.md)
+- [A pre-completion test gate for coding agents](https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.md)

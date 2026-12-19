@@ -110,7 +110,7 @@ When the team changes the delivery specification, version the rules and rerun th
 - Run a known good clip, a missing-audio sample and an unreadable file before enabling batch checks.
 - Review the words, subtitles and final answer on the playback device even after a clean decode.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=automated-ffprobe-preflight-qa-pipeline)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=automated-ffprobe-preflight-qa-pipeline)
 
 ## Frequently asked questions
 
@@ -133,3 +133,10 @@ The audio stream may contain silence, the wrong language or an unusable mix. Add
 - [FFmpeg stream selection, metadata and error handling](https://ffmpeg.org/ffmpeg.html)
 
 - [FFmpeg filter reference](https://ffmpeg.org/ffmpeg-filters.html)
+
+## Related guides
+
+- [Fix Instagram Reels audio drift from variable frame rate footage](https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.md)
+- [Detect black frames and silence gaps together with FFmpeg](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-detect-black-frames-silence-gaps.md)
+- [Batch burn word-level SRT subtitles with FFmpeg and libass](https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.md)
+- [Audit cut density in an AI-assisted product story](https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.md)

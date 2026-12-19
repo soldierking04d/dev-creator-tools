@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>A production refactor checklist for a vibe-coded app</h1><p class="lead">Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.</p>
@@ -117,7 +117,7 @@ WHERE workshop_id = 17 AND member_id = 81;</code></pre></div>
 <li>Rehearse duplicate resolution, migration timing and the fallback procedure before applying constraints to existing data.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=vibe-coding-production-refactor-checklist">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=vibe-coding-production-refactor-checklist">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Should I rewrite the whole prototype first?</h3><p>Keep the working user journey and add a test that reproduces the collision. Fix the storage boundary and its error handling first. Extract additional components when doing so makes a specific behavior easier to test or change.</p>
 <h3>How would cancellations affect this schema?</h3><p>The example stores current reservations only. If cancelled records must remain in the same table, design uniqueness around active rows or separate current ownership from history. Test cancellation and rebooking together before choosing the migration.</p>
@@ -127,7 +127,7 @@ WHERE workshop_id = 17 AND member_id = 81;</code></pre></div>
 <li><a href="https://www.postgresql.org/docs/current/sql-insert.html">PostgreSQL INSERT and conflicts</a></li>
 </ul><h2>Related guides</h2><ul>
 <li><a href="ai-agent-pre-completion-test-gate.html">A pre-completion test gate for coding agents</a></li>
-<li><a href="claude-md-anti-slop-rules.html">CLAUDE.md rules that catch plausible but wrong code</a></li>
+<li><a href="claude-code-subagent-context-isolation.html">Claude Code subagent context isolation when two reviewers disagree</a></li>
 </ul></article></main>
 <footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>

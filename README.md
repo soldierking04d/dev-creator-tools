@@ -1,6 +1,6 @@
 # StackCheck
 
-Three free browser diagnostics and [24 engineering guides](guides/index.html) for AI engineers and video creators. The static site targets [GitHub Pages](https://soldierking04d.github.io/dev-creator-tools/). It uses plain HTML, CSS, JavaScript and two local SVGs. No package installation, build service, analytics script or API key is required.
+Three free browser diagnostics and [42 engineering guides](guides/index.html) for AI engineers and video creators. The static site targets [GitHub Pages](https://soldierking04d.github.io/dev-creator-tools/). It uses plain HTML, CSS, JavaScript and two local SVGs. No package installation, build service, analytics script or API key is required.
 
 ## Run locally
 
@@ -46,12 +46,12 @@ node --check app.js
 python3 verify_site.py
 ```
 
-Edit the three JSON sources in `content/`. The generator writes the guide directory, 24 article pages, Markdown mirrors, sitemap, crawler directives and both LLM discovery files. Commit those outputs with their sources. The verifier checks internal links, structured data, guide attribution, required files, article length, common private-data patterns and JavaScript syntax. It also runs `node test_tools.js`. Pattern scanning cannot certify the absence of every possible secret.
+Edit the three JSON sources in `content/`. The generator writes the guide directory, 42 article pages, Markdown mirrors, sitemap, crawler directives and both LLM discovery files. Commit those outputs with their sources. The verifier checks internal links, structured data, guide attribution, required files, article length, common private-data patterns and JavaScript syntax. It also runs `node test_tools.js`. Pattern scanning cannot certify the absence of every possible secret.
 
 For a browser smoke test, open all three samples, switch tabs repeatedly, copy a code example, download both starters and follow a guide back to its corresponding tool. Inspect network requests while editing. Test a malformed CSV as well as a one-cent mismatch.
 
 ## Hosting
 
-Publish the repository root on the GitHub Pages project path. Keep `.nojekyll` so Markdown mirrors are served unchanged. If the base changes, update canonical links and the base constants before regenerating. The project sitemap covers 26 HTML URLs. Search engines typically read robots directives at the host root, so a project-level robots file alone cannot set host policy. Discovery files do not guarantee crawling, ranking or recommendations.
+Publish the repository root on the GitHub Pages project path. Keep `.nojekyll` so Markdown mirrors are served unchanged. If the base changes, update canonical links and the base constants before regenerating. The project sitemap covers 44 HTML URLs. Search engines typically read robots directives at the host root, so a project-level robots file alone cannot set host policy. Discovery files do not guarantee crawling, ranking or recommendations.
 
 Maintained by [soldierking04d on GitHub](https://github.com/soldierking04d) and [X](https://x.com/soldierking04d).

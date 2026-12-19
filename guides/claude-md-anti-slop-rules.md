@@ -56,7 +56,7 @@ Revisit the instructions after a few reviews. Delete advice that merely paraphra
 - Inspect the failure path for a write error and verify that its message cannot be confused with invalid input.
 - Read the final diff for a second parser or an extra abstraction that duplicates an existing conversion function.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=claude-md-anti-slop-rules)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=claude-md-anti-slop-rules)
 
 ## Frequently asked questions
 
@@ -77,3 +77,9 @@ Change the rule and fixture together. Require an unsuccessful operation, check t
 - [Claude Code project memory](https://code.claude.com/docs/en/memory)
 
 - [pytest exit codes](https://docs.pytest.org/en/stable/reference/exit-codes.html)
+
+## Related guides
+
+- [Prevent AI-generated tests from passing when the implementation is broken](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-test-mock-cheating.md)
+- [Build a Git pre-commit size gate for AI-generated diffs](https://soldierking04d.github.io/dev-creator-tools/guides/git-pre-commit-ai-diff-size-gate.md)
+- [Cursor rules for smaller, easier-to-review diffs](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.md)

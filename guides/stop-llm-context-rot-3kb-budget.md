@@ -62,7 +62,7 @@ Periodically check the burden of using the summary. Count unnecessary repeat inv
 - Ask a fresh reader to state the rejected hypothesis and its exact limits without seeing the earlier discussion.
 - Check that the next experiment distinguishes two plausible explanations and can run without a production account.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=stop-llm-context-rot-3kb-budget)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stop-llm-context-rot-3kb-budget)
 
 ## Frequently asked questions
 
@@ -83,3 +83,11 @@ Assign one editor or require a version check before replacement. Parallel worker
 - [Python pathlib file operations](https://docs.python.org/3/library/pathlib.html)
 
 - [Claude context windows](https://platform.claude.com/docs/en/build-with-claude/context-windows)
+
+## Related guides
+
+- [Claude Code subagent context isolation when two reviewers disagree](https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.md)
+- [Fix Cursor indexing gaps in a large monorepo without hiding source](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-large-monorepo-indexing-fix.md)
+- [Compress MCP tool schemas without changing which calls are valid](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-tool-schema-token-compression.md)
+- [Share AGENTS.md between Codex and Claude Code](https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.md)
+- [Build a token budget for noisy MCP tools](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.md)

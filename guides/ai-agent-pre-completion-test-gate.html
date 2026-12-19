@@ -70,7 +70,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>A pre-completion test gate for coding agents</h1><p class="lead">Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.</p>
@@ -126,7 +126,7 @@ print(&quot;PASS: empty export regression&quot;)</code></pre></div>
 <li>Associate the final result with the tested revision, interpreter and executable source.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=ai-agent-pre-completion-test-gate">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=ai-agent-pre-completion-test-gate">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>What if the test is parameterized?</h3><p>The sample deliberately expects one exact case name. For a parameterized test, define the expected case identifiers and compare them with every reported result. Reject missing, skipped or unexpected cases according to the project’s policy.</p>
 <h3>Should a flaky test be retried automatically?</h3><p>Keep the first failure visible. A controlled retry can help diagnose an unstable dependency, but replacing the original outcome with the last green run hides uncertainty. Investigate the cause before using that check as a reliable gate.</p>
@@ -136,6 +136,9 @@ print(&quot;PASS: empty export regression&quot;)</code></pre></div>
 <li><a href="https://docs.pytest.org/en/stable/how-to/output.html">pytest XML reporting</a></li>
 <li><a href="https://docs.python.org/3/library/subprocess.html">Python subprocess execution</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="codex-cli-noninteractive-ci-recipes.html">Codex CLI noninteractive CI recipes for dependable JSON reviews</a></li>
+<li><a href="prevent-ai-test-mock-cheating.html">Prevent AI-generated tests from passing when the implementation is broken</a></li>
+<li><a href="git-pre-commit-ai-diff-size-gate.html">Build a Git pre-commit size gate for AI-generated diffs</a></li>
 <li><a href="mcp-server-token-cost-circuit-breaker.html">Build a token budget for noisy MCP tools</a></li>
 <li><a href="vibe-coding-production-refactor-checklist.html">A production refactor checklist for a vibe-coded app</a></li>
 </ul></article></main>

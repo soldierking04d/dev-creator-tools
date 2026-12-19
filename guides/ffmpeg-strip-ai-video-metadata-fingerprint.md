@@ -56,7 +56,7 @@ Finally, review what the audience will see. A platform may provide a separate AI
 - Verify credentials separately and retain the original, its sidecars and required credits.
 - Compare the output inventory and preview the actual public description, labels and end credits.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ffmpeg-strip-ai-video-metadata-fingerprint)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ffmpeg-strip-ai-video-metadata-fingerprint)
 
 ## Frequently asked questions
 
@@ -81,3 +81,8 @@ A signature is bound to what was signed. Ask the issuer to produce a valid deriv
 - [Content Authenticity Initiative verification tool](https://opensource.contentauthenticity.org/docs/c2patool/)
 
 - [TikTok guidance on AI-generated content](https://support.tiktok.com/en/using-tiktok/creating-videos/ai-generated-content)
+
+## Related guides
+
+- [Why your TikTok stalled near 200 views](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-200-view-jail-technical-diagnosis.md)
+- [Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.md)

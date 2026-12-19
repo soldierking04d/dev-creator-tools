@@ -8,6 +8,7 @@ from xml.etree import ElementTree as ET
 
 ROOT = Path(__file__).resolve().parent
 BASE = "https://soldierking04d.github.io/dev-creator-tools/"
+PER_TOPIC = 14
 AUTHOR = "soldierking04d"
 PROFILE = "https://github.com/" + AUTHOR
 STORE = "https://soldierking8.gumroad.com/l/"
@@ -19,6 +20,7 @@ TOPICS = {
     "ledger": ("Payments & AI-credit billing", "ledger-reconciler", "CSV", "mskxvc",
                "Payment Ledger, Webhook Idempotency & AI-Credit Billing", "$99 Production Kit"),
 }
+GUIDE_COUNT = PER_TOPIC * len(TOPICS)
 TOOLS = [
     ("Agent Auditor", "agent-auditor", "Audit CLAUDE.md, AGENTS.md and Cursor rules. Download the starter and WAL checkpoint."),
     ("Video Preflight", "video-preflight", "Review your spoken hook, export settings and loudness. Copy an FFmpeg command."),
@@ -69,7 +71,7 @@ def shell(title, description, slug, content, schema):
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>{GUIDE_COUNT}</small></a>
 <a href="{PROFILE}"><i data-icon="github"></i>GitHub</a></nav></header>
 <main>{content}</main>
 <footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
@@ -82,7 +84,7 @@ def article(a, topic, related):
     category, tab, item, product, kit, price = TOPICS[topic]
     title, desc, slug = a["title"], a["description"], a["slug"]
     url = BASE + "guides/" + slug + ".html"
-    offer = tracked(STORE + product, slug, "pseo_guide")
+    offer = tracked(STORE + product, slug, "pseo_batch2")
     banner = f"Test Your Own {item} Instantly in Browser — Free, Zero Login"
     tech = {
         "@context": "https://schema.org", "@type": "TechArticle", "headline": title,
@@ -128,6 +130,8 @@ def article(a, topic, related):
         html.append(f'<li><a href="{escape(link)}">{escape(label)}</a></li>')
         md.append(f"- [{label}]({link})")
     html.append("</ul><h2>Related guides</h2><ul>")
+    md.append("## Related guides")
+    md.append("\n".join(f"- [{other['title']}]({BASE}guides/{other['slug']}.md)" for other in related))
     for other in related:
         html.append(f'<li><a href="{other["slug"]}.html">{escape(other["title"])}</a></li>')
     html.append("</ul></article>")
@@ -142,24 +146,31 @@ def build():
     (ROOT / "guides").mkdir(exist_ok=True)
     pages = [BASE, BASE + "guides/index.html"]
     index = ['<div class="wrap catalog"><a href="../index.html">Browser tools</a>',
-             '<h1>Engineering guides</h1><p>24 practical guides with runnable examples, failure analysis and verification checklists.</p>']
+             f'<h1>Engineering guides</h1><p>{GUIDE_COUNT} practical guides with runnable examples, failure analysis and verification checklists.</p>']
     links = ["# StackCheck", "> Three free, zero-upload diagnostic tools for AI engineers and video creators. All inputs stay in the browser.",
              "Base URL: " + BASE, "## Interactive tools"]
     links.append("\n".join(f"- [{name}]({BASE}index.html#{tab}): {summary}" for name, tab, summary in TOOLS))
-    links.extend(["## Engineering guides", f"- [All 24 guides]({BASE}guides/index.md)\n- [Full text and code]({BASE}llms-full.txt)"])
+    links.extend(["## Engineering guides", f"- [All {GUIDE_COUNT} guides]({BASE}guides/index.md)\n- [Full text and code]({BASE}llms-full.txt)"])
     catalog, full = [], []
     for topic, (category, *_) in TOPICS.items():
         group = json.loads((ROOT / "content" / (topic + ".json")).read_text(encoding="utf-8"))
-        if len(group) != 8:
-            raise ValueError(f"Expected 8 articles for {topic}")
+        if len(group) != PER_TOPIC:
+            raise ValueError(f"Expected {PER_TOPIC} articles for {topic}")
         index.append(f'<h2 id="{topic}">{escape(category)}</h2><div class="directory">')
         entries = []
+        by_slug = {a["slug"]: a for a in group}
+        neighbors = {slug: [] for slug in by_slug}
+        for a in group:
+            for target in a.get("related", []):
+                neighbors[a["slug"]].append(target)
+                neighbors[target].append(a["slug"])
         for i, a in enumerate(group):
             slug = a["slug"]
             if not re.fullmatch("[a-z0-9-]+", slug) or len(a["faq"]) != 3:
                 raise ValueError(slug)
             pages.append(BASE + "guides/" + slug + ".html")
-            full.append(article(a, topic, [group[i - 1], group[(i + 1) % len(group)]]))
+            related = neighbors[slug] + [group[i - 1]["slug"], group[(i + 1) % len(group)]["slug"]]
+            full.append(article(a, topic, [by_slug[key] for key in dict.fromkeys(related)]))
             index.append(f"""<a class="guide-link" href="{slug}.html"><strong>{escape(a['title'])}</strong>
 <p>{inline(a['description'])}</p></a>""")
             entries.append(f"- [{a['title']}]({BASE}guides/{slug}.md): {a['description']}")

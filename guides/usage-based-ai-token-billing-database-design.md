@@ -66,7 +66,7 @@ Streaming creates a different blind spot. A disconnected client may miss the fin
 - Enforce a unique rate per revision and category in the production table. Duplicate rate rows multiply usage even when all facts are unique.
 - Compare one large operation with equivalent smaller operations under aggregate rounding. Confirm both produce the same total for a linear price schedule.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=usage-based-ai-token-billing-database-design)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=usage-based-ai-token-billing-database-design)
 
 ## Frequently asked questions
 
@@ -87,3 +87,9 @@ Identical prompts can represent legitimate separate purchases. Use explicit oper
 - [PostgreSQL exact numeric types](https://www.postgresql.org/docs/current/datatype-numeric.html)
 
 - [Stripe recording usage and meter processing](https://docs.stripe.com/billing/subscriptions/usage-based/recording-usage-api)
+
+## Related guides
+
+- [Allocate rounding cents in a multi-currency PostgreSQL ledger](https://soldierking04d.github.io/dev-creator-tools/guides/multi-currency-cents-rounding-ledger-sql.md)
+- [Handle out-of-order Stripe webhooks without rolling back access](https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.md)
+- [SQL queries to audit silent SaaS revenue leakage](https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.md)

@@ -72,7 +72,7 @@ A useful support report fits in a few sentences. State the expected publication 
 - Separate a transfer failure, a pending review, an audience restriction and a stale counter.
 - Collect one authorized playback observation and redact sensitive details from any report.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=desktop-vpn-zero-views-tiktok-sandbox-fix)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=desktop-vpn-zero-views-tiktok-sandbox-fix)
 
 ## Frequently asked questions
 
@@ -97,3 +97,8 @@ Record the successful playback and the report’s observation time. Recheck the 
 - [TikTok content reviews, violations and appeals](https://support.tiktok.com/en/safety-hc/account-and-user-safety/content-violations-and-bans)
 
 - [Report a problem to TikTok](https://support.tiktok.com/en/using-tiktok/report-a-problem/report-a-problem)
+
+## Related guides
+
+- [Export short video with the right frame rate, GOP and BT.709 color](https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.md)
+- [Audit cut density in an AI-assisted product story](https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.md)

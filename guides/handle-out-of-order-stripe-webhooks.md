@@ -78,7 +78,7 @@ Finally, test an invoice payment that arrives before any local subscription reco
 - Delay the first API response until the second worker commits. Assert that the first worker produces neither an overwrite nor a reminder.
 - Simulate a worker crash after incrementing the requested generation. Confirm that the outstanding row can be discovered and completed without another event.
 
-[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=handle-out-of-order-stripe-webhooks)
+[Payment Ledger, Webhook Idempotency & AI-Credit Billing · $99 Production Kit](https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=handle-out-of-order-stripe-webhooks)
 
 ## Frequently asked questions
 
@@ -101,3 +101,10 @@ Keep payment history and reminder policy per invoice. Evaluate workspace access 
 - [Stripe subscription webhook events](https://docs.stripe.com/billing/subscriptions/webhooks)
 
 - [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)
+
+## Related guides
+
+- [Reconcile a Stripe subscription upgrade with signed proration lines](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-subscription-upgrade-proration-ledger.md)
+- [Detect zombie subscriptions after missed or reordered webhooks](https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.md)
+- [Reconcile a Stripe payout CSV with orders using SQL](https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.md)
+- [Database design for usage-based AI token billing](https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.md)

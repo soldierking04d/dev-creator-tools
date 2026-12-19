@@ -64,7 +64,7 @@ Watch the outcomes that matter after release. Count confirmed reservations, conf
 - Exercise a stale browser tab and confirm the losing visitor gets a useful choice without seeing another member’s details.
 - Rehearse duplicate resolution, migration timing and the fallback procedure before applying constraints to existing data.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=vibe-coding-production-refactor-checklist)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=vibe-coding-production-refactor-checklist)
 
 ## Frequently asked questions
 
@@ -85,3 +85,8 @@ The service may treat every completed SQL statement as success. An insert using 
 - [PostgreSQL constraints](https://www.postgresql.org/docs/current/ddl-constraints.html)
 
 - [PostgreSQL INSERT and conflicts](https://www.postgresql.org/docs/current/sql-insert.html)
+
+## Related guides
+
+- [A pre-completion test gate for coding agents](https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.md)
+- [Claude Code subagent context isolation when two reviewers disagree](https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.md)

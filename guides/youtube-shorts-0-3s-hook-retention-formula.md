@@ -65,7 +65,7 @@ For the next repair, change only the timing of the visible fault while retaining
 - Collect unaided descriptions from separate muted and sound-on viewers.
 - Keep initial viewing decisions, duration and traffic sources in separate columns.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=youtube-shorts-0-3s-hook-retention-formula)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=youtube-shorts-0-3s-hook-retention-formula)
 
 ## Frequently asked questions
 
@@ -86,3 +86,10 @@ Repeated viewing can affect the shape of retention and average percentage viewed
 - [YouTube Shorts analytics definitions](https://support.google.com/youtube/answer/12220281?hl=en)
 
 - [YouTube audience retention reports](https://support.google.com/youtube/answer/9314415?hl=en)
+
+## Related guides
+
+- [Build a TikTok Shop caption safe zone overlay from actual screen captures](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.md)
+- [Match a YouTube Shorts loop seam by waveform and frame count](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.md)
+- [Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.md)
+- [Export short video with the right frame rate, GOP and BT.709 color](https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.md)

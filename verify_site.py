@@ -17,15 +17,25 @@ claude-md-anti-slop-rules cursor-rules-minimal-diff-discipline
 stateless-multi-agent-wal-memory agents-md-codex-claude-shared-config
 stop-llm-context-rot-3kb-budget mcp-server-token-cost-circuit-breaker
 ai-agent-pre-completion-test-gate vibe-coding-production-refactor-checklist
+claude-code-subagent-context-isolation codex-cli-noninteractive-ci-recipes
+cursor-large-monorepo-indexing-fix prevent-ai-test-mock-cheating
+mcp-tool-schema-token-compression git-pre-commit-ai-diff-size-gate
 tiktok-200-view-jail-technical-diagnosis ffmpeg-strip-ai-video-metadata-fingerprint
 ffmpeg-loudnorm-14-lufs-shorts-tiktok youtube-shorts-0-3s-hook-retention-formula
 short-video-cfr-gop-color-space-bt709-export desktop-vpn-zero-views-tiktok-sandbox-fix
 ai-drama-commerce-pacing-cut-density-audit automated-ffprobe-preflight-qa-pipeline
+instagram-reels-vfr-audio-desync-ffmpeg tiktok-shop-caption-safe-zone-overlay
+ffmpeg-detect-black-frames-silence-gaps youtube-shorts-loop-seam-waveform-match
+batch-burn-word-level-srt-subtitles-ffmpeg faceless-map-animation-ken-burns-ffmpeg
 stripe-webhook-idempotency-postgresql double-entry-ledger-schema-postgresql
 prevent-ai-credit-wallet-race-conditions-sql reconcile-stripe-payout-csv-with-orders-sql
 handle-out-of-order-stripe-webhooks usage-based-ai-token-billing-database-design
 audit-silent-revenue-leakage-saas-queries chargeback-refund-reversal-immutable-ledger
+postgresql-advisory-locks-vs-select-for-update stripe-subscription-upgrade-proration-ledger
+idempotency-key-expiration-cleanup-sql detect-zombie-subscriptions-webhook-drift
+multi-currency-cents-rounding-ledger-sql ai-api-prepaid-wallet-auto-topup-race-fix
 """.split()
+PER_TOPIC = 14
 TABS = ["agent-auditor", "video-preflight", "ledger-reconciler"]
 SKUS = ["wahvap", "ayazln", "mskxvc"]
 ERRORS = []
@@ -142,7 +152,7 @@ def privacy():
 def main():
     expected = {"index.html", "guides/index.html"} | {f"guides/{s}.html" for s in SLUGS}
     actual = {p.relative_to(ROOT).as_posix() for p in ROOT.glob("guides/*.html")}
-    check(actual == expected - {"index.html"}, "Guide directory must have the index and 24 expected pages")
+    check(actual == expected - {"index.html"}, "Guide directory must have the index and 42 expected pages")
     pages = {name: Page(name) for name in sorted(expected | actual)}
     for name, page in pages.items():
         for link in page.links:
@@ -158,26 +168,41 @@ def main():
     for link in re.findall(r"""url\(["']?([^'")]+)""", read("styles.css")):
         if not link.startswith("data:"):
             check_link("styles.css", link, pages)
-    short, full = read("llms.txt"), read("llms-full.txt")
+    short, full, catalog = read("llms.txt"), read("llms-full.txt"), read("guides/index.md")
     check(short.startswith("# StackCheck\n") and full.startswith(short), "Invalid discovery header")
+    check(len(set(SLUGS)) == len(SLUGS) == 42, "Expected 42 distinct guide slugs")
+    directory = pages["guides/index.html"]
+    parts = [item.get("url", "") for block in directory.blocks
+             if isinstance(block, dict) and block.get("@type") == "CollectionPage"
+             for item in block.get("hasPart", []) if isinstance(item, dict)]
+    check(sorted(parts) == sorted(BASE + f"guides/{s}.html" for s in SLUGS), "CollectionPage coverage")
+    mirrors = {f"{s}.md" for s in SLUGS}
+    check({p.name for p in ROOT.glob("guides/*.md")} == mirrors | {"index.md"}, "Markdown coverage")
     for i, slug in enumerate(SLUGS):
         name = f"guides/{slug}.html"
-        page, group = pages[name], i // 8
+        page, group = pages[name], i // PER_TOPIC
         types = {b.get("@type"): b for b in page.blocks if isinstance(b, dict)}
         check("TechArticle" in types and len(types.get("FAQPage", {}).get("mainEntity", [])) == 3,
               f"{slug}: expected TechArticle and three FAQs")
         check("../index.html#" + TABS[group] in page.links, f"{slug}: missing matching tool")
-        cta = f"https://soldierking8.gumroad.com/l/{SKUS[group]}?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign={slug}"
-        check(cta in page.links, f"{slug}: wrong guide CTA")
-        check(slug + ".html" in pages["guides/index.html"].links, f"{slug}: absent from directory")
+        cta = f"https://soldierking8.gumroad.com/l/{SKUS[group]}?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign={slug}"
+        check(page.links.count(cta) == 1, f"{slug}: wrong guide CTA")
+        check(directory.links.count(slug + ".html") == 1, f"{slug}: missing or duplicate directory entry")
         check('data-copy="example"' in page.raw and "example" in page.ids, f"{slug}: missing copy action")
         md = read(f"guides/{slug}.md").strip()
-        check(BASE + f"guides/{slug}.md" in short and md in full, f"{slug}: discovery text missing")
+        url = BASE + f"guides/{slug}.md"
+        check(short.count(url) == catalog.count(url) == full.count(md) == 1,
+              f"{slug}: discovery text missing or duplicated")
+        check(md.count(cta) == 1, f"{slug}: wrong Markdown CTA")
+        related = {link[:-5] for link in page.links if link.endswith(".html") and link[:-5] in SLUGS}
+        check(slug not in related and len(related) >= 2 and all(
+            slug + ".html" in pages[f"guides/{s}.html"].links and BASE + f"guides/{s}.md" in md
+            for s in related), f"{slug}: missing reciprocal or Markdown links")
         prose = re.sub(r"```.*?```", "", md.split("## Technical references")[0], flags=re.S)
         check(800 <= len(prose.split()) <= 1400, f"{slug}: outside article length range")
     try:
         urls = [el.text for el in ET.fromstring(read("sitemap.xml")).findall(".//{*}loc")]
-        check(len(urls) == 26 and set(urls) == {p.canonical for p in pages.values()}, "Sitemap coverage")
+        check(len(urls) == len(pages) and set(urls) == {p.canonical for p in pages.values()}, "Sitemap coverage")
     except ET.ParseError:
         ERRORS.append("Malformed sitemap")
     check("Sitemap: " + BASE + "sitemap.xml" in read("robots.txt"), "robots.txt sitemap directive")

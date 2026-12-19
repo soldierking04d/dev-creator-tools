@@ -70,7 +70,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Handle out-of-order Stripe webhooks without rolling back access</h1><p class="lead">Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.</p>
@@ -132,7 +132,7 @@ SELECT * FROM access_refresh WHERE requested &gt; applied;</code></pre></div>
 <li>Simulate a worker crash after incrementing the requested generation. Confirm that the outstanding row can be discovered and completed without another event.</li>
 </ul>
 <aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=handle-out-of-order-stripe-webhooks">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=handle-out-of-order-stripe-webhooks">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Why not assign a permanent rank to each status?</h3><p>A subscription can move from overdue back to active and later become overdue again. A fixed ordering of status names prevents legitimate recovery or hides a later failure.</p>
 <h3>Do all webhooks require another API request?</h3><p>Historical records can often be stored from verified snapshots. Refresh the resources that determine current decisions, and combine closely spaced requests when the business tolerates a short delay.</p>
@@ -142,6 +142,8 @@ SELECT * FROM access_refresh WHERE requested &gt; applied;</code></pre></div>
 <li><a href="https://docs.stripe.com/billing/subscriptions/webhooks">Stripe subscription webhook events</a></li>
 <li><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL transaction isolation</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="stripe-subscription-upgrade-proration-ledger.html">Reconcile a Stripe subscription upgrade with signed proration lines</a></li>
+<li><a href="detect-zombie-subscriptions-webhook-drift.html">Detect zombie subscriptions after missed or reordered webhooks</a></li>
 <li><a href="reconcile-stripe-payout-csv-with-orders-sql.html">Reconcile a Stripe payout CSV with orders using SQL</a></li>
 <li><a href="usage-based-ai-token-billing-database-design.html">Database design for usage-based AI token billing</a></li>
 </ul></article></main>

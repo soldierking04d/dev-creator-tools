@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Batch burn word-level SRT subtitles with FFmpeg and libass | StackCheck</title>
+<meta name="description" content="Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.html">
+<link rel="alternate" type="text/markdown" href="batch-burn-word-level-srt-subtitles-ffmpeg.md">
+<meta property="og:title" content="Batch burn word-level SRT subtitles with FFmpeg and libass">
+<meta property="og:description" content="Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Batch burn word-level SRT subtitles with FFmpeg and libass",
+  "description": "Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg-filters.html",
+    "https://docs.python.org/3/library/subprocess.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why is the subtitle visible twice?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The input may already have burned text or the player may display a sidecar automatically. Open the output in a separate folder with external subtitles disabled and inspect a decoded frame. Existing burned pixels require the original clean video."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I copy the video stream to save time?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Drawing text changes decoded pixels, so the filtered video must be encoded again. An unchanged compatible audio stream can often be copied. The example encodes audio for predictable MP4 compatibility across a mixed source folder."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why are captions consistently early?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Check whether the transcription service received audio with leading silence removed. Compare the first and last visible words with the waveform. A constant offset can be corrected in the timestamps, while increasing drift requires a separate clock investigation."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Batch burn word-level SRT subtitles with FFmpeg and libass</h1><p class="lead">Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>Why the right words appear on the wrong clip</h2>
+<p>An editor exports a folder of vertical videos and another folder of word timestamps. A shell loop sorts both lists and pairs them by position. One missing translation shifts every later subtitle file onto the next video. FFmpeg returns success because both inputs are valid. The first reliable fix is to make the pairing rule explicit and abort the batch before rendering any ambiguous pair.</p>
+<p>This example requires one UTF-8 SRT file beside every lowercase MP4 with exactly the same stem. The video already has its delivery dimensions and a zero based timeline. Each cue contains a word or a short phrase with its own start and end. The script burns the supplied intervals as written. It cannot recover word timing from an ordinary sentence subtitle.</p>
+<p>Check that your build lists the <code>subtitles</code> filter with <code>ffmpeg -hide_banner -filters</code>. That filter uses libass. If it is missing, install a build with that support before debugging paths or fonts. Confirm the chosen typeface covers every language in the batch on the rendering machine.</p>
+<h2>Validate the cue sequence and isolate filter paths</h2>
+<p>Put inputs in <code>incoming</code> and save this Python script beside that directory. Run it from the parent directory. It accepts a deliberately narrow SRT format with numeric indices and comma separated milliseconds. The parser rejects empty bodies, malformed timestamps, reversed intervals and overlapping cues. It also stops on an unmatched subtitle or an existing output to avoid silently overwriting prior work.</p>
+<p>Passing a list of arguments to the subprocess avoids shell interpolation. Filter expressions still have their own escaping rules, so the script copies each subtitle into a temporary working directory under a constant filename. The video and output paths are absolute arguments outside the filter expression. A filename like <code>Chef&#x27;s demo 2.mp4</code> never enters the filter parser.</p>
+<p>The example assumes one writer per output folder. Each encode goes into a temporary file on the same filesystem and is renamed after FFmpeg succeeds. A failed encode can leave earlier completed outputs in place. Move verified results to a separate archive before retrying the unfinished subset.</p>
+<div class="snippet"><div class="row"><strong>python</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">from pathlib import Path
+import re, subprocess, tempfile
+
+def millis(s):
+    m = re.fullmatch(r&quot;(\d{2}):([0-5]\d):([0-5]\d),(\d{3})&quot;, s)
+    if not m:
+        raise ValueError(s)
+    h, minute, sec, ms = map(int, m.groups())
+    return ((h * 60 + minute) * 60 + sec) * 1000 + ms
+
+src = Path(&quot;incoming&quot;).resolve()
+out = Path(&quot;burned&quot;).resolve()
+out.mkdir(exist_ok=True)
+videos = sorted(src.glob(&quot;*.mp4&quot;))
+if not videos or {v.with_suffix(&quot;.srt&quot;) for v in videos} != set(src.glob(&quot;*.srt&quot;)):
+    raise SystemExit(&quot;Expected one matching SRT per MP4&quot;)
+jobs = []
+for video in videos:
+    text = video.with_suffix(&quot;.srt&quot;).read_text(encoding=&quot;utf-8-sig&quot;)
+    previous = 0
+    for block in re.split(r&quot;\n[ \t]*\n+&quot;, text.strip()):
+        index, timing, body = block.split(&quot;\n&quot;, 2)
+        a, b = map(millis, timing.split(&quot; --&gt; &quot;))
+        if not index.isdigit() or not body.strip() or a &lt; previous or b &lt;= a:
+            raise ValueError((video.name, timing))
+        previous = b
+    final = out / video.name
+    if final.exists():
+        raise FileExistsError(final)
+    jobs.append((video, text, final))
+
+for video, text, final in jobs:
+    with tempfile.TemporaryDirectory(dir=out) as work:
+        temp = Path(work)
+        (temp / &quot;words.srt&quot;).write_text(text, encoding=&quot;utf-8&quot;)
+        subprocess.run([
+            &quot;ffmpeg&quot;, &quot;-v&quot;, &quot;error&quot;, &quot;-n&quot;, &quot;-i&quot;, str(video),
+            &quot;-map&quot;, &quot;0:v:0&quot;, &quot;-map&quot;, &quot;0:a:0?&quot;, &quot;-vf&quot;,
+            &quot;subtitles=words.srt:force_style=&#x27;FontSize=18,Outline=2,MarginV=36&#x27;&quot;,
+            &quot;-c:v&quot;, &quot;libx264&quot;, &quot;-crf&quot;, &quot;18&quot;, &quot;-pix_fmt&quot;, &quot;yuv420p&quot;,
+            &quot;-c:a&quot;, &quot;aac&quot;, &quot;result.mp4&quot;
+        ], cwd=work, check=True)
+        (temp / &quot;result.mp4&quot;).rename(final)</code></pre></div>
+<h2>Check what a word means on the frame grid</h2>
+<p>A timestamp can describe a ten millisecond cue even when no delivered frame falls inside it. At thirty frames per second, adjacent frames are about thirty three milliseconds apart. A short cue may appear on one frame or disappear completely depending on its phase. Inspect the rendered sequence one frame at a time around rapid speech and punctuation.</p>
+<p>Do not blindly extend every short word. Extending a cue past the next start creates collisions and can push later words into another line. Merge tightly spaced words into a readable phrase while keeping the first start and final end. Listen to the voice at normal speed and check whether the grouped phrase still follows the speaker.</p>
+<p>For an effect where an entire line stays visible and one active word changes color, use an ASS karaoke authoring workflow with explicit syllable durations. Independent SRT cues replace each other. They contain no durable description of a highlighted word inside a persistent line.</p>
+<h2>Verify the output after a font or layout change</h2>
+<p>Choose one fixture with a long word, one with punctuation and one with a non-Latin script. Render them on the actual production host. Compare line breaks, missing glyphs, the baseline and the gap above any product controls. A successful process exit can still hide a fallback font that changes the text width.</p>
+<p>Review the first spoken word and the final word near the cut. A subtitle beginning after the last video frame is syntactically valid and never visible. For long batches, compare the last cue time with the video duration from FFprobe and flag obvious overruns before dispatch. Keep the source captions for accessibility and later corrections.</p>
+<h2>Verification checklist</h2><ul>
+<li>Confirm one matching subtitle per input and test an apostrophe and spaces in a filename.</li>
+<li>Add an overlapping cue to the final input and verify that validation stops before the first encode.</li>
+<li>Inspect very short cues against actual frame times and group words where readability suffers.</li>
+<li>Check representative glyphs, the first and last spoken word and the clean output directory before delivery.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=batch-burn-word-level-srt-subtitles-ffmpeg">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Why is the subtitle visible twice?</h3><p>The input may already have burned text or the player may display a sidecar automatically. Open the output in a separate folder with external subtitles disabled and inspect a decoded frame. Existing burned pixels require the original clean video.</p>
+<h3>Can I copy the video stream to save time?</h3><p>Drawing text changes decoded pixels, so the filtered video must be encoded again. An unchanged compatible audio stream can often be copied. The example encodes audio for predictable MP4 compatibility across a mixed source folder.</p>
+<h3>Why are captions consistently early?</h3><p>Check whether the transcription service received audio with leading silence removed. Compare the first and last visible words with the waveform. A constant offset can be corrected in the timestamps, while increasing drift requires a separate clock investigation.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg subtitle rendering</a></li>
+<li><a href="https://docs.python.org/3/library/subprocess.html">Python subprocess argument handling</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="automated-ffprobe-preflight-qa-pipeline.html">Build an automated ffprobe preflight for short-video exports</a></li>
+<li><a href="short-video-cfr-gop-color-space-bt709-export.html">Export short video with the right frame rate, GOP and BT.709 color</a></li>
+<li><a href="youtube-shorts-loop-seam-waveform-match.html">Match a YouTube Shorts loop seam by waveform and frame count</a></li>
+<li><a href="faceless-map-animation-ken-burns-ffmpeg.html">Animate a map with FFmpeg zoompan without jitter or a stretched coastline</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

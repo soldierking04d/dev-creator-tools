@@ -71,7 +71,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
 <h1>Export short video with the right frame rate, GOP and BT.709 color</h1><p class="lead">Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.</p>
@@ -115,7 +115,7 @@ ffprobe -v error -select_streams V:0 -skip_frame nokey -show_frames \
 <li>Measure keyframe spacing on the encoded output and test uninterrupted playback and seeking.</li>
 </ul>
 <aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=short-video-cfr-gop-color-space-bt709-export">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=short-video-cfr-gop-color-space-bt709-export">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Should I convert every vertical clip to 60 fps?</h3><p>Preserve the intended motion cadence where possible. Duplicating pictures to reach sixty does not capture new motion and may increase encoding work.</p>
 <h3>Does a two-second GOP improve reach?</h3><p>The interval concerns compression, seeking and delivery requirements. Choose it for your workflow and use the destination’s current encoding guidance.</p>
@@ -126,6 +126,9 @@ ffprobe -v error -select_streams V:0 -skip_frame nokey -show_frames \
 <li><a href="https://ffmpeg.org/ffmpeg-codecs.html#libx264_002c-libx264rgb">FFmpeg libx264 encoder settings</a></li>
 <li><a href="https://ffmpeg.org/ffprobe.html">ffprobe options and output formats</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="instagram-reels-vfr-audio-desync-ffmpeg.html">Fix Instagram Reels audio drift from variable frame rate footage</a></li>
+<li><a href="batch-burn-word-level-srt-subtitles-ffmpeg.html">Batch burn word-level SRT subtitles with FFmpeg and libass</a></li>
+<li><a href="faceless-map-animation-ken-burns-ffmpeg.html">Animate a map with FFmpeg zoompan without jitter or a stretched coastline</a></li>
 <li><a href="youtube-shorts-0-3s-hook-retention-formula.html">How to test the first three seconds of a YouTube Short</a></li>
 <li><a href="desktop-vpn-zero-views-tiktok-sandbox-fix.html">TikTok shows zero views after a desktop upload. What can you verify?</a></li>
 </ul></article></main>

@@ -59,7 +59,7 @@ If the editor keeps touching unrelated files, identify the process responsible. 
 - Open the new regression test directly and confirm it covers the page numbering used by the caller.
 - Check that every generated artifact has a documented reason to change and that unrelated edits survived.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=cursor-rules-minimal-diff-discipline)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=cursor-rules-minimal-diff-discipline)
 
 ## Frequently asked questions
 
@@ -82,3 +82,10 @@ Only when you can reliably distinguish them from the original work and meaningfu
 - [Git diff reference](https://git-scm.com/docs/git-diff)
 
 - [Git status reference](https://git-scm.com/docs/git-status)
+
+## Related guides
+
+- [Fix Cursor indexing gaps in a large monorepo without hiding source](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-large-monorepo-indexing-fix.md)
+- [Build a Git pre-commit size gate for AI-generated diffs](https://soldierking04d.github.io/dev-creator-tools/guides/git-pre-commit-ai-diff-size-gate.md)
+- [CLAUDE.md rules that catch plausible but wrong code](https://soldierking04d.github.io/dev-creator-tools/guides/claude-md-anti-slop-rules.md)
+- [Stateless agents with a write-ahead work log](https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.md)

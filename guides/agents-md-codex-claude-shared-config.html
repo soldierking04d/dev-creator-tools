@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>Share AGENTS.md between Codex and Claude Code</h1><p class="lead">Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.</p>
@@ -111,7 +111,7 @@
 <li>Regenerate the catalog twice and confirm that translated forms survive a clean build and a fresh session.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=agents-md-codex-claude-shared-config">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=agents-md-codex-claude-shared-config">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Do I always need a CLAUDE.md wrapper?</h3><p>No. A compatible Claude Code setup can read AGENTS.md directly. Use a wrapper when you need an explicit import or additional Claude-specific guidance. Check what the client actually loaded after changing the layout.</p>
 <h3>Will a nested AGENTS.md always apply from the repository root?</h3><p>Do not assume that. Codex builds its initial project chain toward the working directory. Claude can discover some nested instructions as it reads files. A root pointer to a required package workflow makes the dependency explicit.</p>
@@ -120,6 +120,7 @@
 <li><a href="https://developers.openai.com/codex/guides/agents-md/">OpenAI guidance for AGENTS.md</a></li>
 <li><a href="https://code.claude.com/docs/en/memory">Claude Code project instructions and imports</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="codex-cli-noninteractive-ci-recipes.html">Codex CLI noninteractive CI recipes for dependable JSON reviews</a></li>
 <li><a href="stateless-multi-agent-wal-memory.html">Stateless agents with a write-ahead work log</a></li>
 <li><a href="stop-llm-context-rot-3kb-budget.html">Use a 3 KB handoff to reduce context drift</a></li>
 </ul></article></main>

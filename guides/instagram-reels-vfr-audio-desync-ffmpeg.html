@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Fix Instagram Reels audio drift from variable frame rate footage | StackCheck</title>
+<meta name="description" content="Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.html">
+<link rel="alternate" type="text/markdown" href="instagram-reels-vfr-audio-desync-ffmpeg.md">
+<meta property="og:title" content="Fix Instagram Reels audio drift from variable frame rate footage">
+<meta property="og:description" content="Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Fix Instagram Reels audio drift from variable frame rate footage",
+  "description": "Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg-filters.html",
+    "https://ffmpeg.org/ffprobe.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I fix this with an input frame rate flag?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For a timestamped phone recording, forcing an input rate can reinterpret timing that was already correct. Inspect decoded presentation times first. Input rate declarations are useful for sources such as image sequences that lack their own playback clock."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why did the duration change by a small amount?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A video grid ends on a frame boundary and compressed audio uses blocks of samples. Inspect decoded event alignment and the last visible frame before treating a small container duration discrepancy as evidence of accumulating drift."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Will this preserve HDR from my phone?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "This example assumes an SDR source suitable for an eight bit delivery copy. Inspect color primaries, transfer characteristics and mastering metadata first. Use a deliberate color managed conversion for HDR footage and compare highlights on a suitable display."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Fix Instagram Reels audio drift from variable frame rate footage</h1><p class="lead">Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>A clap starts in sync and ends four frames late</h2>
+<p>A phone recording plays correctly in the camera roll. After editing for Reels, a hand clap near the beginning looks convincing, but a closing product tap sounds early. Moving the entire soundtrack fixes the tap and spoils the clap. That is the signature of a timing problem that changes over the clip. A fixed offset alone cannot explain both observations.</p>
+<p>Keep the camera file, the editor export and a local copy of the upload candidate. For each, identify three visible impacts with sharp audio transients near the beginning, middle and end. Measure sound time minus picture time using the same convention throughout. A negative value means the sound arrives early. Check the source with wired monitoring or a waveform display to remove Bluetooth latency from the measurement.</p>
+<p>If the three measurements are roughly minus eighty milliseconds, investigate a consistent start offset. If they are zero, minus sixty and minus one hundred twenty milliseconds, investigate a clock or frame interpretation error. If the change occurs at one cut, inspect that edit for a slipped audio region or missing packet before converting the entire project.</p>
+<h2>Examine the presentation timeline before encoding</h2>
+<p>The following Bash recipe expects a short file called <code>camera.mov</code> with one intended video track and one intended audio track. It prints stream information and a sample of decoded presentation times, then builds a new MP4. It assumes the original presentation timestamps already describe synchronized action. Work from that source when an intermediate editor has discarded them.</p>
+<p>Compare successive frame times. At thirty frames per second most steps should be near 0.0333 seconds. Occasional rounding differences of a single timebase tick are ordinary. A sustained mixture of substantially different intervals can indicate variable capture cadence. The nominal and average rate fields alone cannot establish the timing of a particular frame.</p>
+<p>The <code>fps</code> filter selects or duplicates pictures on a regular output grid using their presentation timestamps. It can preserve a visible pause by repeating a frame. Replacing the timeline with a formula based only on frame number would erase that pause and move every later visual event.</p>
+<div class="snippet"><div class="row"><strong>bash</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">set -eu
+ffprobe -v error -show_entries \
+  stream=index,codec_type,start_time,duration,time_base,r_frame_rate,avg_frame_rate,sample_rate \
+  -of json camera.mov
+ffprobe -v error -select_streams v:0 -show_frames \
+  -show_entries frame=best_effort_timestamp_time -of csv=p=0 camera.mov \
+  &gt; camera-times.csv
+sed -n &#x27;1,20p&#x27; camera-times.csv
+ffmpeg -hide_banner -n -i camera.mov -map 0:v:0 -map 0:a:0 \
+  -vf &quot;fps=30,format=yuv420p&quot; -c:v libx264 -crf 18 \
+  -c:a aac -ar 48000 -b:a 192k -movflags +faststart reels-cfr.mp4
+ffprobe -v error -select_streams v:0 -count_frames \
+  -show_entries stream=nb_read_frames,avg_frame_rate,duration \
+  -of default=nw=1 reels-cfr.mp4</code></pre></div>
+<h2>Choose a cadence and keep the original relationship</h2>
+<p>Thirty is an example for a project edited on a thirty frame grid. A project built around fractional broadcast cadence may need <code>30000/1001</code> instead. Confirm the intended sequence rate before changing it. Conforming a clip by interpreting every captured frame at a new rate deliberately changes its duration, which is a separate operation from resampling a timeline.</p>
+<p>The example encodes audio at forty eight kilohertz and leaves deliberate track offsets alone. Changing the sample rate during encoding does not repair a soundtrack recorded against a faulty clock. Avoid resetting video and audio to zero independently when one track intentionally starts later. Check stream start times along with the first visible impact.</p>
+<p>If the source audio itself drifts, measure the elapsed sound interval between two known events and divide it by the corresponding picture interval. For audio that spans 60.12 seconds over exactly 60 seconds of picture, an experimental <code>atempo=1.002</code> shortens that interval. Align the first landmark separately, check the middle one and reject the correction if the drift is nonlinear.</p>
+<h2>Verify the file that will actually be uploaded</h2>
+<p>Import the new copy into a clean timeline with the intended rate. Disable automatic speed adjustments. Export a short section around the problematic cut and measure the same three landmarks in the finished sequence. A stable camera conversion followed by a drifting editor export directs the investigation toward project settings or a secondary audio recording.</p>
+<p>Keep a local reference of the delivered file. If only platform playback looks wrong, compare another device and repeat after processing has completed. Do not keep stretching the master to compensate for one playback path.</p>
+<h2>Verification checklist</h2><ul>
+<li>Record signed sync errors for three identifiable impacts in both the camera source and the editor export.</li>
+<li>Inspect consecutive decoded timestamps across a suspected gap as well as the first few frames.</li>
+<li>Check the intended track selection, cadence and start offset before replacing media in an existing edit.</li>
+<li>Verify the final file on a second playback path and keep a copy of the unmodified source.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=instagram-reels-vfr-audio-desync-ffmpeg">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Can I fix this with an input frame rate flag?</h3><p>For a timestamped phone recording, forcing an input rate can reinterpret timing that was already correct. Inspect decoded presentation times first. Input rate declarations are useful for sources such as image sequences that lack their own playback clock.</p>
+<h3>Why did the duration change by a small amount?</h3><p>A video grid ends on a frame boundary and compressed audio uses blocks of samples. Inspect decoded event alignment and the last visible frame before treating a small container duration discrepancy as evidence of accumulating drift.</p>
+<h3>Will this preserve HDR from my phone?</h3><p>This example assumes an SDR source suitable for an eight bit delivery copy. Inspect color primaries, transfer characteristics and mastering metadata first. Use a deliberate color managed conversion for HDR footage and compare highlights on a suitable display.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg video filter reference</a></li>
+<li><a href="https://ffmpeg.org/ffprobe.html">FFprobe stream and frame options</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="short-video-cfr-gop-color-space-bt709-export.html">Export short video with the right frame rate, GOP and BT.709 color</a></li>
+<li><a href="automated-ffprobe-preflight-qa-pipeline.html">Build an automated ffprobe preflight for short-video exports</a></li>
+<li><a href="tiktok-shop-caption-safe-zone-overlay.html">Build a TikTok Shop caption safe zone overlay from actual screen captures</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

@@ -70,7 +70,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Reconcile a Stripe payout CSV with orders using SQL</h1><p class="lead">Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.</p>
@@ -120,7 +120,7 @@ ORDER BY movement;</code></pre></div>
 <li>Reconcile each settlement currency independently and retain the bank reference alongside the payout evidence for the completed review.</li>
 </ul>
 <aside class="offer"><div><h3>Payment Ledger, Webhook Idempotency &amp; AI-Credit Billing</h3><p>$99 Production Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=reconcile-stripe-payout-csv-with-orders-sql">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=reconcile-stripe-payout-csv-with-orders-sql">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Can I match a payment by amount and date?</h3><p>Those fields help narrow a search when references are missing. Two customers can pay the same amount within seconds, so require independent evidence before persisting an order association.</p>
 <h3>What if the customer paid in euros but I received dollars?</h3><p>Compare the settlement amounts in dollars and retain the original euro values separately. Investigate the recorded conversion rate and any conversion fees before attributing a difference to the order.</p>

@@ -62,7 +62,7 @@ Finish with a full-speed phone playback. Watch the sticker cross the diagram, li
 - Verify the intended SDR grade, matrix, transfer, primaries and range before signaling them.
 - Measure keyframe spacing on the encoded output and test uninterrupted playback and seeking.
 
-[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=short-video-cfr-gop-color-space-bt709-export)
+[ShortForge AI Video Preflight & Hook Deconstructor · $29 Complete CLI](https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=short-video-cfr-gop-color-space-bt709-export)
 
 ## Frequently asked questions
 
@@ -87,3 +87,11 @@ Prepare a proper SDR version with suitable tone and gamut handling. Verify actua
 - [FFmpeg libx264 encoder settings](https://ffmpeg.org/ffmpeg-codecs.html#libx264_002c-libx264rgb)
 
 - [ffprobe options and output formats](https://ffmpeg.org/ffprobe.html)
+
+## Related guides
+
+- [Fix Instagram Reels audio drift from variable frame rate footage](https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.md)
+- [Batch burn word-level SRT subtitles with FFmpeg and libass](https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.md)
+- [Animate a map with FFmpeg zoompan without jitter or a stretched coastline](https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.md)
+- [How to test the first three seconds of a YouTube Short](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.md)
+- [TikTok shows zero views after a desktop upload. What can you verify?](https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.md)

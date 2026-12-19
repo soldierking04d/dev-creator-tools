@@ -69,7 +69,7 @@
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>24</small></a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>Use a 3 KB handoff to reduce context drift</h1><p class="lead">Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.</p>
@@ -115,7 +115,7 @@ print(f&quot;Handoff fits: {len(raw)} of {limit} bytes&quot;)</code></pre></div>
 <li>Check that the next experiment distinguishes two plausible explanations and can run without a production account.</li>
 </ul>
 <aside class="offer"><div><h3>AI Agent Rules &amp; WAL Memory</h3><p>$0+ Free Starter / $19 Complete Kit</p></div>
-<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_guide&amp;utm_campaign=stop-llm-context-rot-3kb-budget">View on Gumroad <i data-icon="external"></i></a></aside>
+<a class="primary" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=stop-llm-context-rot-3kb-budget">View on Gumroad <i data-icon="external"></i></a></aside>
 <h2>Frequently asked questions</h2>
 <h3>Why count bytes instead of words?</h3><p>Bytes are easy to measure consistently on disk across languages. Word boundaries vary, and model token counts depend on the tokenizer. Use the provider’s own accounting when you need a cost estimate or a context limit.</p>
 <h3>What belongs outside the handoff?</h3><p>Keep full traces, lengthy design discussions and completed experiments in durable references with appropriate access controls. Preserve enough information in the summary to decide which reference matters without loading all of them.</p>
@@ -124,6 +124,9 @@ print(f&quot;Handoff fits: {len(raw)} of {limit} bytes&quot;)</code></pre></div>
 <li><a href="https://docs.python.org/3/library/pathlib.html">Python pathlib file operations</a></li>
 <li><a href="https://platform.claude.com/docs/en/build-with-claude/context-windows">Claude context windows</a></li>
 </ul><h2>Related guides</h2><ul>
+<li><a href="claude-code-subagent-context-isolation.html">Claude Code subagent context isolation when two reviewers disagree</a></li>
+<li><a href="cursor-large-monorepo-indexing-fix.html">Fix Cursor indexing gaps in a large monorepo without hiding source</a></li>
+<li><a href="mcp-tool-schema-token-compression.html">Compress MCP tool schemas without changing which calls are valid</a></li>
 <li><a href="agents-md-codex-claude-shared-config.html">Share AGENTS.md between Codex and Claude Code</a></li>
 <li><a href="mcp-server-token-cost-circuit-breaker.html">Build a token budget for noisy MCP tools</a></li>
 </ul></article></main>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Animate a map with FFmpeg zoompan without jitter or a stretched coastline | StackCheck</title>
+<meta name="description" content="Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.html">
+<link rel="alternate" type="text/markdown" href="faceless-map-animation-ken-burns-ffmpeg.md">
+<meta property="og:title" content="Animate a map with FFmpeg zoompan without jitter or a stretched coastline">
+<meta property="og:description" content="Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.">
+<meta property="og:type" content="article">
+<meta property="og:site_name" content="StackCheck">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.html">
+<meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
+<link rel="icon" href="../mark.svg">
+<link rel="stylesheet" href="../styles.css">
+<script defer src="../app.js"></script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Animate a map with FFmpeg zoompan without jitter or a stretched coastline",
+  "description": "Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.html",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Person",
+    "name": "soldierking04d",
+    "url": "https://github.com/soldierking04d"
+  },
+  "articleSection": "Short video & FFmpeg",
+  "citation": [
+    "https://ffmpeg.org/ffmpeg-filters.html",
+    "https://ffmpeg.org/ffmpeg-formats.html"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why does my move keep restarting?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A looped image input feeds additional still frames into the filter. Each input frame can generate a complete animation when duration is set to 180. Use one source frame for one move and cap the output explicitly."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I point the camera at a latitude and longitude?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The filter works in image coordinates. Project geographic coordinates into the original map’s pixel space using its actual bounds and projection first. Check several known points because a simple linear latitude conversion can introduce substantial errors."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the final label hits the edge?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Compute the entire label rectangle at the final zoom. Move the crop origin within its legal range or reduce the zoom until the text fits with room for delivery controls. Protect any nearby river or boundary needed to interpret the name."
+      }
+    }
+  ]
+}</script>
+</head>
+<body>
+<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
+<main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
+<h1>Animate a map with FFmpeg zoompan without jitter or a stretched coastline</h1><p class="lead">Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.</p>
+<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<h2>A smooth camera path begins with the right map crop</h2>
+<p>A narrator describes a crossing between two towns. The editor places a wide map inside a vertical canvas and animates a zoom toward the destination. The coastline looks stretched, the town name slides under the caption and the final frames appear to shake. These are separate errors in aspect ratio, framing and pixel sampling.</p>
+<p>Start with a map you own or have permission to reproduce. Check attribution requirements and keep the required credit visible in the final composition. Use a static high resolution export with readable labels and a known projection. A visual pan across an image does not calculate geographic distance or a travel route. Use a geographic tool upstream if those quantities matter to the narration.</p>
+<p>Choose the opening view before deciding on the zoom. For the example, export a portrait PNG that already contains both towns and the relevant river. Its dimensions are 2160 by 3840, exactly twice the output size on each axis. Do not squeeze a wide screenshot into this rectangle. Crop in the map editor or render a fresh portrait view at the intended scale.</p>
+<h2>Calculate the destination rectangle</h2>
+<p>At zoom one the camera shows the entire prepared map. At zoom 1.5 the visible width is 1440 source pixels and the visible height is 2560. That leaves 720 horizontal pixels and 1280 vertical pixels of possible travel. The example places the crop origin seventy percent across that spare width and forty percent down the spare height.</p>
+<p>The resulting final origin is approximately column 504 and row 512. The camera sees the region from there to column 1944 and row 3072, excluding the far edge. A destination at source coordinate 1500 by 1800 should land near output coordinate 747 by 966. Calculate that point by subtracting the crop origin and multiplying by the output dimension divided by the visible source dimension.</p>
+<p>The filter below uses the output frame number to drive a cosine ease. Frame zero starts at the wide view and frame 179 reaches the target. There are exactly 180 output frames. Supply a single still image without an input loop because the filter produces the entire move from that one frame.</p>
+<div class="snippet"><div class="row"><strong>bash</strong>
+<button data-copy="example"><i data-icon="copy"></i>Copy</button></div>
+<pre tabindex="0"><code id="example">set -eu
+size=$(ffprobe -v error -select_streams v:0 -show_entries stream=width,height \
+  -of csv=s=x:p=0 map.png)
+test &quot;$size&quot; = 2160x3840 || { echo &quot;Prepare a 2160x3840 map&quot;; exit 1; }
+ffmpeg -hide_banner -n -i map.png \
+  -vf &quot;scale=4320:7680:flags=lanczos,format=yuv444p,\
+zoompan=z=&#x27;1+0.25*(1-cos(PI*on/179))&#x27;:x=&#x27;(iw-iw/zoom)*0.70&#x27;:\
+y=&#x27;(ih-ih/zoom)*0.40&#x27;:d=180:s=1080x1920:fps=30,setsar=1,format=yuv420p&quot; \
+  -frames:v 180 -an -c:v libx264 -crf 18 -movflags +faststart move.mp4
+ffprobe -v error -count_frames -select_streams v:0 \
+  -show_entries stream=width,height,nb_read_frames,duration -of json move.mp4
+ffmpeg -v error -n -i move.mp4 -vf &quot;select=&#x27;eq(n,0)+eq(n,90)+eq(n,179)&#x27;&quot; \
+  -fps_mode vfr check-%02d.png</code></pre></div>
+<h2>Diagnose stepping and label shimmer</h2>
+<p>The zoom expression changes continuously, but the crop ultimately lands on a pixel grid. Small movements can round to the same position for several frames and then jump. The example performs the move on a larger working image and uses a full resolution chroma format before converting to the final delivery format. Compare it with a version at native input resolution if memory is limited.</p>
+<p>Inspect diagonal rivers, thin roads and small type at normal speed. Shimmer often comes from fine detail passing through different resampling phases. Increase the source line weight, reduce label density or render a simpler base map. Enlarging an already blurry screenshot cannot recover missing place names.</p>
+<p>Keep fixed narration captions and attribution in an output space overlay after the camera move. Labels that should travel with the landscape belong in the source image or in a separate layer transformed by the same crop. Mixing the two coordinate systems is a common reason a marker slowly drifts away from its town.</p>
+<h2>Time the move against the spoken explanation</h2>
+<p>Read the narration with the animation at normal speed. The departure point should remain identifiable when the viewer hears its name. The destination should be readable before the camera settles. If the viewer must search for the endpoint, consider holding the final framing or simplifying the landmark labels before increasing the zoom.</p>
+<p>Extract the first, middle and last frames and compare their map positions against the intended crop. Inspect the last few frames separately for repeated motion or a sudden stop. A six second animation may need a slightly earlier arrival so the final destination has enough reading time. Reserve that hold explicitly in the frame budget instead of adding an accidental extra cycle.</p>
+<h2>Verification checklist</h2><ul>
+<li>Verify the source aspect ratio and permission to reproduce the map and its attribution.</li>
+<li>Calculate the destination crop and predict where one recognizable landmark should appear in output pixels.</li>
+<li>Decode the full output and check for one hundred eighty frames, square pixels and a six second duration.</li>
+<li>Compare three extracted frames and watch the thinnest lines and labels during normal playback.</li>
+</ul>
+<aside class="offer"><div><h3>ShortForge AI Video Preflight &amp; Hook Deconstructor</h3><p>$29 Complete CLI</p></div>
+<a class="primary" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=faceless-map-animation-ken-burns-ffmpeg">View on Gumroad <i data-icon="external"></i></a></aside>
+<h2>Frequently asked questions</h2>
+<h3>Why does my move keep restarting?</h3><p>A looped image input feeds additional still frames into the filter. Each input frame can generate a complete animation when duration is set to 180. Use one source frame for one move and cap the output explicitly.</p>
+<h3>Can I point the camera at a latitude and longitude?</h3><p>The filter works in image coordinates. Project geographic coordinates into the original map’s pixel space using its actual bounds and projection first. Check several known points because a simple linear latitude conversion can introduce substantial errors.</p>
+<h3>What if the final label hits the edge?</h3><p>Compute the entire label rectangle at the final zoom. Move the crop origin within its legal range or reduce the zoom until the text fits with room for delivery controls. Protect any nearby river or boundary needed to interpret the name.</p>
+<h2>Technical references</h2><ul>
+<li><a href="https://ffmpeg.org/ffmpeg-filters.html">FFmpeg zoompan and scale</a></li>
+<li><a href="https://ffmpeg.org/ffmpeg-formats.html">FFmpeg image sequence formats</a></li>
+</ul><h2>Related guides</h2><ul>
+<li><a href="short-video-cfr-gop-color-space-bt709-export.html">Export short video with the right frame rate, GOP and BT.709 color</a></li>
+<li><a href="ai-drama-commerce-pacing-cut-density-audit.html">Audit cut density in an AI-assisted product story</a></li>
+<li><a href="batch-burn-word-level-srt-subtitles-ffmpeg.html">Batch burn word-level SRT subtitles with FFmpeg and libass</a></li>
+<li><a href="tiktok-200-view-jail-technical-diagnosis.html">Why your TikTok stalled near 200 views</a></li>
+</ul></article></main>
+<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+</body>
+</html>

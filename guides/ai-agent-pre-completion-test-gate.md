@@ -72,7 +72,7 @@ Use the focused result alongside other required checks. A single passing example
 - Verify that a populated export still contains exactly one header and the expected data records.
 - Associate the final result with the tested revision, interpreter and executable source.
 
-[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_guide&utm_campaign=ai-agent-pre-completion-test-gate)
+[AI Agent Rules & WAL Memory · $0+ Free Starter / $19 Complete Kit](https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-agent-pre-completion-test-gate)
 
 ## Frequently asked questions
 
@@ -95,3 +95,11 @@ It can accurately report that the patch is ready for verification and list local
 - [pytest XML reporting](https://docs.pytest.org/en/stable/how-to/output.html)
 
 - [Python subprocess execution](https://docs.python.org/3/library/subprocess.html)
+
+## Related guides
+
+- [Codex CLI noninteractive CI recipes for dependable JSON reviews](https://soldierking04d.github.io/dev-creator-tools/guides/codex-cli-noninteractive-ci-recipes.md)
+- [Prevent AI-generated tests from passing when the implementation is broken](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-test-mock-cheating.md)
+- [Build a Git pre-commit size gate for AI-generated diffs](https://soldierking04d.github.io/dev-creator-tools/guides/git-pre-commit-ai-diff-size-gate.md)
+- [Build a token budget for noisy MCP tools](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.md)
+- [A production refactor checklist for a vibe-coded app](https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.md)
