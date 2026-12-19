@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Weighted rolling limits for Supabase Edge Functions</title>
+<meta name="description" content="Replay a Supabase Edge Function budget across minute boundaries, compute when a weighted request fits, and test exact expiration and duplicate timestamps.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-c.html">
+<style>:root{color-scheme:dark;--bg:#0c131f;--panel:#121e2e;--ink:#f0f5fc;--body:#c3d0e0;--muted:#9fadc2;--rule:#2a394d;--accent:#65e2cc;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:26px}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1140px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:white}
+button{font:inherit;cursor:pointer}
+button,summary,a{touch-action:manipulation}
+:focus-visible{outline:3px solid #fccc81;outline-offset:4px}
+svg{stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{border-bottom:1px solid var(--rule);background:#0b121d}
+.bar,.brand,.trail,.tools,figcaption,button,.eyebrow,.readout,.foot{display:flex;align-items:center}
+.bar,.foot,figcaption,.readout{justify-content:space-between}
+.bar{min-height:74px;gap:14px}
+.brand{gap:11px;font-weight:730;letter-spacing:-.04em;color:var(--ink);font-size:18px}
+.brand svg{color:#072521;background:var(--accent);border-radius:9px;padding:6px;stroke-width:2.1}
+.trail{gap:20px;color:var(--muted);font-size:14px}
+.trail>span{border-left:1px solid var(--rule);padding-left:20px}
+.tools{gap:18px;font-size:13px}
+.tools a{text-decoration:none;color:var(--body)}
+button{border:1px solid #3a4d64;border-radius:7px;color:var(--ink);background:#162335;padding:6px 11px;gap:7px;line-height:1.55;font:600 13px/1.6 system-ui,sans-serif}
+button:hover{background:#20354a;border-color:var(--accent)}
+.hero{background:radial-gradient(ellipse at 87% 0%,#12303965,transparent 58%),#0f1928;border-bottom:1px solid var(--rule)}
+.intro{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(315px,1fr);align-items:center;gap:6%;padding-block:60px}
+.eyebrow,.mini,.mark,.readout,.kicker,.output b{font:600 11.5px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.11em;color:var(--accent)}
+.eyebrow{gap:11px;flex-wrap:wrap}
+.eyebrow i{height:1px;width:27px;background:#46827c}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(36px,4.1vw,53px);line-height:1.12;letter-spacing:-.032em;font-weight:730;margin:17px 0 20px;text-wrap:balance}
+.intro p{font-size:18px;line-height:1.62;max-width:64ch;color:#bacbdd}
+.display{border:1px solid #354859;background:#0c1623;border-radius:14px;box-shadow:0 12px 36px #02081030;overflow:hidden;min-width:0}
+.readout{border-bottom:1px solid var(--rule);background:#152636;padding:12px 19px;font-size:11px;gap:8px}
+.readout svg{color:var(--accent)}
+.display figcaption{padding:18px 19px 0;font-size:15px;font-weight:650;color:var(--ink)}
+.display table{font:13px/1.45 var(--mono);margin:7px 19px 15px;width:calc(100% - 38px);white-space:nowrap}
+.display td,.display th{padding:9px 0;text-align:right}
+.display th{font-weight:400;color:var(--muted);font-size:12px}
+.display tr>*:first-child{text-align:left}
+.display .bad{color:#ffc693}
+.display .good{color:var(--accent);font-weight:650}
+.layout{display:grid;grid-template-columns:230px minmax(0,771px);gap:8%;padding-block:50px 75px}
+.rail{position:sticky;top:32px;align-self:start}
+.mini{color:var(--muted);margin:0 0 16px}
+.rail a,.mobile a{display:flex;gap:12px;color:var(--body);text-decoration:none;font-size:14px;padding:8px 12px;border-left:2px solid var(--rule)}
+.rail a:hover,.rail a[aria-current],.mobile a:hover{border-color:var(--accent);background:#142732;color:var(--accent)}
+.rail a span,.mobile a span{font:12px/2 var(--mono);color:var(--muted)}
+.rail .series{margin-top:32px;padding-top:24px;border-top:1px solid var(--rule)}
+.series a,.series div{border:0;padding:5px 0;display:flex;gap:10px;font-size:14px}
+.series div{color:var(--accent)}
+.mobile{display:none}
+article,section{min-width:0}
+section+section{margin-top:46px;border-top:1px solid var(--rule);padding-top:40px}
+h2{font-size:clamp(25px,2.5vw,32px);line-height:1.25;letter-spacing:-.023em;margin:9px 0 18px;text-wrap:balance}
+p+p,li+li{margin-top:14px}
+ol{padding-left:1.35em}
+li{padding-left:6px}
+li::marker{color:var(--accent);font-weight:650}
+.note{padding:17px 21px;margin:24px 0 0;border-left:3px solid var(--accent);background:#10272f;border-radius:0 8px 8px 0;color:#d3e7ec}
+.note strong{color:#8cf3df}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.6}
+.table{border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:24px 0}
+.table th,.table td{padding:14px 18px;vertical-align:top}
+.table th{background:#192739;font-size:14px}
+.table td{background:#101b2b}
+td{border-top:1px solid var(--rule)}
+.table td:first-child{width:32%;font-weight:560;color:var(--ink)}
+code,samp,pre{font-family:var(--mono)}
+:not(pre)>code{color:#a7e4ff;background:#1a2a3b;font-size:.92em;border-radius:4px;padding:1px 4px}
+.lab{border:1px solid #324458;border-radius:12px;overflow:hidden;background:#070f1a;margin:24px 0}
+.lab figcaption{background:#152234;gap:10px;padding:10px 15px;color:var(--body);font-size:14px;border-bottom:1px solid var(--rule)}
+.lab figcaption b{color:var(--accent);font:600 13px var(--mono);margin-right:10px}
+.lab button{flex:none}
+pre{margin:0;padding:21px;overflow:auto;tab-size:4;color:#dbeaff;font-size:13.5px;line-height:1.7}
+.output{padding:14px 20px;background:#0d2028;border-top:1px solid var(--rule);display:grid;gap:5px}
+samp{white-space:pre-wrap;font-size:13px;color:#dbf6f1}
+details{border-bottom:1px solid var(--rule)}
+summary{font-weight:600;cursor:pointer;padding:16px 0}
+summary::marker{color:var(--accent)}
+details p{padding:0 0 20px}
+.refs a{display:block;padding:5px 0}
+footer{background:#0f1928;border-top:1px solid var(--rule);padding:42px 0 28px}
+footer h2{font-size:22px}
+.links{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-block:23px 34px}
+.links a{display:flex;flex-direction:column;justify-content:space-between;gap:15px;padding:14px;border:1px solid #344357;border-radius:9px;text-decoration:none;font-size:14px;color:var(--ink);background:var(--panel)}
+.links a:hover{border-color:var(--accent)}
+.links small{font:12px var(--mono);color:var(--accent)}
+.foot{gap:12px;border-top:1px solid var(--rule);padding-top:22px;color:var(--muted);font-size:13px}
+@media(max-width:960px){.layout{gap:5%;grid-template-columns:192px minmax(0,1fr)}.intro{gap:4%}.links{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){.intro{grid-template-columns:1fr;gap:26px;padding-block:36px}.intro p{font-size:17px}.display{max-width:480px;width:100%}.rail,.trail>span{display:none}.layout{display:block;padding-block:0 50px}.mobile{display:block;margin-bottom:30px;padding-block:5px}.mobile[open]{padding-bottom:15px}.bar{min-height:64px}.links{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.tools a{display:none}.brand{font-size:16px}.wrap{width:90%}.intro{padding-block:30px}h1{font-size:34px}.eyebrow{font-size:10.5px;gap:7px}.eyebrow i{width:15px}.display table{font-size:12px;margin-inline:13px;width:calc(100% - 26px)}.table th,.table td{padding:11px 10px;font-size:14px}.table td:first-child{width:36%}.lab figcaption{padding:10px 11px;font-size:13px}.lab figcaption b{display:block}.lab pre{font-size:12.5px;padding:14px}.output{padding:12px 14px}.links a{padding:12px}.foot{align-items:start}.foot a{flex:none}.note{padding:15px}.display figcaption{padding-inline:13px}.readout{padding-inline:13px}}
+@media print{.rail,.tools,.mobile,button,footer,.series{display:none!important}.layout,.intro{display:block;padding:12px 0}.display{margin-top:15px;max-width:420px}*{background:white!important;color:black!important;box-shadow:none!important}pre{white-space:pre-wrap;overflow:visible;font-size:10pt}details>p{display:block}h2,figcaption{break-after:avoid}tr{break-inside:avoid}body{font-size:11pt}}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-c.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-c.html",
+  "headline": "Weighted rolling limits for Supabase Edge Functions",
+  "description": "Replay a Supabase Edge Function budget across minute boundaries, compute when a weighted request fits, and test exact expiration and duplicate timestamps.",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Organization",
+    "name": "Dev Creator Tools",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "articleSection": "Edge quotas",
+  "proficiencyLevel": "Expert"
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-c.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I count sorted-set members instead of summing costs?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only if every admitted event costs exactly one unit. Otherwise a preview and a large report consume the same capacity in the counter despite different actual costs."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I recompute old charges after a price change?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "For this contract, each event stores the units charged at admission. Apply the new price to future work. Repricing active history changes the promise and needs an explicit migration."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does a rolling budget cap active work?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. A job can run longer than the window. Use a separate concurrency control if simultaneous jobs exhaust memory or database connections."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<header><div class="wrap bar"><div class="trail"><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Dev Creator Tools</div><span>Engineering guides</span></div>
+<div class="tools"><a href="#references">Sources</a><button type="button" id="print"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print</button></div></div></header>
+<main>
+<div class="hero"><div class="wrap intro"><div>
+<div class="eyebrow">Security / 02C <i></i> Edge quotas</div>
+<h1>Weighted rolling limits for Supabase Edge Functions</h1><p>A report costs six units and a preview costs two. A limit of ten calls per minute cannot protect a budget of ten units in any trailing sixty seconds.</p></div>
+<figure class="display"><figcaption>Six-unit request · capacity 10</figcaption><table aria-label="Six-unit request · capacity 10"><thead><tr><th scope="col">Time</th><th scope="col">In use</th><th scope="col">Free</th><th scope="col">Result</th></tr></thead><tbody><tr><td class="normal">60 s</td><td class="normal">9</td><td class="normal">1</td><td class="bad">Wait</td></tr><tr><td class="normal">61 s</td><td class="normal">6</td><td class="normal">4</td><td class="bad">Wait</td></tr><tr><td class="normal">65 s</td><td class="normal">4</td><td class="normal">6</td><td class="good">Admit</td></tr></tbody></table><div class="readout">Local experiment<svg width="58" height="16" viewBox="0 0 58 16" aria-hidden="true"><path d="M1 9h12l4-6 5 11 6-12 5 7h9l3-4 4 4h8"/></svg></div></figure>
+</div></div>
+<div class="wrap layout">
+<nav class="rail" aria-label="Guide navigation"><p class="mini">On this page</p><a href="#contract"><span>01</span>Define the window</a><a href="#replay"><span>02</span>Replay the charges</a><a href="#fit"><span>03</span>Compute earliest fit</a><a href="#deploy"><span>04</span>Apply at the edge</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><div class="series"><p class="mini">Batch 02</p><a href="nextjs-supabase-rls-security-p02-a.html">A · Database access</a><a href="nextjs-supabase-rls-security-p02-b.html">B · Environment audit</a><div aria-current="page">C · Edge quotas</div></div></nav>
+<details class="mobile"><summary>On this page</summary><nav aria-label="Guide sections"><a href="#contract"><span>01</span>Define the window</a><a href="#replay"><span>02</span>Replay the charges</a><a href="#fit"><span>03</span>Compute earliest fit</a><a href="#deploy"><span>04</span>Apply at the edge</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><div class="series"><p class="mini">Batch 02</p><a href="nextjs-supabase-rls-security-p02-a.html">A · Database access</a><a href="nextjs-supabase-rls-security-p02-b.html">B · Environment audit</a><div aria-current="page">C · Edge quotas</div></div></nav></details>
+<article id="article" aria-label="Weighted rolling limits for Supabase Edge Functions"><section id="contract"><div class="kicker">01 / Define the window</div><h2>Decide what should expire</h2>
+<p>Suppose an authenticated Supabase Edge Function serves previews, three-unit extracts and full reports. The Next.js dashboard promises a rolling budget shared by all members of a workspace. A customer spends ten units just before a minute boundary and ten immediately after it. Each fixed bucket is valid. The customer has nevertheless used twenty units in a single trailing minute.</p>
+<p>Specify the contract before changing storage. At store time <var>t</var>, include successful charges strictly later than <var>t</var> minus 60 seconds and at or before <var>t</var>. A charge exactly 60 seconds old has expired. Denials spend nothing. The incoming cost must fit alongside the remaining charges. Here each cost is a positive integer and capacity is ten.</p><div class="table"><table><thead><tr><th scope="col">Candidate algorithm</th><th scope="col">Behavior at the boundary</th></tr></thead><tbody><tr><td>Fixed calendar bucket</td><td>Cheap to store. A reset can admit another full budget one millisecond after the previous one.</td></tr><tr><td>Token bucket</td><td>Allows a configured burst and replenishes gradually. Its continuously refilled capacity need not match the exact trailing sum.</td></tr><tr><td>Weighted event log</td><td>Retains timestamps and costs of admitted work. It supports the exact trailing sum and an earliest-fit calculation at the cost of more state.</td></tr></tbody></table></div><aside class="note"><strong>Key choice.</strong> Derive workspace membership from verified identity and put previews and reports in the same cost pool. Derive units from a server-side price table. A per-route key would give each route its own ten units.</aside></section>
+<section id="replay"><div class="kicker">02 / Replay the charges</div><h2>Check the ledger at three instants</h2>
+<p>One workspace has three charges. At second 1 it spent three units, at second 5 it spent two, and at second 40 it spent four. At second 60 a new report needs six. The current sum is nine, so five units must expire. The first expiry releases only three. The second finally frees enough capacity.</p>
+<p>Use this SQLite query on a fresh connection. It computes three independent snapshots from the same history. The blue workspace is a control for accidental sharing. The left join preserves a snapshot even if every charge has expired.</p><figure class="lab"><figcaption><span><b>SQLite</b> Window replay</span><button type="button" data-copy="lab-5" aria-label="Copy Window replay"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4q0-1 1-1h9"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Window replay"><code id="lab-5" class="language-sql">WITH events(workspace, at_s, units) AS (
+  VALUES (&#x27;red&#x27;, 1, 3), (&#x27;red&#x27;, 5, 2), (&#x27;red&#x27;, 40, 4),
+         (&#x27;blue&#x27;, 40, 10)
+), ticks(t) AS (VALUES (60), (61), (65), (100)),
+usage AS (
+  SELECT t, coalesce(sum(units), 0) AS used
+  FROM ticks LEFT JOIN events
+    ON workspace = &#x27;red&#x27; AND at_s &gt; t - 60 AND at_s &lt;= t
+  GROUP BY t
+)
+SELECT t, used, 10 - used AS free,
+       CASE WHEN used + 6 &lt;= 10 THEN &#x27;admit&#x27; ELSE &#x27;wait&#x27; END
+FROM usage ORDER BY t;</code></pre><div class="output"><b>Expected</b><samp>60|9|1|wait
+61|6|4|wait
+65|4|6|admit
+100|0|10|admit</samp></div></figure>
+<p>At second 100 the result is zero because this is a read-only replay. It never wrote the hypothetical six-unit charge at second 65. A live admission would have written it, leaving six units in use at second 100. Confusing these two timelines is a common cause of misleading tests.</p></section>
+<section id="fit"><div class="kicker">03 / Compute earliest fit</div><h2>Wait for enough units to leave</h2>
+<p>Sort active charges by time. Calculate the deficit as the active sum plus the request cost minus capacity. Walk forward, subtracting each expiring cost until the deficit reaches zero. Return the corresponding expiry. Two events can share a timestamp, so retain both costs. The following Python reference model uses integer milliseconds and assumes a single trusted clock.</p><figure class="lab"><figcaption><span><b>Python</b> Earliest fit</span><button type="button" data-copy="lab-6" aria-label="Copy Earliest fit"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4q0-1 1-1h9"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Earliest fit"><code id="lab-6" class="language-python">def earliest(events, now, cost, limit=10, window=60000):
+    if type(cost) is not int or not 1 &lt;= cost &lt;= limit:
+        raise ValueError(&quot;cost cannot fit&quot;)
+    active = []
+    for at, units in events:
+        if at &gt; now or type(units) is not int or units &lt; 1:
+            raise ValueError(&quot;invalid history&quot;)
+        if now - window &lt; at:
+            active.append((at, units))
+    deficit = sum(units for _, units in active) + cost - limit
+    if deficit &lt;= 0:
+        return now
+    for at, units in sorted(active):
+        deficit -= units
+        if deficit &lt;= 0:
+            return at + window
+    raise AssertionError(&quot;inconsistent capacity&quot;)
+
+history = [(40000, 4), (1000, 3), (5000, 2)]
+assert earliest(history, 60000, 1) == 60000
+assert earliest(history, 60000, 6) == 65000
+assert earliest(history, 64999, 6) == 65000
+assert earliest(history, 65000, 6) == 65000
+assert earliest([(0, 5), (0, 5)], 1, 10) == 60000
+assert earliest(history + [(65000, 6)], 100000, 5) == 125000
+print(&quot;earliest_ms =&quot;, earliest(history, 60000, 6))</code></pre><div class="output"><b>Expected</b><samp>earliest_ms = 65000</samp></div></figure>
+<p>At second 60 the estimate is five seconds away. A new two-unit charge from another workspace member at second 62 could push the report later. Treat the result as the earliest possible time under the observed history. Re-evaluate when a request actually arrives. A cost above capacity can never fit and should fail validation immediately.</p></section>
+<section id="deploy"><div class="kicker">04 / Apply at the edge</div><h2>Commit the decision and the charge together</h2>
+<ol><li><strong>Serialize by budget.</strong> Route all writers to the same authoritative store. In a database transaction, lock a stable workspace budget row before reading the event range. Ensure the row exists even for a new workspace. Locking an empty set of event rows cannot serialize two first requests.</li>
+<li><strong>Use one time source.</strong> After obtaining the lock, get current store time and use it for expiration, evaluation and insertion. With PostgreSQL READ COMMITTED, read the events in a subsequent statement after acquiring the lock so it sees earlier commits. Avoid a transaction-start timestamp that predates a long lock wait.</li>
+<li><strong>Record one admission.</strong> Bind an idempotency identifier to the workspace and operation with a payload fingerprint. Resolve a prior decision before charging again. Give simultaneous distinct events unique IDs. A timestamp alone can overwrite a peer in a sorted set. Commit the charge and durable dispatch record before starting work.</li>
+<li><strong>Control storage.</strong> Index by budget and time. Filter expired events on every decision even when cleanup lags. Keep retry records for their own retention period. With a ten-unit limit and a minimum cost of one, each compliant workspace has at most ten active charges. Investigate a higher count before relaxing the limit.</li></ol><aside class="note"><strong>Release check.</strong> Replay recorded synthetic charges in shadow mode. Compare each candidate decision with the reference model, including two regions, equal timestamps, an idle minute and a lost response. Seed the trailing history before switching over, or pause new admissions for one full window. An empty replacement store would grant another full budget.</aside></section>
+<section id="faq"><div class="kicker">05 / FAQ</div><h2>Frequently asked questions</h2><details><summary>Can I count sorted-set members instead of summing costs?</summary><p>Only if every admitted event costs exactly one unit. Otherwise a preview and a large report consume the same capacity in the counter despite different actual costs.</p></details><details><summary>Should I recompute old charges after a price change?</summary><p>For this contract, each event stores the units charged at admission. Apply the new price to future work. Repricing active history changes the promise and needs an explicit migration.</p></details><details><summary>Does a rolling budget cap active work?</summary><p>No. A job can run longer than the window. Use a separate concurrency control if simultaneous jobs exhaust memory or database connections.</p></details></section>
+<section id="references"><div class="kicker">06 / References</div><h2>Primary sources</h2><div class="refs"><a href="https://supabase.com/docs/guides/functions/examples/rate-limiting">Supabase · Rate limiting Edge Functions</a><a href="https://www.postgresql.org/docs/current/transaction-iso.html">PostgreSQL · Read Committed isolation</a><a href="https://www.postgresql.org/docs/current/explicit-locking.html">PostgreSQL · Row-level locks</a><a href="https://www.postgresql.org/docs/current/functions-datetime.html">PostgreSQL · Current time functions</a></div></section>
+</article>
+</div></main>
+<footer><div class="wrap"><div class="mini">Dev Creator Tools</div><h2>Tools and optional kits</h2><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-c">Open developer tools<small>Tools hub ↗</small></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-c">AI coding workflow kit<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-c">Short-video starter kit<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-c">ShortForge video QA<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-c">Payment ledger &amp; AI credits<small>Gumroad ↗</small></a></div>
+<div class="foot"><span>Next.js &amp; Supabase · Security guides · 02C</span><a href="#top">Back to top ↑</a></div></div></footer>
+<script>const nodes = [...document.querySelectorAll('article section')];
+function updateRail() {
+  const active = nodes.filter(s => s.getBoundingClientRect().top <= 100).pop() || nodes[0];
+  document.querySelectorAll('.rail a[href^="#"]').forEach(a => {
+    if (a.hash === '#' + active.id) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  });
+}
+updateRail();
+addEventListener('scroll', updateRail, {passive:true});
+document.querySelectorAll('[data-copy]').forEach(button => {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      label.textContent = 'Copied';
+    } catch {
+      const selection = getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+      label.textContent = copied ? 'Copied' : 'Selected';
+    }
+    button.setAttribute('aria-label', label.textContent);
+    timer = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.setAttribute('aria-label', 'Copy ' + code.parentElement.getAttribute('aria-label'));
+    }, 2200);
+  });
+});
+document.querySelector('#print').addEventListener('click', () => window.print());
+let closed = [];
+addEventListener('beforeprint', () => {
+  closed = [...document.querySelectorAll('article details:not([open])')];
+  closed.forEach(d => d.open = true);
+});
+addEventListener('afterprint', () => closed.forEach(d => d.open = false));
+</script>
+</body></html>

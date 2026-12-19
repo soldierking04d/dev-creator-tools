@@ -1,0 +1,256 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a Supabase view can count rows hidden by RLS</title>
+<meta name="description" content="Trace a Supabase dashboard overcount to view ownership, test the security_invoker fix on PostgreSQL 15+, and verify tenant isolation with equal-count controls.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-a.html">
+<style>:root{color-scheme:dark;--bg:#0c131f;--panel:#121e2e;--ink:#f0f5fc;--body:#c3d0e0;--muted:#9fadc2;--rule:#2a394d;--accent:#65e2cc;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:26px}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1140px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:white}
+button{font:inherit;cursor:pointer}
+button,summary,a{touch-action:manipulation}
+:focus-visible{outline:3px solid #fccc81;outline-offset:4px}
+svg{stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{border-bottom:1px solid var(--rule);background:#0b121d}
+.bar,.brand,.trail,.tools,figcaption,button,.eyebrow,.readout,.foot{display:flex;align-items:center}
+.bar,.foot,figcaption,.readout{justify-content:space-between}
+.bar{min-height:74px;gap:14px}
+.brand{gap:11px;font-weight:730;letter-spacing:-.04em;color:var(--ink);font-size:18px}
+.brand svg{color:#072521;background:var(--accent);border-radius:9px;padding:6px;stroke-width:2.1}
+.trail{gap:20px;color:var(--muted);font-size:14px}
+.trail>span{border-left:1px solid var(--rule);padding-left:20px}
+.tools{gap:18px;font-size:13px}
+.tools a{text-decoration:none;color:var(--body)}
+button{border:1px solid #3a4d64;border-radius:7px;color:var(--ink);background:#162335;padding:6px 11px;gap:7px;line-height:1.55;font:600 13px/1.6 system-ui,sans-serif}
+button:hover{background:#20354a;border-color:var(--accent)}
+.hero{background:radial-gradient(ellipse at 87% 0%,#12303965,transparent 58%),#0f1928;border-bottom:1px solid var(--rule)}
+.intro{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(315px,1fr);align-items:center;gap:6%;padding-block:60px}
+.eyebrow,.mini,.mark,.readout,.kicker,.output b{font:600 11.5px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.11em;color:var(--accent)}
+.eyebrow{gap:11px;flex-wrap:wrap}
+.eyebrow i{height:1px;width:27px;background:#46827c}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(36px,4.1vw,53px);line-height:1.12;letter-spacing:-.032em;font-weight:730;margin:17px 0 20px;text-wrap:balance}
+.intro p{font-size:18px;line-height:1.62;max-width:64ch;color:#bacbdd}
+.display{border:1px solid #354859;background:#0c1623;border-radius:14px;box-shadow:0 12px 36px #02081030;overflow:hidden;min-width:0}
+.readout{border-bottom:1px solid var(--rule);background:#152636;padding:12px 19px;font-size:11px;gap:8px}
+.readout svg{color:var(--accent)}
+.display figcaption{padding:18px 19px 0;font-size:15px;font-weight:650;color:var(--ink)}
+.display table{font:13px/1.45 var(--mono);margin:7px 19px 15px;width:calc(100% - 38px);white-space:nowrap}
+.display td,.display th{padding:9px 0;text-align:right}
+.display th{font-weight:400;color:var(--muted);font-size:12px}
+.display tr>*:first-child{text-align:left}
+.display .bad{color:#ffc693}
+.display .good{color:var(--accent);font-weight:650}
+.layout{display:grid;grid-template-columns:230px minmax(0,771px);gap:8%;padding-block:50px 75px}
+.rail{position:sticky;top:32px;align-self:start}
+.mini{color:var(--muted);margin:0 0 16px}
+.rail a,.mobile a{display:flex;gap:12px;color:var(--body);text-decoration:none;font-size:14px;padding:8px 12px;border-left:2px solid var(--rule)}
+.rail a:hover,.rail a[aria-current],.mobile a:hover{border-color:var(--accent);background:#142732;color:var(--accent)}
+.rail a span,.mobile a span{font:12px/2 var(--mono);color:var(--muted)}
+.rail .series{margin-top:32px;padding-top:24px;border-top:1px solid var(--rule)}
+.series a,.series div{border:0;padding:5px 0;display:flex;gap:10px;font-size:14px}
+.series div{color:var(--accent)}
+.mobile{display:none}
+article,section{min-width:0}
+section+section{margin-top:46px;border-top:1px solid var(--rule);padding-top:40px}
+h2{font-size:clamp(25px,2.5vw,32px);line-height:1.25;letter-spacing:-.023em;margin:9px 0 18px;text-wrap:balance}
+p+p,li+li{margin-top:14px}
+ol{padding-left:1.35em}
+li{padding-left:6px}
+li::marker{color:var(--accent);font-weight:650}
+.note{padding:17px 21px;margin:24px 0 0;border-left:3px solid var(--accent);background:#10272f;border-radius:0 8px 8px 0;color:#d3e7ec}
+.note strong{color:#8cf3df}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.6}
+.table{border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:24px 0}
+.table th,.table td{padding:14px 18px;vertical-align:top}
+.table th{background:#192739;font-size:14px}
+.table td{background:#101b2b}
+td{border-top:1px solid var(--rule)}
+.table td:first-child{width:32%;font-weight:560;color:var(--ink)}
+code,samp,pre{font-family:var(--mono)}
+:not(pre)>code{color:#a7e4ff;background:#1a2a3b;font-size:.92em;border-radius:4px;padding:1px 4px}
+.lab{border:1px solid #324458;border-radius:12px;overflow:hidden;background:#070f1a;margin:24px 0}
+.lab figcaption{background:#152234;gap:10px;padding:10px 15px;color:var(--body);font-size:14px;border-bottom:1px solid var(--rule)}
+.lab figcaption b{color:var(--accent);font:600 13px var(--mono);margin-right:10px}
+.lab button{flex:none}
+pre{margin:0;padding:21px;overflow:auto;tab-size:4;color:#dbeaff;font-size:13.5px;line-height:1.7}
+.output{padding:14px 20px;background:#0d2028;border-top:1px solid var(--rule);display:grid;gap:5px}
+samp{white-space:pre-wrap;font-size:13px;color:#dbf6f1}
+details{border-bottom:1px solid var(--rule)}
+summary{font-weight:600;cursor:pointer;padding:16px 0}
+summary::marker{color:var(--accent)}
+details p{padding:0 0 20px}
+.refs a{display:block;padding:5px 0}
+footer{background:#0f1928;border-top:1px solid var(--rule);padding:42px 0 28px}
+footer h2{font-size:22px}
+.links{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-block:23px 34px}
+.links a{display:flex;flex-direction:column;justify-content:space-between;gap:15px;padding:14px;border:1px solid #344357;border-radius:9px;text-decoration:none;font-size:14px;color:var(--ink);background:var(--panel)}
+.links a:hover{border-color:var(--accent)}
+.links small{font:12px var(--mono);color:var(--accent)}
+.foot{gap:12px;border-top:1px solid var(--rule);padding-top:22px;color:var(--muted);font-size:13px}
+@media(max-width:960px){.layout{gap:5%;grid-template-columns:192px minmax(0,1fr)}.intro{gap:4%}.links{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){.intro{grid-template-columns:1fr;gap:26px;padding-block:36px}.intro p{font-size:17px}.display{max-width:480px;width:100%}.rail,.trail>span{display:none}.layout{display:block;padding-block:0 50px}.mobile{display:block;margin-bottom:30px;padding-block:5px}.mobile[open]{padding-bottom:15px}.bar{min-height:64px}.links{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.tools a{display:none}.brand{font-size:16px}.wrap{width:90%}.intro{padding-block:30px}h1{font-size:34px}.eyebrow{font-size:10.5px;gap:7px}.eyebrow i{width:15px}.display table{font-size:12px;margin-inline:13px;width:calc(100% - 26px)}.table th,.table td{padding:11px 10px;font-size:14px}.table td:first-child{width:36%}.lab figcaption{padding:10px 11px;font-size:13px}.lab figcaption b{display:block}.lab pre{font-size:12.5px;padding:14px}.output{padding:12px 14px}.links a{padding:12px}.foot{align-items:start}.foot a{flex:none}.note{padding:15px}.display figcaption{padding-inline:13px}.readout{padding-inline:13px}}
+@media print{.rail,.tools,.mobile,button,footer,.series{display:none!important}.layout,.intro{display:block;padding:12px 0}.display{margin-top:15px;max-width:420px}*{background:white!important;color:black!important;box-shadow:none!important}pre{white-space:pre-wrap;overflow:visible;font-size:10pt}details>p{display:block}h2,figcaption{break-after:avoid}tr{break-inside:avoid}body{font-size:11pt}}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-a.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-a.html",
+  "headline": "Why a Supabase view can count rows hidden by RLS",
+  "description": "Trace a Supabase dashboard overcount to view ownership, test the security_invoker fix on PostgreSQL 15+, and verify tenant isolation with equal-count controls.",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Organization",
+    "name": "Dev Creator Tools",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "articleSection": "Database access",
+  "proficiencyLevel": "Expert"
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-a.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does every ordinary view bypass RLS?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The default behavior depends on the view owner’s privileges and applicable policies. An owner subject to a restrictive policy can see fewer rows than the caller."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can security_barrier replace security_invoker?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. A security barrier constrains evaluation order for expressions. The invoker option determines whose permissions and policies apply to the underlying relations."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why does a user with no tickets still get one row?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "An aggregate without grouping returns one result row even when its input is empty. Check that the count inside that row is zero. An authorization error is a separate outcome."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<header><div class="wrap bar"><div class="trail"><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Dev Creator Tools</div><span>Engineering guides</span></div>
+<div class="tools"><a href="#references">Sources</a><button type="button" id="print"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print</button></div></div></header>
+<main>
+<div class="hero"><div class="wrap intro"><div>
+<div class="eyebrow">Security / 02A <i></i> Database access</div>
+<h1>Why a Supabase view can count rows hidden by RLS</h1><p>A user sees two tickets in the list and three on the dashboard. Check whose policies the summary view applies before changing the policy on the tickets table.</p></div>
+<figure class="display"><figcaption>Ticket count by membership</figcaption><table aria-label="Ticket count by membership"><thead><tr><th scope="col">Reader</th><th scope="col">Table</th><th scope="col">View</th><th scope="col">Fixed</th></tr></thead><tbody><tr><td class="normal">Red</td><td class="normal">2</td><td class="bad">3</td><td class="good">2</td></tr><tr><td class="normal">Blue</td><td class="normal">1</td><td class="bad">3</td><td class="good">1</td></tr><tr><td class="normal">Neither</td><td class="normal">0</td><td class="bad">3</td><td class="good">0</td></tr></tbody></table><div class="readout">Local experiment<svg width="58" height="16" viewBox="0 0 58 16" aria-hidden="true"><path d="M1 9h12l4-6 5 11 6-12 5 7h9l3-4 4 4h8"/></svg></div></figure>
+</div></div>
+<div class="wrap layout">
+<nav class="rail" aria-label="Guide navigation"><p class="mini">On this page</p><a href="#diagnose"><span>01</span>Trace the read</a><a href="#reproduce"><span>02</span>Reproduce the count</a><a href="#repair"><span>03</span>Change the view</a><a href="#regression"><span>04</span>Catch false passes</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><div class="series"><p class="mini">Batch 02</p><div aria-current="page">A · Database access</div><a href="nextjs-supabase-rls-security-p02-b.html">B · Environment audit</a><a href="nextjs-supabase-rls-security-p02-c.html">C · Edge quotas</a></div></nav>
+<details class="mobile"><summary>On this page</summary><nav aria-label="Guide sections"><a href="#diagnose"><span>01</span>Trace the read</a><a href="#reproduce"><span>02</span>Reproduce the count</a><a href="#repair"><span>03</span>Change the view</a><a href="#regression"><span>04</span>Catch false passes</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><div class="series"><p class="mini">Batch 02</p><div aria-current="page">A · Database access</div><a href="nextjs-supabase-rls-security-p02-b.html">B · Environment audit</a><a href="nextjs-supabase-rls-security-p02-c.html">C · Edge quotas</a></div></nav></details>
+<article id="article" aria-label="Why a Supabase view can count rows hidden by RLS"><section id="diagnose"><div class="kicker">01 / Trace the read</div><h2>Hold the caller constant</h2>
+<p>Start with a single request from a disposable test account. In the Next.js route, identify which Supabase client constructs each query. A list that uses the user session and a chart that uses an administrative client do not form a valid comparison. Send both reads with the same user token and publishable key. Bypass application caches in the test environment. Record the role, relation name and result count without recording the token.</p>
+<p>Freeze writes and remove pagination and UI filters. Compare the same predicate and the same unit. A count of ticket events will exceed a count of tickets when a join produces two events for one ticket. Establish one row per ticket before treating the difference as an authorization incident.</p><div class="table"><table><thead><tr><th scope="col">Observation</th><th scope="col">First check</th></tr></thead><tbody><tr><td>Direct reads include other teams</td><td>Check RLS enablement, applicable SELECT policies and the effective role. A view change alone cannot fix this.</td></tr><tr><td>Only the summary is too large</td><td>Inspect the view owner, its underlying relations and the invoker option. Reproduce without Next.js.</td></tr><tr><td>Both reads are correct outside the UI</td><td>Check the tenant in the cache key and any server-side data reuse across sessions.</td></tr><tr><td>The view now raises 42501</td><td>Check grants on the view, referenced columns and policy dependencies before changing predicates.</td></tr></tbody></table></div><aside class="note"><strong>Containment.</strong> If a cross-team count is visible, remove that reporting route from service and restrict access to the view itself. Hiding the widget leaves a directly exposed view reachable. Keep the base-table rules enabled.</aside></section>
+<section id="reproduce"><div class="kicker">02 / Reproduce the count</div><h2>Separate row filtering from aggregation</h2>
+<p>A view normally checks base relations using the view owner’s permissions and applicable policies. A table owner generally bypasses row security unless forced to follow it. A role with BYPASSRLS also bypasses it. As a result, a privileged owner can aggregate all three tickets before the user gets a single number. There is no team column left to filter in that number.</p>
+<p>Run this in a fresh SQLite database. The two subqueries model the inputs to the aggregate. They deliberately keep the same three tickets and change only the location of the visibility test.</p><figure class="lab"><figcaption><span><b>SQLite</b> Count fixture</span><button type="button" data-copy="lab-1" aria-label="Copy Count fixture"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4q0-1 1-1h9"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Count fixture"><code id="lab-1" class="language-sql">WITH tickets(id, team) AS (
+  VALUES (11, &#x27;red&#x27;), (12, &#x27;red&#x27;), (21, &#x27;blue&#x27;)
+), readers(team) AS (
+  VALUES (&#x27;red&#x27;), (&#x27;blue&#x27;), (&#x27;none&#x27;)
+)
+SELECT r.team,
+       (SELECT count(*) FROM tickets) AS unfiltered,
+       (SELECT count(*) FROM tickets t
+          WHERE t.team = r.team) AS scoped
+FROM readers r
+ORDER BY scoped DESC;</code></pre><div class="output"><b>Expected</b><samp>red|3|2
+blue|3|1
+none|3|0</samp></div></figure>
+<p><strong>PostgreSQL cross-check.</strong> SQLite has no PostgreSQL roles or RLS. We also ran this case on embedded PostgreSQL 19.0 using PGlite 0.6.3. A non-owner reader had SELECT on both objects. A test-only session setting selected the team for the base policy. With a privileged owner, the ordinary view returned 3 for all three contexts. With <code>security_invoker</code> enabled it returned 2, 1 and 0. Removing the table grant produced SQLSTATE 42501.</p>
+<p>The session setting stood in for verified membership. Never let a caller choose a session variable as proof of team membership. A hosted Supabase deployment still needs a test using actual user sessions and its own grants.</p></section>
+<section id="repair"><div class="kicker">03 / Change the view</div><h2>Make the report follow the reader</h2>
+<ol><li><strong>Map dependencies.</strong> In the database catalog, inspect the view definition, owner and relation options. Follow nested views and functions down to the policy-protected tables. An inner view with owner-based permissions or a privileged function can change the effective boundary again.</li>
+<li><strong>Scope access.</strong> On PostgreSQL 15 or later, have the owner set the existing ordinary view’s <code>security_invoker</code> option to <code>true</code> in a reviewed migration. Retain only required view grants. Check that the invoking role can read the referenced base columns under RLS. Avoid granting an entire sensitive table just to silence a permissions error.</li>
+<li><strong>Check the policy input.</strong> Bind membership to a verified identity such as Supabase’s <code>auth.uid()</code>. For multiple teams, resolve membership in trusted data. Verify that signed-out requests are denied or see no protected rows according to the product contract.</li>
+<li><strong>Reopen gradually.</strong> Test through the Data API and the dashboard with the same fixtures. Flush any previously cached counts. If permissions fail, keep the view unavailable while you adjust grants. Restoring the privileged path would restore the exposure.</li></ol><aside class="note"><strong>Compatibility.</strong> On older versions, keep the report out of exposed schemas and revoke access from public API roles, including inherited grants. Compute it through an authorized read path until an upgrade is possible. A materialized view stores results and needs a separate access design.</aside></section>
+<section id="regression"><div class="kicker">04 / Catch false passes</div><h2>Use equal counts as a negative control</h2>
+<p>Two teams can have the same number of tickets. A dashboard that swaps them passes a count-only assertion. For a staging fixture, capture the authorized input IDs before aggregation with a test-only projection, or use a unique per-team test metric when only aggregates are available. Keep row identifiers out of public diagnostics.</p><figure class="lab"><figcaption><span><b>Python</b> Membership comparison</span><button type="button" data-copy="lab-2" aria-label="Copy Membership comparison"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4q0-1 1-1h9"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Membership comparison"><code id="lab-2" class="language-python">from collections import Counter
+
+expected = {&quot;red&quot;: [11, 12], &quot;blue&quot;: [21, 22], &quot;none&quot;: []}
+swapped = {&quot;red&quot;: [21, 22], &quot;blue&quot;: [11, 12], &quot;none&quot;: []}
+
+def mismatches(actual):
+    return sorted(k for k in expected.keys() | actual.keys()
+                  if k not in actual or k not in expected or
+                  Counter(actual[k]) != Counter(expected[k]))
+
+assert all(len(expected[k]) == len(swapped[k]) for k in expected)
+assert mismatches(swapped) == [&quot;blue&quot;, &quot;red&quot;]
+assert mismatches({**expected, &quot;red&quot;: [11, 11]}) == [&quot;red&quot;]
+assert mismatches(expected) == []
+print(&quot;wrong inputs:&quot;, &quot;, &quot;.join(mismatches(swapped)))</code></pre><div class="output"><b>Expected</b><samp>wrong inputs: blue, red</samp></div></figure>
+<p>Finally revoke one test membership and repeat the same reads with refreshed session state. The removed team must disappear even after a warm page load. A failure confined to warm loads points back to cache scope or stale claims. A failure on a fresh direct read belongs in the database investigation.</p></section>
+<section id="faq"><div class="kicker">05 / FAQ</div><h2>Frequently asked questions</h2><details><summary>Does every ordinary view bypass RLS?</summary><p>No. The default behavior depends on the view owner’s privileges and applicable policies. An owner subject to a restrictive policy can see fewer rows than the caller.</p></details><details><summary>Can security_barrier replace security_invoker?</summary><p>No. A security barrier constrains evaluation order for expressions. The invoker option determines whose permissions and policies apply to the underlying relations.</p></details><details><summary>Why does a user with no tickets still get one row?</summary><p>An aggregate without grouping returns one result row even when its input is empty. Check that the count inside that row is zero. An authorization error is a separate outcome.</p></details></section>
+<section id="references"><div class="kicker">06 / References</div><h2>Primary sources</h2><div class="refs"><a href="https://www.postgresql.org/docs/current/sql-createview.html">PostgreSQL · CREATE VIEW and invoker privileges</a><a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase · Row Level Security and views</a><a href="https://www.postgresql.org/docs/current/ddl-rowsecurity.html">PostgreSQL · Row security policies</a></div></section>
+</article>
+</div></main>
+<footer><div class="wrap"><div class="mini">Dev Creator Tools</div><h2>Tools and optional kits</h2><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-a">Open developer tools<small>Tools hub ↗</small></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-a">AI coding workflow kit<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-a">Short-video starter kit<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-a">ShortForge video QA<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-a">Payment ledger &amp; AI credits<small>Gumroad ↗</small></a></div>
+<div class="foot"><span>Next.js &amp; Supabase · Security guides · 02A</span><a href="#top">Back to top ↑</a></div></div></footer>
+<script>const nodes = [...document.querySelectorAll('article section')];
+function updateRail() {
+  const active = nodes.filter(s => s.getBoundingClientRect().top <= 100).pop() || nodes[0];
+  document.querySelectorAll('.rail a[href^="#"]').forEach(a => {
+    if (a.hash === '#' + active.id) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  });
+}
+updateRail();
+addEventListener('scroll', updateRail, {passive:true});
+document.querySelectorAll('[data-copy]').forEach(button => {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      label.textContent = 'Copied';
+    } catch {
+      const selection = getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+      label.textContent = copied ? 'Copied' : 'Selected';
+    }
+    button.setAttribute('aria-label', label.textContent);
+    timer = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.setAttribute('aria-label', 'Copy ' + code.parentElement.getAttribute('aria-label'));
+    }, 2200);
+  });
+});
+document.querySelector('#print').addEventListener('click', () => window.print());
+let closed = [];
+addEventListener('beforeprint', () => {
+  closed = [...document.querySelectorAll('article details:not([open])')];
+  closed.forEach(d => d.open = true);
+});
+addEventListener('afterprint', () => closed.forEach(d => d.open = false));
+</script>
+</body></html>

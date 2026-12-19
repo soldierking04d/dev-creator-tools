@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When Next.js expands a private value into a public variable</title>
+<meta name="description" content="Trace an indirect Next.js environment leak through dollar expansion, reproduce build-time precedence, and block unexpected public values before deployment.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-b.html">
+<style>:root{color-scheme:dark;--bg:#0c131f;--panel:#121e2e;--ink:#f0f5fc;--body:#c3d0e0;--muted:#9fadc2;--rule:#2a394d;--accent:#65e2cc;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:26px}
+body{margin:0;background:var(--bg);color:var(--body);font:16px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1140px,91%);margin:auto}
+a{color:var(--accent);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:white}
+button{font:inherit;cursor:pointer}
+button,summary,a{touch-action:manipulation}
+:focus-visible{outline:3px solid #fccc81;outline-offset:4px}
+svg{stroke:currentColor;stroke-width:1.65;fill:none;stroke-linecap:round;stroke-linejoin:round;flex:none}
+header{border-bottom:1px solid var(--rule);background:#0b121d}
+.bar,.brand,.trail,.tools,figcaption,button,.eyebrow,.readout,.foot{display:flex;align-items:center}
+.bar,.foot,figcaption,.readout{justify-content:space-between}
+.bar{min-height:74px;gap:14px}
+.brand{gap:11px;font-weight:730;letter-spacing:-.04em;color:var(--ink);font-size:18px}
+.brand svg{color:#072521;background:var(--accent);border-radius:9px;padding:6px;stroke-width:2.1}
+.trail{gap:20px;color:var(--muted);font-size:14px}
+.trail>span{border-left:1px solid var(--rule);padding-left:20px}
+.tools{gap:18px;font-size:13px}
+.tools a{text-decoration:none;color:var(--body)}
+button{border:1px solid #3a4d64;border-radius:7px;color:var(--ink);background:#162335;padding:6px 11px;gap:7px;line-height:1.55;font:600 13px/1.6 system-ui,sans-serif}
+button:hover{background:#20354a;border-color:var(--accent)}
+.hero{background:radial-gradient(ellipse at 87% 0%,#12303965,transparent 58%),#0f1928;border-bottom:1px solid var(--rule)}
+.intro{display:grid;grid-template-columns:minmax(0,1.82fr) minmax(315px,1fr);align-items:center;gap:6%;padding-block:60px}
+.eyebrow,.mini,.mark,.readout,.kicker,.output b{font:600 11.5px/1.5 var(--mono);text-transform:uppercase;letter-spacing:.11em;color:var(--accent)}
+.eyebrow{gap:11px;flex-wrap:wrap}
+.eyebrow i{height:1px;width:27px;background:#46827c}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1,h2,h3,p,figure{margin:0}
+h1{font-size:clamp(36px,4.1vw,53px);line-height:1.12;letter-spacing:-.032em;font-weight:730;margin:17px 0 20px;text-wrap:balance}
+.intro p{font-size:18px;line-height:1.62;max-width:64ch;color:#bacbdd}
+.display{border:1px solid #354859;background:#0c1623;border-radius:14px;box-shadow:0 12px 36px #02081030;overflow:hidden;min-width:0}
+.readout{border-bottom:1px solid var(--rule);background:#152636;padding:12px 19px;font-size:11px;gap:8px}
+.readout svg{color:var(--accent)}
+.display figcaption{padding:18px 19px 0;font-size:15px;font-weight:650;color:var(--ink)}
+.display table{font:13px/1.45 var(--mono);margin:7px 19px 15px;width:calc(100% - 38px);white-space:nowrap}
+.display td,.display th{padding:9px 0;text-align:right}
+.display th{font-weight:400;color:var(--muted);font-size:12px}
+.display tr>*:first-child{text-align:left}
+.display .bad{color:#ffc693}
+.display .good{color:var(--accent);font-weight:650}
+.layout{display:grid;grid-template-columns:230px minmax(0,771px);gap:8%;padding-block:50px 75px}
+.rail{position:sticky;top:32px;align-self:start}
+.mini{color:var(--muted);margin:0 0 16px}
+.rail a,.mobile a{display:flex;gap:12px;color:var(--body);text-decoration:none;font-size:14px;padding:8px 12px;border-left:2px solid var(--rule)}
+.rail a:hover,.rail a[aria-current],.mobile a:hover{border-color:var(--accent);background:#142732;color:var(--accent)}
+.rail a span,.mobile a span{font:12px/2 var(--mono);color:var(--muted)}
+.rail .series{margin-top:32px;padding-top:24px;border-top:1px solid var(--rule)}
+.series a,.series div{border:0;padding:5px 0;display:flex;gap:10px;font-size:14px}
+.series div{color:var(--accent)}
+.mobile{display:none}
+article,section{min-width:0}
+section+section{margin-top:46px;border-top:1px solid var(--rule);padding-top:40px}
+h2{font-size:clamp(25px,2.5vw,32px);line-height:1.25;letter-spacing:-.023em;margin:9px 0 18px;text-wrap:balance}
+p+p,li+li{margin-top:14px}
+ol{padding-left:1.35em}
+li{padding-left:6px}
+li::marker{color:var(--accent);font-weight:650}
+.note{padding:17px 21px;margin:24px 0 0;border-left:3px solid var(--accent);background:#10272f;border-radius:0 8px 8px 0;color:#d3e7ec}
+.note strong{color:#8cf3df}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.6}
+.table{border:1px solid var(--rule);border-radius:10px;overflow:hidden;margin:24px 0}
+.table th,.table td{padding:14px 18px;vertical-align:top}
+.table th{background:#192739;font-size:14px}
+.table td{background:#101b2b}
+td{border-top:1px solid var(--rule)}
+.table td:first-child{width:32%;font-weight:560;color:var(--ink)}
+code,samp,pre{font-family:var(--mono)}
+:not(pre)>code{color:#a7e4ff;background:#1a2a3b;font-size:.92em;border-radius:4px;padding:1px 4px}
+.lab{border:1px solid #324458;border-radius:12px;overflow:hidden;background:#070f1a;margin:24px 0}
+.lab figcaption{background:#152234;gap:10px;padding:10px 15px;color:var(--body);font-size:14px;border-bottom:1px solid var(--rule)}
+.lab figcaption b{color:var(--accent);font:600 13px var(--mono);margin-right:10px}
+.lab button{flex:none}
+pre{margin:0;padding:21px;overflow:auto;tab-size:4;color:#dbeaff;font-size:13.5px;line-height:1.7}
+.output{padding:14px 20px;background:#0d2028;border-top:1px solid var(--rule);display:grid;gap:5px}
+samp{white-space:pre-wrap;font-size:13px;color:#dbf6f1}
+details{border-bottom:1px solid var(--rule)}
+summary{font-weight:600;cursor:pointer;padding:16px 0}
+summary::marker{color:var(--accent)}
+details p{padding:0 0 20px}
+.refs a{display:block;padding:5px 0}
+footer{background:#0f1928;border-top:1px solid var(--rule);padding:42px 0 28px}
+footer h2{font-size:22px}
+.links{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-block:23px 34px}
+.links a{display:flex;flex-direction:column;justify-content:space-between;gap:15px;padding:14px;border:1px solid #344357;border-radius:9px;text-decoration:none;font-size:14px;color:var(--ink);background:var(--panel)}
+.links a:hover{border-color:var(--accent)}
+.links small{font:12px var(--mono);color:var(--accent)}
+.foot{gap:12px;border-top:1px solid var(--rule);padding-top:22px;color:var(--muted);font-size:13px}
+@media(max-width:960px){.layout{gap:5%;grid-template-columns:192px minmax(0,1fr)}.intro{gap:4%}.links{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:800px){.intro{grid-template-columns:1fr;gap:26px;padding-block:36px}.intro p{font-size:17px}.display{max-width:480px;width:100%}.rail,.trail>span{display:none}.layout{display:block;padding-block:0 50px}.mobile{display:block;margin-bottom:30px;padding-block:5px}.mobile[open]{padding-bottom:15px}.bar{min-height:64px}.links{grid-template-columns:1fr 1fr}}
+@media(max-width:540px){.tools a{display:none}.brand{font-size:16px}.wrap{width:90%}.intro{padding-block:30px}h1{font-size:34px}.eyebrow{font-size:10.5px;gap:7px}.eyebrow i{width:15px}.display table{font-size:12px;margin-inline:13px;width:calc(100% - 26px)}.table th,.table td{padding:11px 10px;font-size:14px}.table td:first-child{width:36%}.lab figcaption{padding:10px 11px;font-size:13px}.lab figcaption b{display:block}.lab pre{font-size:12.5px;padding:14px}.output{padding:12px 14px}.links a{padding:12px}.foot{align-items:start}.foot a{flex:none}.note{padding:15px}.display figcaption{padding-inline:13px}.readout{padding-inline:13px}}
+@media print{.rail,.tools,.mobile,button,footer,.series{display:none!important}.layout,.intro{display:block;padding:12px 0}.display{margin-top:15px;max-width:420px}*{background:white!important;color:black!important;box-shadow:none!important}pre{white-space:pre-wrap;overflow:visible;font-size:10pt}details>p{display:block}h2,figcaption{break-after:avoid}tr{break-inside:avoid}body{font-size:11pt}}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-b.html#article",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-b.html",
+  "headline": "When Next.js expands a private value into a public variable",
+  "description": "Trace an indirect Next.js environment leak through dollar expansion, reproduce build-time precedence, and block unexpected public values before deployment.",
+  "inLanguage": "en",
+  "author": {
+    "@type": "Organization",
+    "name": "Dev Creator Tools",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "articleSection": "Environment audit",
+  "proficiencyLevel": "Expert"
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-b.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Does every NEXT_PUBLIC_ name end up in every chunk?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The experiment uses a direct reference in bundled client code. Unused fields and dynamic lookups do not establish the same path. Test the route that actually consumes the value."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why did the private variable name vanish?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Expansion replaces a reference with its value before a client chunk is emitted. A name-only search can miss the resulting string. Use a synthetic marker in an isolated build."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can one image use different public labels at runtime?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A compiled direct public reference is frozen at build time. Build separately for each target or supply explicitly reviewed public configuration from a runtime endpoint with appropriate cache isolation."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<header><div class="wrap bar"><div class="trail"><div class="brand"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 6 6 6-6 6m9 0h7"/></svg>Dev Creator Tools</div><span>Engineering guides</span></div>
+<div class="tools"><a href="#references">Sources</a><button type="button" id="print"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 8V3h12v5M6 17H3V8h18v9h-3M6 14h12v7H6zM17 11h1"/></svg>Print</button></div></div></header>
+<main>
+<div class="hero"><div class="wrap intro"><div>
+<div class="eyebrow">Security / 02B <i></i> Environment audit</div>
+<h1>When Next.js expands a private value into a public variable</h1><p>A client bundle contains a private marker. No Client Component reads the private variable. Check the definition of the public release label that references it.</p></div>
+<figure class="display"><figcaption>Private marker hits · three builds</figcaption><table aria-label="Private marker hits · three builds"><thead><tr><th scope="col">Label source</th><th scope="col">JS</th><th scope="col">HTML</th></tr></thead><tbody><tr><td class="normal">Expanded</td><td class="bad">1 / 18</td><td class="bad">1 / 1</td></tr><tr><td class="normal">CI override</td><td class="good">0 / 18</td><td class="good">0 / 1</td></tr><tr><td class="normal">Literal $</td><td class="good">0 / 18</td><td class="good">0 / 1</td></tr></tbody></table><div class="readout">Local experiment<svg width="58" height="16" viewBox="0 0 58 16" aria-hidden="true"><path d="M1 9h12l4-6 5 11 6-12 5 7h9l3-4 4 4h8"/></svg></div></figure>
+</div></div>
+<div class="wrap layout">
+<nav class="rail" aria-label="Guide navigation"><p class="mini">On this page</p><a href="#trace"><span>01</span>Trace expansion</a><a href="#precedence"><span>02</span>Resolve the source</a><a href="#compare"><span>03</span>Compare builds</a><a href="#guard"><span>04</span>Guard the release</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><div class="series"><p class="mini">Batch 02</p><a href="nextjs-supabase-rls-security-p02-a.html">A · Database access</a><div aria-current="page">B · Environment audit</div><a href="nextjs-supabase-rls-security-p02-c.html">C · Edge quotas</a></div></nav>
+<details class="mobile"><summary>On this page</summary><nav aria-label="Guide sections"><a href="#trace"><span>01</span>Trace expansion</a><a href="#precedence"><span>02</span>Resolve the source</a><a href="#compare"><span>03</span>Compare builds</a><a href="#guard"><span>04</span>Guard the release</a><a href="#faq"><span>05</span>FAQ</a><a href="#references"><span>06</span>References</a><div class="series"><p class="mini">Batch 02</p><a href="nextjs-supabase-rls-security-p02-a.html">A · Database access</a><div aria-current="page">B · Environment audit</div><a href="nextjs-supabase-rls-security-p02-c.html">C · Edge quotas</a></div></nav></details>
+<article id="article" aria-label="When Next.js expands a private value into a public variable"><section id="trace"><div class="kicker">01 / Trace expansion</div><h2>Start with the public variable’s inputs</h2>
+<p>A release badge reads <code>NEXT_PUBLIC_LABEL</code> directly. The production environment file defines that label with a “release-” prefix followed by <code>$PRIVATE_LAB</code>. Next.js expands the reference when loading the file. By the time the bundler processes the client reference, the public label already contains the private value. A source search for client reads of PRIVATE_LAB comes up empty.</p>
+<p>Draw two distinct steps on the incident timeline. First, the build process resolves environment values. Next, the bundler substitutes a referenced public value into client code. The private variable’s name can disappear at the first step. The bytes survive both.</p><aside class="note"><strong>Containment.</strong> If the expanded value grants access, restrict the affected release, rotate or revoke the credential at its issuer and review usage during exposure. Keep raw values out of CI logs and incident tickets. Use synthetic markers for every reproduction.</aside>
+<p>Start with variable names, definition locations and the release identifier. A Supabase project URL and a publishable key belong in public configuration when intended. A secret key or legacy service-role credential does not. Treat any public setting derived from private inputs as suspect until the data flow has been reviewed.</p></section>
+<section id="precedence"><div class="kicker">02 / Resolve the source</div><h2>Explain why CI and a laptop disagree</h2>
+<p>Next.js looks for a variable in priority order and stops at the first definition. For a production build the order is the existing process environment, <code>.env.production.local</code>, <code>.env.local</code>, <code>.env.production</code>, then <code>.env</code>. Put these files at the project root even when application code lives under <code>src</code>. Determine the winning source separately for each name.</p><div class="table"><table><thead><tr><th scope="col">Observation</th><th scope="col">Discriminating check</th></tr></thead><tbody><tr><td>Only a clean runner leaks</td><td>Look for a safe public label in a developer override. It can mask a lower-priority definition that interpolates a private value.</td></tr><tr><td>Only CI leaks</td><td>Check injected build variables and CI templating. A private input may be available only there. Determine whether the shell or the Next.js loader performed the expansion.</td></tr><tr><td>Tests pass but production fails</td><td>Test mode skips .env.local and selects test-specific files. Reproduce with the actual production build mode.</td></tr><tr><td>Restarting changes nothing</td><td>Check the build artifact identifier. Static public references retain the value embedded when that artifact was built.</td></tr></tbody></table></div>
+<p>Use this Python model for a redacted inventory. Supply names only, highest priority first. Include a defined but empty variable because its presence matters. The model identifies the winning source without copying values. It does not parse dotenv syntax.</p><figure class="lab"><figcaption><span><b>Python</b> Source precedence</span><button type="button" data-copy="lab-3" aria-label="Copy Source precedence"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4q0-1 1-1h9"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Source precedence"><code id="lab-3" class="language-python">layers = [
+    (&quot;process&quot;, {&quot;NEXT_PUBLIC_LABEL&quot;}),
+    (&quot;.env.production.local&quot;, set()),
+    (&quot;.env.local&quot;, set()),
+    (&quot;.env.production&quot;, {&quot;NEXT_PUBLIC_LABEL&quot;, &quot;PRIVATE_LAB&quot;}),
+    (&quot;.env&quot;, {&quot;PRIVATE_LAB&quot;}),
+]
+
+def source(key, inventory):
+    return next((name for name, keys in inventory if key in keys), None)
+
+for inventory in (layers, layers[1:]):
+    print(source(&quot;NEXT_PUBLIC_LABEL&quot;, inventory),
+          source(&quot;PRIVATE_LAB&quot;, inventory))
+assert source(&quot;MISSING&quot;, layers) is None
+assert source(&quot;PRIVATE_LAB&quot;, layers) == &quot;.env.production&quot;</code></pre><div class="output"><b>Expected</b><samp>process .env.production
+.env.production .env.production</samp></div></figure>
+<p>Remove the process override in the isolated fixture and the risky definition becomes active again. A clean build with one runner’s overrides in place cannot certify the fallback configuration.</p></section>
+<section id="compare"><div class="kicker">03 / Compare builds</div><h2>Change just one input per build</h2>
+<p>We built the same minimal Next.js 16.5.3 App Router application three times with the production webpack bundler. A Client Component displayed the public label by direct property access. Each build started with a clean output directory and a private field containing a unique, harmless ASCII marker. We counted matching files across all 18 static JavaScript files and the generated home document.</p><div class="table"><table><thead><tr><th scope="col">Experiment</th><th scope="col">What the browser artifact contained</th></tr></thead><tbody><tr><td>Expand the reference</td><td>With no injected public label, the production file’s dollar reference expanded. One script and the HTML contained the private marker.</td></tr><tr><td>Inject the label</td><td>With the same file, an explicit public process variable won. A known override string appeared in one script and the HTML. Neither contained the private marker.</td></tr><tr><td>Escape the dollar</td><td>With the override removed, a backslash before the dollar in the file preserved the literal reference text. One script and the HTML contained that text and no private marker.</td></tr></tbody></table></div>
+<p>The positive checks for the replacement strings matter. A miss across every variant can mean the component was never bundled or the route was never rendered. Record the number of inspected files as well as matches. Keep the intentionally exposed fixture off public infrastructure.</p><aside class="note"><strong>Use escaping for literal text only.</strong> For a real release label, remove the dependency on the private value entirely. Shell, CI and dotenv quoting can differ. A backslash that works in a file may be consumed before another loader sees it.</aside></section>
+<section id="guard"><div class="kicker">04 / Guard the release</div><h2>Reject unexpected public configuration</h2>
+<p>Keep browser configuration in a small, independently reviewed manifest for each deployment target. Use exact values for finite settings, such as environment names and approved Supabase project origins. Do not derive the expected values from the environment being audited. The following Node.js guard accepts only the approved public subset and reports field names. The reserved example domain stands in for a reviewed project origin.</p><figure class="lab"><figcaption><span><b>Node.js</b> Release guard</span><button type="button" data-copy="lab-4" aria-label="Copy Release guard"><svg width="15" height="15" viewBox="0 0 20 20" aria-hidden="true"><rect x="6" y="6" width="11" height="11" rx="2"/><path d="M3 13V4q0-1 1-1h9"/></svg><span>Copy</span></button></figcaption><pre role="region" tabindex="0" aria-label="Release guard"><code id="lab-4" class="language-node">const assert = require(&#x27;node:assert/strict&#x27;);
+const approved = {
+  NEXT_PUBLIC_LABEL: &#x27;release-green&#x27;,
+  NEXT_PUBLIC_SUPABASE_URL: &#x27;https://project.example.org&#x27;
+};
+
+function violations(resolved) {
+  const names = new Set([...Object.keys(approved), ...Object.keys(resolved)]);
+  return [...names].filter(k =&gt; k.startsWith(&#x27;NEXT_PUBLIC_&#x27;) &amp;&amp;
+    (!Object.hasOwn(approved, k) || !Object.hasOwn(resolved, k) ||
+     resolved[k] !== approved[k])).sort();
+}
+
+const bad = { ...approved, NEXT_PUBLIC_LABEL: &#x27;release-LAB_ONLY_74B1&#x27; };
+assert.deepEqual(violations(approved), []);
+assert.deepEqual(violations({ ...approved, PRIVATE_LAB: &#x27;fixture&#x27; }), []);
+assert.deepEqual(violations({ ...approved, NEXT_PUBLIC_EXTRA: &#x27;&#x27; }),
+                 [&#x27;NEXT_PUBLIC_EXTRA&#x27;]);
+assert.deepEqual(violations({}), Object.keys(approved).sort());
+console.log(violations(bad).join(&#x27;, &#x27;));</code></pre><div class="output"><b>Expected</b><samp>NEXT_PUBLIC_LABEL</samp></div></figure>
+<p>In CI, load configuration with the project’s matching <code>@next/env</code> version in a fresh production-mode process, using the same working directory and injected variables as the build. Pass the resolved environment to the guard. Fail the build on any violation. Review explicit Next config <code>env</code> entries separately because that channel can include unprefixed values in bundles.</p>
+<p>Test once with the release inputs and once with optional overrides absent. Rebuild from clean inputs, verify the intended public labels in the resulting browser assets and retire the bad previews and cached versions. If the guard blocks a release, keep the known clean artifact in service while the owner reviews the difference. An unreviewed fallback label should never unblock deployment.</p></section>
+<section id="faq"><div class="kicker">05 / FAQ</div><h2>Frequently asked questions</h2><details><summary>Does every NEXT_PUBLIC_ name end up in every chunk?</summary><p>No. The experiment uses a direct reference in bundled client code. Unused fields and dynamic lookups do not establish the same path. Test the route that actually consumes the value.</p></details><details><summary>Why did the private variable name vanish?</summary><p>Expansion replaces a reference with its value before a client chunk is emitted. A name-only search can miss the resulting string. Use a synthetic marker in an isolated build.</p></details><details><summary>Can one image use different public labels at runtime?</summary><p>A compiled direct public reference is frozen at build time. Build separately for each target or supply explicitly reviewed public configuration from a runtime endpoint with appropriate cache isolation.</p></details></section>
+<section id="references"><div class="kicker">06 / References</div><h2>Primary sources</h2><div class="refs"><a href="https://nextjs.org/docs/app/guides/environment-variables">Next.js · Variable expansion and load order</a><a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/env">Next.js · The env configuration option</a><a href="https://supabase.com/docs/guides/api/api-keys">Supabase · Public and secret keys</a></div></section>
+</article>
+</div></main>
+<footer><div class="wrap"><div class="mini">Dev Creator Tools</div><h2>Tools and optional kits</h2><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-b">Open developer tools<small>Tools hub ↗</small></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-b">AI coding workflow kit<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-b">Short-video starter kit<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-b">ShortForge video QA<small>Gumroad ↗</small></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_batch02&amp;utm_content=nextjs-supabase-rls-security-p02-b">Payment ledger &amp; AI credits<small>Gumroad ↗</small></a></div>
+<div class="foot"><span>Next.js &amp; Supabase · Security guides · 02B</span><a href="#top">Back to top ↑</a></div></div></footer>
+<script>const nodes = [...document.querySelectorAll('article section')];
+function updateRail() {
+  const active = nodes.filter(s => s.getBoundingClientRect().top <= 100).pop() || nodes[0];
+  document.querySelectorAll('.rail a[href^="#"]').forEach(a => {
+    if (a.hash === '#' + active.id) a.setAttribute('aria-current','location');
+    else a.removeAttribute('aria-current');
+  });
+}
+updateRail();
+addEventListener('scroll', updateRail, {passive:true});
+document.querySelectorAll('[data-copy]').forEach(button => {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      label.textContent = 'Copied';
+    } catch {
+      const selection = getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let copied = false;
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+      label.textContent = copied ? 'Copied' : 'Selected';
+    }
+    button.setAttribute('aria-label', label.textContent);
+    timer = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.setAttribute('aria-label', 'Copy ' + code.parentElement.getAttribute('aria-label'));
+    }, 2200);
+  });
+});
+document.querySelector('#print').addEventListener('click', () => window.print());
+let closed = [];
+addEventListener('beforeprint', () => {
+  closed = [...document.querySelectorAll('article details:not([open])')];
+  closed.forEach(d => d.open = true);
+});
+addEventListener('afterprint', () => closed.forEach(d => d.open = false));
+</script>
+</body></html>
