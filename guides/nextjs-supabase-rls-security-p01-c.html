@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edge rate limiting: Why do requests slip past the cap?</title>
+<meta name="description" content="Diagnose a Next.js export route that accepts too many jobs. Test atomic admission under contention and return the right retry signal when the quota store fails.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-c.html">
+<meta name="theme-color" content="#0c131e">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-c.html#guide", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-c.html", "headline": "Edge rate limiting: Why do requests slip past the cap?", "description": "Diagnose a Next.js export route that accepts too many jobs. Test atomic admission under contention and return the right retry signal when the quota store fails.", "inLanguage": "en", "datePublished": "2026-12-19", "author": {"@type": "Organization", "name": "Dev Creator Tools", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Edge rate limiting", "citation": ["https://nextjs.org/docs/app/api-reference/file-conventions/proxy", "https://www.sqlite.org/lang_UPSERT.html", "https://www.rfc-editor.org/rfc/rfc6585.html#section-4", "https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-c.html#faq", "mainEntity": [{"@type": "Question", "name": "Should a timeout count as a 429?", "acceptedAnswer": {"@type": "Answer", "text": "A timeout does not establish exhaustion. For this expensive operation, decline work with a temporary 503. A lost response can still mean the store consumed a slot, so avoid an unbounded second charge."}}, {"@type": "Question", "name": "Can this SQLite file live on every edge worker?", "acceptedAnswer": {"@type": "Answer", "text": "Each local file would track an independent budget. Use one authoritative transactional service for a subject and test it from every serving region. The file here isolates the admission rule."}}, {"@type": "Question", "name": "Does a rate cap also bound active jobs?", "acceptedAnswer": {"@type": "Answer", "text": "No. Three slow jobs can still be running when the next minute starts. Enforce a separate concurrency limit with leases or a bounded queue and design for worker crashes."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--card:#111d2b;--line:#29394a;--ink:#f3f7fc;--sub:#a5b7ca;--mint:#65e1c2;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--bg);color:#c8d4e2;font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}a:hover{color:white}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #89bcff;outline-offset:3px}.skip{position:absolute;left:1rem;top:-8rem;background:var(--card);padding:.7rem;z-index:3}.skip:focus{top:1rem}
+.wrap{max-width:1160px;padding-inline:36px;margin:auto}.bar,.brand,.series,.row,.meta,.caption,.copy,footer .wrap{display:flex;align-items:center}.bar,footer .wrap,.caption,.row{justify-content:space-between}.bar{min-height:76px;gap:12px}.brand{font-weight:700;letter-spacing:-.04em;color:var(--ink);font-size:18px;gap:11px}.brand svg{width:32px;color:var(--mint)}header{border-bottom:1px solid var(--line)}nav a,.links a,footer a{text-decoration:none}.series{gap:4px}.series a{color:var(--sub);padding:7px 12px;font-size:14px;border-radius:7px;font-weight:550}.series a:hover,.toc a:hover{background:#172435;color:white}.series a[aria-current]{color:var(--mint);background:#13312f}.series small{font:12px var(--mono);margin-right:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 310px;align-items:center;gap:60px;padding:62px 0 50px;border-bottom:1px solid var(--line)}.eyebrow,.num,.trace figcaption,.toc b,.meta,.caption,.row b,footer{font:600 12px/1.5 var(--mono);letter-spacing:.07em}.eyebrow,.num,.toc b,.trace figcaption{text-transform:uppercase}.eyebrow,.num{color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:25px;height:2px;background:currentColor}
+h1,h2,strong,b,summary,th{color:var(--ink)}h1,h2{margin:0;font-weight:700;letter-spacing:-.04em;text-wrap:balance;line-height:1.14}h1{font-size:clamp(40px,4.1vw,58px);margin:16px 0 18px}.lead{font-size:19px;line-height:1.55;color:#b7c8da;margin:0;max-width:63ch}.meta{margin-top:24px;gap:10px 18px;flex-wrap:wrap;letter-spacing:0;color:var(--sub);font-weight:500}.meta span{display:flex;align-items:center;gap:7px}.meta span:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint)}
+.trace{margin:0;border:1px solid #324659;background:linear-gradient(125deg,#142638,#101a29);border-radius:13px;overflow:hidden;box-shadow:0 16px 40px #02091440}.trace figcaption{display:flex;gap:10px;align-items:center;padding:16px 20px;border-bottom:1px solid #304457;color:#b9cada;font-size:11px}.trace svg{color:var(--mint);width:22px}.events{padding:8px 20px}.row{position:relative;gap:10px;font-size:14px;padding:14px 0 14px 20px}.row:before{content:"";width:7px;height:7px;background:var(--tone);border-radius:50%;position:absolute;left:1px;box-shadow:0 0 0 4px #1f3547}.row:not(:last-child):after{content:"";width:1px;background:#385269;position:absolute;left:4px;height:calc(100% - 14px);top:calc(50% + 7px)}.row b{color:var(--tone);letter-spacing:0}.ok{--tone:var(--mint)}.warn{--tone:#ffbe83}.mute{--tone:#adccfa}
+.layout{display:grid;grid-template-columns:218px minmax(0,1fr);gap:66px;padding:48px 0 76px;align-items:start}.toc{position:sticky;top:30px;display:grid;gap:3px}.toc b{color:var(--sub);font-size:11px;margin:0 0 10px 11px}.toc a{color:#b0bfd0;padding:7px 10px;display:flex;align-items:baseline;gap:11px;border-radius:6px;font-size:14px;line-height:1.5}.toc span{font:12px var(--mono);color:#8ca4be}.toc a[aria-current],.toc a[aria-current] span{color:var(--mint);background:#102a2b}
+article{min-width:0;max-width:770px}section+section{border-top:1px solid var(--line);margin-top:45px;padding-top:42px}.num{font-size:11px;margin-bottom:9px}h2{font-size:clamp(27px,2.55vw,35px);margin-bottom:20px}p{margin:16px 0}li+li{margin-top:14px}ul,ol{padding-left:1.35em}li{padding-left:.3em}li::marker{color:var(--mint);font-weight:bold}aside{border-left:3px solid var(--mint);padding:17px 21px;background:#11292d;border-radius:0 9px 9px 0;margin:24px 0}
+table,.snippet{border:1px solid var(--line);border-radius:11px;overflow:hidden;margin:26px 0;background:#101b29}table{border-spacing:0;width:100%;font-size:15px;line-height:1.52;text-align:left}td,th{padding:14px 16px;vertical-align:top}th,.caption{background:#172536}td{border-top:1px solid var(--line)}td:first-child{font-weight:600;color:#e6edf7;width:26%}td:nth-child(2){width:30%}th{font-size:14px}.snippet{background:#080f19}.caption{padding:9px 13px 9px 18px;letter-spacing:0;gap:8px;color:#c7d7e9}.caption span{color:var(--mint);margin-right:12px}.copy{background:#0e1926;color:#e3edf8;border:1px solid #45596c;padding:7px 12px;font:600 13px system-ui;gap:7px;border-radius:6px;cursor:pointer}.copy:hover{border-color:var(--mint);color:var(--mint)}.copy svg{width:15px}pre{margin:0;padding:20px;overflow:auto;tab-size:2;line-height:1.55;font-size:14px}code{font-family:var(--mono);color:#deebf9}.kw{color:#c6a6ff}.st{color:#8ce3c0}.cm{color:#91a9bd;font-style:italic}.nu{color:#ffc38e}.fn{color:#8cc7ff}
+summary{font-size:17px;cursor:pointer;font-weight:600;padding:15px 0}summary::marker{color:var(--mint)}details+details{border-top:1px solid var(--line)}details p{margin:0 0 18px}.refs{display:grid;gap:9px;font-size:16px}.links{display:grid;grid-template-columns:1fr 1fr;gap:10px}.links a{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);color:#d2e2f4;padding:15px;border-radius:9px;border:1px solid var(--line);font-size:15px;line-height:1.45;font-weight:550}.links a:after{content:"↗";color:var(--mint)}.links a:first-child{grid-column:1/-1;color:var(--mint)}.links a:hover{border-color:var(--mint)}footer{border-top:1px solid var(--line);color:var(--sub);letter-spacing:0}footer .wrap{padding-block:25px;gap:14px}
+@media(max-width:950px){.wrap{padding-inline:28px}.hero{gap:26px;grid-template-columns:1fr 270px}.layout{gap:28px;grid-template-columns:185px minmax(0,1fr)}.toc a{padding-inline:6px}.row{font-size:13px}.events{padding-inline:14px}}
+@media(max-width:780px){.hero,.layout{display:block}.trace{margin-top:24px}.hero{padding:36px 0 30px}.layout{padding-top:24px}.toc{position:static;grid-template-columns:1fr 1fr;margin-bottom:36px}.toc b{grid-column:1/-1;margin-left:6px}.bar{flex-wrap:wrap;padding-block:15px}.series a{padding:6px 9px}.events{padding:6px 18px}.row{padding-block:9px;font-size:14px}.trace figcaption{padding:10px 16px}.lead{font-size:17px}}
+@media(max-width:580px){body{font-size:16px;overflow-wrap:anywhere}.wrap{padding-inline:19px}.series{width:100%;justify-content:space-between}.series a{font-size:13px}.series small{font-size:11px;margin-right:4px}.toc a{font-size:13px;gap:6px}.toc{gap:2px}.meta{gap:10px;font-size:11px}.eyebrow{font-size:11px;gap:9px}h1{font-size:36px}.links{grid-template-columns:1fr}section+section{padding-top:32px;margin-top:34px}.caption{padding:8px 10px}.caption span{margin-right:7px}pre{font-size:13px;padding:15px}.copy{min-height:39px}table,tbody,tr,td{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}td,td:first-child,td:nth-child(2){display:grid;grid-template-columns:32% 1fr;width:100%;gap:12px;padding:7px 13px;border:0}td:before{content:attr(data-label);font-size:12px;color:var(--sub);font-weight:500}tr{padding-block:7px}tr+tr{border-top:1px solid #3a4a5d}td:first-child{color:var(--mint)}aside{padding:14px 16px}}
+@media print{.toc,.series,.copy,footer,.skip{display:none}.layout,.hero{display:block}.trace{margin-top:20px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.snippet{overflow:visible}details>p{display:block}}
+
+.copy .status{margin:0;color:inherit}.caption div{min-width:0}</style>
+</head><body id="top">
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 21 6V12Q21 18 12 22Q3 18 3 12V6Z M10 9 7 12 10 15 M14 9 17 12 14 15"/></svg>Dev Creator Tools</div><nav class="series" aria-label="Security guides"><a href="nextjs-supabase-rls-security-p01-a.html"><small>01</small>RLS</a><a href="nextjs-supabase-rls-security-p01-b.html"><small>02</small>Env audit</a><a href="nextjs-supabase-rls-security-p01-c.html" aria-current="page"><small>03</small>Rate limits</a></nav></div></header>
+<main class="wrap" id="guide">
+<div class="hero"><div><div class="eyebrow">Next.js × Supabase &nbsp;/&nbsp; 03 of 03</div>
+<h1>Edge rate limiting: Why do requests slip past the cap?</h1><p class="lead">Diagnose a Next.js export route that accepts too many jobs. Test atomic admission under contention and return the right retry signal when the quota store fails.</p>
+<div class="meta"><span>SQLite · Node.js</span><span>100 requests</span><time datetime="2026-12-19">19 Dec 2026</time></div></div>
+<figure class="trace"><figcaption><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>QUOTA  /  60 SECONDS</figcaption><div class="events"><div class="row mute"><span>Attempts</span><b>100</b></div><div class="row ok"><span>Admitted</span><b>3</b></div><div class="row warn"><span>Throttled</span><b>97</b></div></div></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><b>On this page</b><a href="#triage"><span>01</span>Read the burst</a><a href="#key"><span>02</span>Choose the quota key</a><a href="#atomic"><span>03</span>Make admission atomic</a><a href="#burst"><span>04</span>Reproduce contention</a><a href="#http"><span>05</span>Return retry signals</a><a href="#faq"><span>06</span>FAQ</a><a href="#references"><span>07</span>References</a><a href="#tools"><span>08</span>Tools &amp; kits</a></nav><article><section id="triage"><div class="num">01 / Read the burst</div><h2>Count job starts at the protected operation</h2>
+<p>The export button promises three jobs per minute. The fourth request sometimes succeeds, especially after a deploy. Pick one synthetic account in staging. Correlate the route decision, quota bucket and job creation using a request ID. Track the number of jobs actually enqueued alongside response codes. An early 429 is useless if a second route already queued the work.</p>
+<table><thead><tr><th scope="col">Symptom</th><th scope="col">Likely explanation</th><th scope="col">Discriminating test</th></tr></thead><tbody><tr><td data-label="Symptom">Three per region</td><td data-label="Likely explanation">Independent counters</td><td data-label="Discriminating test">Compare writer and region for the same subject and bucket.</td></tr><tr><td data-label="Symptom">Overshoot only in parallel</td><td data-label="Likely explanation">Read then increment race</td><td data-label="Discriminating test">Run a synchronized burst against one writer.</td></tr><tr><td data-label="Symptom">Six near the minute mark</td><td data-label="Likely explanation">Fixed-window rollover</td><td data-label="Discriminating test">Compare adjacent bucket IDs and store timestamps.</td></tr><tr><td data-label="Symptom">429 on the second attempt</td><td data-label="Likely explanation">Duplicate charge or shared key</td><td data-label="Discriminating test">Count decisions for one request and compare two accounts.</td></tr></tbody></table>
+<p>Next.js Proxy can run separately from the render path. An in-memory counter belongs to one process or isolate and may disappear at restart. Check the runtime and region where each decision was made. Proxy placement alone guarantees neither a global counter nor an Edge Runtime.</p>
+</section>
+<section id="key"><div class="num">02 / Choose the quota key</div><h2>Give every entry point the same budget</h2>
+<ol><li><strong>Define the charged event.</strong> This example charges one authenticated export attempt before enqueue. A retry after an ambiguous enqueue needs a durable idempotency record so one logical export cannot launch twice. Decide separately whether retries consume quota.</li>
+<li><strong>Use verified identity.</strong> Derive a stable subject from validated server-side identity. Include the authorized tenant and a fixed operation name. Normalize route aliases to the same operation. Keep query strings, raw tokens and user-provided IDs out of keys and logs.</li>
+<li><strong>Separate rough filtering from enforcement.</strong> An upstream IP budget can shed anonymous traffic. Trust forwarding metadata only from a proxy that overwrites it, and plan for shared networks. Apply the account budget at the operation itself, including Server Actions and any direct job endpoints.</li></ol>
+<aside><strong>One decision per attempt.</strong> If both Proxy and a Route Handler spend the same quota, three credits may buy only one complete request. Use distinct budgets for coarse filtering and expensive work. Keep authorization in the handler even when an upstream filter passes.</aside>
+</section>
+<section id="atomic"><div class="num">03 / Make admission atomic</div><h2>Move the limit into the write</h2>
+<p>Save this fixture as <b>quota.sql</b>. The schema runs once. Bind the three named values on each execution of the second statement. The bucket is the floor of trusted Unix seconds divided by 60. Use SQLite 3.35 or newer for RETURNING. No returned row means the counter was already full. A database exception is a separate outcome.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>SQLite</span>quota.sql</div><button class="copy" type="button" aria-label="Copy quota.sql" aria-controls="src-quota.sql"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="quota.sql"><code id="src-quota.sql" data-file="quota.sql" class="language-sql"><span class="kw">CREATE</span> <span class="kw">TABLE</span> quota (
+  subject <span class="fn">TEXT</span> <span class="kw">NOT</span> <span class="kw">NULL</span>, action <span class="fn">TEXT</span> <span class="kw">NOT</span> <span class="kw">NULL</span>,
+  bucket <span class="fn">INTEGER</span> <span class="kw">NOT</span> <span class="kw">NULL</span>, used <span class="fn">INTEGER</span> <span class="kw">NOT</span> <span class="kw">NULL</span> <span class="kw">CHECK</span> (used &gt; <span class="nu">0</span>),
+  <span class="kw">PRIMARY</span> <span class="kw">KEY</span>(subject, action, bucket)
+) <span class="kw">WITHOUT</span> ROWID;
+
+<span class="kw">INSERT</span> <span class="kw">INTO</span> quota(subject, action, bucket, used)
+<span class="kw">VALUES</span> (:subject, :action, :bucket, <span class="nu">1</span>)
+<span class="kw">ON</span> CONFLICT(subject, action, bucket) <span class="kw">DO</span> <span class="kw">UPDATE</span>
+<span class="kw">SET</span> used = quota.used + <span class="nu">1</span>
+<span class="kw">WHERE</span> quota.used &lt; <span class="nu">3</span>
+RETURNING used;</code></pre></figure>
+<p>The primary key selects a single counter. SQLite serializes writes to this file. The conditional update and returned value are part of one statement, so two contenders cannot both consume the third slot. The initial insert assumes a positive, fixed limit of three. Do not generalize it to a zero budget without an explicit denial path.</p>
+</section>
+<section id="burst"><div class="num">04 / Reproduce contention</div><h2>Race 100 attempts against one bucket</h2>
+<p>Place <b>burst.py</b> beside the SQL file and run with Python 3.12 and assertions enabled. Sixteen workers open independent connections to one temporary database. All use the same synthetic second. The script checks the exact returned counters, isolation for another user and the rollover to the next minute.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>Python</span>burst.py</div><button class="copy" type="button" aria-label="Copy burst.py" aria-controls="src-burst.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="burst.py"><code id="src-burst.py" data-file="burst.py" class="language-python"><span class="kw">from</span> concurrent.futures <span class="kw">import</span> ThreadPoolExecutor
+<span class="kw">from</span> pathlib <span class="kw">import</span> Path
+<span class="kw">from</span> tempfile <span class="kw">import</span> TemporaryDirectory
+<span class="kw">from</span> contextlib <span class="kw">import</span> closing
+<span class="kw">import</span> sqlite3
+
+schema, charge = Path(<span class="st">"</span><span class="st">quota.sql</span><span class="st">"</span>).read_text().split(<span class="st">"</span><span class="st">;</span><span class="st">"</span>, <span class="nu">1</span>)
+<span class="kw">with</span> TemporaryDirectory() <span class="kw">as</span> folder:
+    path = Path(folder) / <span class="st">"</span><span class="st">lab.db</span><span class="st">"</span>
+    <span class="kw">with</span> closing(sqlite3.connect(path)) <span class="kw">as</span> db:
+        db.execute(<span class="st">"</span><span class="st">PRAGMA journal_mode=WAL</span><span class="st">"</span>)
+        db.execute(schema)
+
+    <span class="kw">def</span> <span class="fn">take</span>(subject=<span class="st">"</span><span class="st">A</span><span class="st">"</span>, second=<span class="nu">119</span>):
+        <span class="kw">with</span> closing(sqlite3.connect(path, timeout=<span class="nu">10</span>, isolation_level=<span class="kw">None</span>)) <span class="kw">as</span> db:
+            rows = db.execute(charge, <span class="fn">dict</span>(subject=subject, action=<span class="st">"</span><span class="st">export</span><span class="st">"</span>,
+                                            bucket=second // <span class="nu">60</span>)).fetchall()
+            <span class="kw">return</span> rows[<span class="nu">0</span>][<span class="nu">0</span>] <span class="kw">if</span> rows <span class="kw">else</span> <span class="nu">0</span>
+
+    <span class="kw">with</span> ThreadPoolExecutor(max_workers=<span class="nu">16</span>) <span class="kw">as</span> workers:
+        results = <span class="fn">list</span>(workers.map(<span class="kw">lambda</span> _: take(), <span class="fn">range</span>(<span class="nu">100</span>)))
+    <span class="kw">assert</span> <span class="fn">sorted</span>(results) == [<span class="nu">0</span>] * <span class="nu">97</span> + [<span class="nu">1</span>, <span class="nu">2</span>, <span class="nu">3</span>]
+    <span class="kw">assert</span> take(<span class="st">"</span><span class="st">B</span><span class="st">"</span>) == <span class="nu">1</span>
+    <span class="kw">assert</span> [take(second=<span class="nu">120</span>) <span class="kw">for</span> _ in <span class="fn">range</span>(<span class="nu">4</span>)] == [<span class="nu">1</span>, <span class="nu">2</span>, <span class="nu">3</span>, <span class="nu">0</span>]
+    <span class="fn">print</span>(<span class="st">"</span><span class="st">3 admitted, 97 denied | independent subject | boundary burst 6</span><span class="st">"</span>)</code></pre></figure>
+<p><strong>Observed result</strong> · Three admitted, 97 denied. Subject B still had its own first slot. At second 120, A immediately received three new admissions. The six accepted attempts across seconds 119 and 120 are legal under a fixed window. A strict rolling-minute promise requires a different algorithm, such as an atomic sliding log with bounded retention. A token bucket instead expresses sustained throughput plus an explicit burst allowance.</p>
+<p>This is a local concurrency model. For distributed enforcement use a shared authority with an atomic conditional operation and authoritative time. Route each subject consistently to a writer or use a store with the required consistency. Replica reads followed by separate writes reintroduce the race. Expire old buckets after the window and a safety margin. Track key cardinality and eviction.</p>
+</section>
+<section id="http"><div class="num">05 / Return retry signals</div><h2>Distinguish exhaustion from an unavailable store</h2>
+<p>Run <b>gate.mjs</b> with Node 24. This executable adapter test injects quota decisions and counts starts. In a Route Handler, supply a verified subject, a store client and the protected operation. The store must evaluate the window and compute milliseconds remaining using the same clock. Its client must honor the abort signal and bound connection retries.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>Node.js</span>gate.mjs</div><button class="copy" type="button" aria-label="Copy gate.mjs" aria-controls="src-gate.mjs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="gate.mjs"><code id="src-gate.mjs" data-file="gate.mjs" class="language-js"><span class="kw">import</span> assert <span class="kw">from</span> <span class="st">'node:assert/strict'</span>
+
+<span class="kw">async</span> <span class="kw">function</span> gate(subject, consume, start) {
+  <span class="kw">const</span> reply = (status, seconds) =&gt; new Response(<span class="kw">null</span>, {
+    status, headers: {
+      <span class="st">'Cache-Control'</span>: <span class="st">'private, no-store'</span>,
+      ...(seconds ? { <span class="st">'Retry-After'</span>: <span class="fn">String</span>(seconds) } : {})
+    }
+  })
+  <span class="kw">if</span> (!subject) <span class="kw">return</span> reply(<span class="nu">401</span>)
+  <span class="kw">let</span> result
+  <span class="kw">try</span> {
+    result = <span class="kw">await</span> consume(subject, <span class="st">'export'</span>, AbortSignal.timeout(<span class="nu">250</span>))
+  } <span class="kw">catch</span> {
+    <span class="kw">return</span> reply(<span class="nu">503</span>, <span class="nu">2</span>)
+  }
+  <span class="kw">if</span> (result?.allowed === <span class="kw">true</span>) <span class="kw">return</span> start()
+  <span class="kw">const</span> wait = result?.retryMs
+  <span class="kw">if</span> (result?.allowed !== <span class="kw">false</span> || !<span class="fn">Number</span>.<span class="fn">isFinite</span>(wait) ||
+      wait &lt; <span class="nu">0</span> || wait &gt; <span class="nu">60000</span>) <span class="kw">return</span> reply(<span class="nu">503</span>, <span class="nu">2</span>)
+  <span class="kw">return</span> reply(<span class="nu">429</span>, <span class="fn">Math</span>.max(<span class="nu">1</span>, <span class="fn">Math</span>.ceil(wait / <span class="nu">1000</span>)))
+}
+
+<span class="kw">let</span> starts = <span class="nu">0</span>, charges = <span class="nu">0</span>
+<span class="kw">const</span> start = () =&gt; { starts++; <span class="kw">return</span> new Response(<span class="kw">null</span>, {status: <span class="nu">202</span>}) }
+<span class="kw">for</span> (<span class="kw">const</span> [id, value, status, delay] <span class="kw">of</span> [
+  [<span class="kw">null</span>, <span class="kw">null</span>, <span class="nu">401</span>, <span class="kw">null</span>],
+  [<span class="st">'A'</span>, {allowed: <span class="kw">true</span>}, <span class="nu">202</span>, <span class="kw">null</span>],
+  [<span class="st">'A'</span>, {allowed: <span class="kw">false</span>, retryMs: <span class="nu">1001</span>}, <span class="nu">429</span>, <span class="st">'2'</span>],
+  [<span class="st">'A'</span>, {allowed: <span class="kw">false</span>, retryMs: <span class="nu">0</span>}, <span class="nu">429</span>, <span class="st">'1'</span>],
+  [<span class="st">'A'</span>, {allowed: <span class="kw">false</span>, retryMs: -<span class="nu">1</span>}, <span class="nu">503</span>, <span class="st">'2'</span>],
+  [<span class="st">'A'</span>, <span class="kw">null</span>, <span class="nu">503</span>, <span class="st">'2'</span>]
+]) {
+  <span class="kw">const</span> res = <span class="kw">await</span> gate(id, <span class="kw">async</span> (who, action, signal) =&gt; {
+    charges++
+    assert.equal(who, <span class="st">'A'</span>)
+    assert.equal(action, <span class="st">'export'</span>)
+    signal.throwIfAborted()
+    <span class="kw">if</span> (!value) <span class="kw">throw</span> new Error(<span class="st">'store unavailable'</span>)
+    <span class="kw">return</span> value
+  }, start)
+  assert.equal(res.status, status)
+  assert.equal(res.headers.get(<span class="st">'Retry-After'</span>), delay)
+  <span class="kw">if</span> (status !== <span class="nu">202</span>) assert.match(res.headers.get(<span class="st">'Cache-Control'</span>), <span class="st">/no-store/</span>)
+}
+assert.deepEqual([charges, starts], [<span class="nu">5</span>, <span class="nu">1</span>])
+console.log(<span class="st">'401 202 429 429 503 503 | starts=1'</span>)</code></pre></figure>
+<p>The six cases produce 401, 202, 429, 429, 503 and 503. Only the allowed case starts a job. A denial with 1,001 ms remaining rounds up to two seconds. A malformed delay or unavailable store returns a short 503 because this example protects costly work. The two-second delay is a local retry policy. Choose it against your own recovery and latency budgets.</p>
+<p><strong>Before release</strong> · On an isolated staging deployment, repeat one bucket across regions and compare durable job IDs. Simulate an unreachable quota service and verify zero starts. Watch denial counts by operation, store latency, timeouts and 503s without recording raw identities. If admission diverges, disable new exports or route to the last known consistent writer while investigating. Avoid resetting a live namespace during rollback.</p>
+</section>
+<section id="faq"><div class="num">06 / FAQ</div><h2>Frequently asked questions</h2><details><summary>Should a timeout count as a 429?</summary><p>A timeout does not establish exhaustion. For this expensive operation, decline work with a temporary 503. A lost response can still mean the store consumed a slot, so avoid an unbounded second charge.</p></details><details><summary>Can this SQLite file live on every edge worker?</summary><p>Each local file would track an independent budget. Use one authoritative transactional service for a subject and test it from every serving region. The file here isolates the admission rule.</p></details><details><summary>Does a rate cap also bound active jobs?</summary><p>No. Three slow jobs can still be running when the next minute starts. Enforce a separate concurrency limit with leases or a bounded queue and design for worker crashes.</p></details></section>
+<section id="references"><div class="num">07 / References</div><h2>Technical references</h2><div class="refs"><a href="https://nextjs.org/docs/app/api-reference/file-conventions/proxy">Next.js · Proxy deployment and runtime</a><a href="https://www.sqlite.org/lang_UPSERT.html">SQLite · Conditional UPSERT</a><a href="https://www.rfc-editor.org/rfc/rfc6585.html#section-4">RFC 6585 · 429 Too Many Requests</a><a href="https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Retry-After">MDN · Retry-After semantics</a></div></section>
+<section id="tools"><div class="num">08 / Tools &amp; kits</div><h2>Tools and kits</h2><p>Optional resources from Dev Creator Tools and our Gumroad store. All tests above run without a purchase.</p><div class="links"><a data-cta="0" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-c">Open Dev Creator Tools</a><a data-cta="1" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-c">Agent handoff &amp; memory kit</a><a data-cta="2" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-c">Payment ledger &amp; webhook kit</a><a data-cta="3" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-c">Short-video export kit</a><a data-cta="4" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-c">ShortForge video QA CLI</a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>Dev Creator Tools / Security guides</span><a href="#top">Back to top ↑</a></div></footer>
+<script>
+document.querySelectorAll('.copy').forEach(button => {
+  let timer
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.getAttribute('aria-controls'))
+    const status = button.querySelector('.status')
+    clearTimeout(timer)
+    let copied = false
+    try { await navigator.clipboard.writeText(code.textContent); copied = true }
+    catch {
+      const range = document.createRange(), selection = window.getSelection()
+      range.selectNodeContents(code)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try { copied = document.execCommand('copy') } catch {}
+      if (copied) selection.removeAllRanges()
+    }
+    status.textContent = copied ? 'Copied' : 'Selected · Ctrl/Cmd+C'
+    timer = setTimeout(() => { status.textContent = 'Copy' }, 2500)
+  })
+})
+const items = Array.from(document.querySelectorAll('.toc a'))
+function markSection() {
+  let active = items[0]
+  for (const item of items) {
+    if (document.getElementById(item.hash.slice(1)).getBoundingClientRect().top <= 100) active = item
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) active = items.at(-1)
+  items.forEach(item => {
+    if (item === active) item.setAttribute('aria-current','location')
+    else item.removeAttribute('aria-current')
+  })
+}
+addEventListener('scroll', markSection, {passive:true})
+markSection()
+</script></body></html>

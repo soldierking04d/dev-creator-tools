@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Supabase RLS: Why does an update change zero rows?</title>
+<meta name="description" content="Trace a Next.js edit from the signed-in user to the stored row. Distinguish invisible records from rejected ownership changes with a 12-case PostgreSQL test.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-a.html">
+<meta name="theme-color" content="#0c131e">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-a.html#guide", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-a.html", "headline": "Supabase RLS: Why does an update change zero rows?", "description": "Trace a Next.js edit from the signed-in user to the stored row. Distinguish invisible records from rejected ownership changes with a 12-case PostgreSQL test.", "inLanguage": "en", "datePublished": "2026-12-19", "author": {"@type": "Organization", "name": "Dev Creator Tools", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Row-level security", "citation": ["https://supabase.com/docs/guides/database/postgres/row-level-security", "https://www.postgresql.org/docs/current/sql-createpolicy.html", "https://supabase.com/docs/guides/api/api-keys", "https://pglite.dev/docs/"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Why does the SQL editor succeed for the same note?", "acceptedAnswer": {"@type": "Answer", "text": "The editor may run as the owner or a privileged role. Compare the effective role and subject in the app request. An editor result alone establishes that the note exists."}}, {"@type": "Question", "name": "Can I skip WITH CHECK if USING already tests ownership?", "acceptedAnswer": {"@type": "Answer", "text": "For an UPDATE policy with no explicit check, PostgreSQL can reuse its USING expression for the new row. Writing both makes the intended before-and-after rule reviewable, especially if future edits change one side."}}, {"@type": "Question", "name": "Does this cover shared team notes?", "acceptedAnswer": {"@type": "Answer", "text": "No. For shared notes, define membership and editor rights for both the current and proposed team. Include revoked members and cross-team moves in a separate matrix."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--card:#111d2b;--line:#29394a;--ink:#f3f7fc;--sub:#a5b7ca;--mint:#65e1c2;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--bg);color:#c8d4e2;font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}a:hover{color:white}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #89bcff;outline-offset:3px}.skip{position:absolute;left:1rem;top:-8rem;background:var(--card);padding:.7rem;z-index:3}.skip:focus{top:1rem}
+.wrap{max-width:1160px;padding-inline:36px;margin:auto}.bar,.brand,.series,.row,.meta,.caption,.copy,footer .wrap{display:flex;align-items:center}.bar,footer .wrap,.caption,.row{justify-content:space-between}.bar{min-height:76px;gap:12px}.brand{font-weight:700;letter-spacing:-.04em;color:var(--ink);font-size:18px;gap:11px}.brand svg{width:32px;color:var(--mint)}header{border-bottom:1px solid var(--line)}nav a,.links a,footer a{text-decoration:none}.series{gap:4px}.series a{color:var(--sub);padding:7px 12px;font-size:14px;border-radius:7px;font-weight:550}.series a:hover,.toc a:hover{background:#172435;color:white}.series a[aria-current]{color:var(--mint);background:#13312f}.series small{font:12px var(--mono);margin-right:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 310px;align-items:center;gap:60px;padding:62px 0 50px;border-bottom:1px solid var(--line)}.eyebrow,.num,.trace figcaption,.toc b,.meta,.caption,.row b,footer{font:600 12px/1.5 var(--mono);letter-spacing:.07em}.eyebrow,.num,.toc b,.trace figcaption{text-transform:uppercase}.eyebrow,.num{color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:25px;height:2px;background:currentColor}
+h1,h2,strong,b,summary,th{color:var(--ink)}h1,h2{margin:0;font-weight:700;letter-spacing:-.04em;text-wrap:balance;line-height:1.14}h1{font-size:clamp(40px,4.1vw,58px);margin:16px 0 18px}.lead{font-size:19px;line-height:1.55;color:#b7c8da;margin:0;max-width:63ch}.meta{margin-top:24px;gap:10px 18px;flex-wrap:wrap;letter-spacing:0;color:var(--sub);font-weight:500}.meta span{display:flex;align-items:center;gap:7px}.meta span:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint)}
+.trace{margin:0;border:1px solid #324659;background:linear-gradient(125deg,#142638,#101a29);border-radius:13px;overflow:hidden;box-shadow:0 16px 40px #02091440}.trace figcaption{display:flex;gap:10px;align-items:center;padding:16px 20px;border-bottom:1px solid #304457;color:#b9cada;font-size:11px}.trace svg{color:var(--mint);width:22px}.events{padding:8px 20px}.row{position:relative;gap:10px;font-size:14px;padding:14px 0 14px 20px}.row:before{content:"";width:7px;height:7px;background:var(--tone);border-radius:50%;position:absolute;left:1px;box-shadow:0 0 0 4px #1f3547}.row:not(:last-child):after{content:"";width:1px;background:#385269;position:absolute;left:4px;height:calc(100% - 14px);top:calc(50% + 7px)}.row b{color:var(--tone);letter-spacing:0}.ok{--tone:var(--mint)}.warn{--tone:#ffbe83}.mute{--tone:#adccfa}
+.layout{display:grid;grid-template-columns:218px minmax(0,1fr);gap:66px;padding:48px 0 76px;align-items:start}.toc{position:sticky;top:30px;display:grid;gap:3px}.toc b{color:var(--sub);font-size:11px;margin:0 0 10px 11px}.toc a{color:#b0bfd0;padding:7px 10px;display:flex;align-items:baseline;gap:11px;border-radius:6px;font-size:14px;line-height:1.5}.toc span{font:12px var(--mono);color:#8ca4be}.toc a[aria-current],.toc a[aria-current] span{color:var(--mint);background:#102a2b}
+article{min-width:0;max-width:770px}section+section{border-top:1px solid var(--line);margin-top:45px;padding-top:42px}.num{font-size:11px;margin-bottom:9px}h2{font-size:clamp(27px,2.55vw,35px);margin-bottom:20px}p{margin:16px 0}li+li{margin-top:14px}ul,ol{padding-left:1.35em}li{padding-left:.3em}li::marker{color:var(--mint);font-weight:bold}aside{border-left:3px solid var(--mint);padding:17px 21px;background:#11292d;border-radius:0 9px 9px 0;margin:24px 0}
+table,.snippet{border:1px solid var(--line);border-radius:11px;overflow:hidden;margin:26px 0;background:#101b29}table{border-spacing:0;width:100%;font-size:15px;line-height:1.52;text-align:left}td,th{padding:14px 16px;vertical-align:top}th,.caption{background:#172536}td{border-top:1px solid var(--line)}td:first-child{font-weight:600;color:#e6edf7;width:26%}td:nth-child(2){width:30%}th{font-size:14px}.snippet{background:#080f19}.caption{padding:9px 13px 9px 18px;letter-spacing:0;gap:8px;color:#c7d7e9}.caption span{color:var(--mint);margin-right:12px}.copy{background:#0e1926;color:#e3edf8;border:1px solid #45596c;padding:7px 12px;font:600 13px system-ui;gap:7px;border-radius:6px;cursor:pointer}.copy:hover{border-color:var(--mint);color:var(--mint)}.copy svg{width:15px}pre{margin:0;padding:20px;overflow:auto;tab-size:2;line-height:1.55;font-size:14px}code{font-family:var(--mono);color:#deebf9}.kw{color:#c6a6ff}.st{color:#8ce3c0}.cm{color:#91a9bd;font-style:italic}.nu{color:#ffc38e}.fn{color:#8cc7ff}
+summary{font-size:17px;cursor:pointer;font-weight:600;padding:15px 0}summary::marker{color:var(--mint)}details+details{border-top:1px solid var(--line)}details p{margin:0 0 18px}.refs{display:grid;gap:9px;font-size:16px}.links{display:grid;grid-template-columns:1fr 1fr;gap:10px}.links a{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);color:#d2e2f4;padding:15px;border-radius:9px;border:1px solid var(--line);font-size:15px;line-height:1.45;font-weight:550}.links a:after{content:"↗";color:var(--mint)}.links a:first-child{grid-column:1/-1;color:var(--mint)}.links a:hover{border-color:var(--mint)}footer{border-top:1px solid var(--line);color:var(--sub);letter-spacing:0}footer .wrap{padding-block:25px;gap:14px}
+@media(max-width:950px){.wrap{padding-inline:28px}.hero{gap:26px;grid-template-columns:1fr 270px}.layout{gap:28px;grid-template-columns:185px minmax(0,1fr)}.toc a{padding-inline:6px}.row{font-size:13px}.events{padding-inline:14px}}
+@media(max-width:780px){.hero,.layout{display:block}.trace{margin-top:24px}.hero{padding:36px 0 30px}.layout{padding-top:24px}.toc{position:static;grid-template-columns:1fr 1fr;margin-bottom:36px}.toc b{grid-column:1/-1;margin-left:6px}.bar{flex-wrap:wrap;padding-block:15px}.series a{padding:6px 9px}.events{padding:6px 18px}.row{padding-block:9px;font-size:14px}.trace figcaption{padding:10px 16px}.lead{font-size:17px}}
+@media(max-width:580px){body{font-size:16px;overflow-wrap:anywhere}.wrap{padding-inline:19px}.series{width:100%;justify-content:space-between}.series a{font-size:13px}.series small{font-size:11px;margin-right:4px}.toc a{font-size:13px;gap:6px}.toc{gap:2px}.meta{gap:10px;font-size:11px}.eyebrow{font-size:11px;gap:9px}h1{font-size:36px}.links{grid-template-columns:1fr}section+section{padding-top:32px;margin-top:34px}.caption{padding:8px 10px}.caption span{margin-right:7px}pre{font-size:13px;padding:15px}.copy{min-height:39px}table,tbody,tr,td{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}td,td:first-child,td:nth-child(2){display:grid;grid-template-columns:32% 1fr;width:100%;gap:12px;padding:7px 13px;border:0}td:before{content:attr(data-label);font-size:12px;color:var(--sub);font-weight:500}tr{padding-block:7px}tr+tr{border-top:1px solid #3a4a5d}td:first-child{color:var(--mint)}aside{padding:14px 16px}}
+@media print{.toc,.series,.copy,footer,.skip{display:none}.layout,.hero{display:block}.trace{margin-top:20px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.snippet{overflow:visible}details>p{display:block}}
+
+.copy .status{margin:0;color:inherit}.caption div{min-width:0}</style>
+</head><body id="top">
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 21 6V12Q21 18 12 22Q3 18 3 12V6Z M10 9 7 12 10 15 M14 9 17 12 14 15"/></svg>Dev Creator Tools</div><nav class="series" aria-label="Security guides"><a href="nextjs-supabase-rls-security-p01-a.html" aria-current="page"><small>01</small>RLS</a><a href="nextjs-supabase-rls-security-p01-b.html"><small>02</small>Env audit</a><a href="nextjs-supabase-rls-security-p01-c.html"><small>03</small>Rate limits</a></nav></div></header>
+<main class="wrap" id="guide">
+<div class="hero"><div><div class="eyebrow">Next.js × Supabase &nbsp;/&nbsp; 01 of 03</div>
+<h1>Supabase RLS: Why does an update change zero rows?</h1><p class="lead">Trace a Next.js edit from the signed-in user to the stored row. Distinguish invisible records from rejected ownership changes with a 12-case PostgreSQL test.</p>
+<div class="meta"><span>PostgreSQL · SQLite</span><span>12 policy cases</span><time datetime="2026-12-19">19 Dec 2026</time></div></div>
+<figure class="trace"><figcaption><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>UPDATE  /  NOTES</figcaption><div class="events"><div class="row ok"><span>Own row</span><b>1 written</b></div><div class="row mute"><span>Other owner</span><b>0 visible</b></div><div class="row warn"><span>Reassign owner</span><b>42501</b></div></div></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><b>On this page</b><a href="#triage"><span>01</span>Read the write result</a><a href="#identity"><span>02</span>Check the caller</a><a href="#matrix"><span>03</span>Define expected access</a><a href="#policy"><span>04</span>Exercise the policy</a><a href="#release"><span>05</span>Ship the correction</a><a href="#faq"><span>06</span>FAQ</a><a href="#references"><span>07</span>References</a><a href="#tools"><span>08</span>Tools &amp; kits</a></nav><article><section id="triage"><div class="num">01 / Read the write result</div><h2>Start with the affected row count</h2>
+<p>A user edits a note, sees a success toast, then refreshes and finds the old text. Start with a disposable note whose owner and ID you know. In a test account, request the updated ID with the mutation and inspect both the error and the returned row count. A successful request can update nothing. A minimal response without a representation tells you little about the count.</p>
+<table><thead><tr><th scope="col">Observation</th><th scope="col">First check</th><th scope="col">Reason</th></tr></thead><tbody><tr><td data-label="Observation">No error, zero rows</td><td data-label="First check">ID, session, SELECT and UPDATE visibility</td><td data-label="Reason">The filter or an old-row rule excluded the target.</td></tr><tr><td data-label="Observation">42501, permission denied</td><td data-label="First check">Schema, table and column grants</td><td data-label="Reason">The effective role may lack permission to issue the statement.</td></tr><tr><td data-label="Observation">42501, row-security violation</td><td data-label="First check">Proposed owner and applicable checks</td><td data-label="Reason">A candidate row failed a policy. Inspect the error text as well as the code.</td></tr><tr><td data-label="Observation">One returned row, stale UI</td><td data-label="First check">Fresh read with the same session</td><td data-label="Reason">The database accepted the edit. Follow the display path.</td></tr></tbody></table>
+<p>For a single-record edit, show success only after confirming exactly one affected row. If the write returns a row but the UI stays stale, compare a fresh same-user read with the rendered value. Inspect the route cache and client state before changing database permissions. Keep the public response for an absent row indistinguishable from one outside the caller’s scope.</p>
+</section>
+<section id="identity"><div class="num">02 / Check the caller</div><h2>Which identity reached Postgres?</h2>
+<ol><li><strong>Follow one request.</strong> Trace the Server Action or Route Handler to the client it actually uses. Create the Supabase client per request with the current cookie adapter. Verify the user with a trusted Auth check and stop on failure. A user ID in a form field proves nothing.</li>
+<li><strong>Check both permissions.</strong> The API key identifies the application. The user’s access token supplies the subject for row policies. Confirm the request carries the expected user session without writing tokens to logs. An unauthenticated request normally has a null user ID. A Supabase anonymous sign-in, by contrast, has a user ID and uses the authenticated role.</li>
+<li><strong>Inspect the exact object.</strong> Compare schema, table, grants and every applicable policy. A table owner or bypass role can see rows that the app cannot. A view or privileged function can also change whose rights apply. Reproduce through the same entry point as the failed edit.</li></ol>
+<aside><strong>Don’t “fix” an empty result with an admin key.</strong> That can turn a missing session into a privileged write. Keep the caller’s session on the ordinary path. Separate any administrative workflow and authorize it explicitly.</aside>
+</section>
+<section id="matrix"><div class="num">03 / Define expected access</div><h2>Write the access matrix first</h2>
+<p>Two owners each have one note. Each request names an existing note and proposes an owner for its new version. A third caller has no subject. The rule is deliberately narrow: owners can edit their text and cannot transfer notes. A hidden row must never reach the proposed-owner check.</p>
+<p>Run this standalone query in an empty SQLite database with the sqlite3 CLI. Its twelve rows are the expected results, independent of the PostgreSQL policies. SQLite has no PostgreSQL policy evaluator.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>SQLite</span>matrix.sql</div><button class="copy" type="button" aria-label="Copy matrix.sql" aria-controls="src-matrix.sql"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="matrix.sql"><code id="src-matrix.sql" data-file="matrix.sql" class="language-sql"><span class="kw">WITH</span> subjects(actor) <span class="kw">AS</span> (<span class="kw">VALUES</span> (<span class="st">'A'</span>), (<span class="st">'B'</span>), (<span class="kw">NULL</span>)),
+     notes(id, <span class="kw">owner</span>) <span class="kw">AS</span> (<span class="kw">VALUES</span> (<span class="nu">1</span>,<span class="st">'A'</span>), (<span class="nu">2</span>,<span class="st">'B'</span>)),
+     proposed(next_owner) <span class="kw">AS</span> (<span class="kw">VALUES</span> (<span class="st">'A'</span>), (<span class="st">'B'</span>))
+<span class="kw">SELECT</span> <span class="kw">coalesce</span>(actor, <span class="st">'none'</span>) <span class="kw">AS</span> principal, id, next_owner,
+       <span class="kw">CASE</span> <span class="kw">WHEN</span> actor <span class="kw">IS</span> <span class="kw">NULL</span> <span class="kw">OR</span> actor &lt;&gt; <span class="kw">owner</span> <span class="kw">THEN</span> <span class="st">'hidden'</span>
+            <span class="kw">WHEN</span> actor = next_owner <span class="kw">THEN</span> <span class="st">'write'</span>
+            <span class="kw">ELSE</span> <span class="st">'reject'</span> <span class="kw">END</span> <span class="kw">AS</span> outcome
+<span class="kw">FROM</span> subjects <span class="kw">CROSS</span> <span class="kw">JOIN</span> notes <span class="kw">CROSS</span> <span class="kw">JOIN</span> proposed
+<span class="kw">ORDER</span> <span class="kw">BY</span> principal, id, next_owner;</code></pre></figure>
+<p><strong>Read the columns in order.</strong> Principal A, note 1, proposed B must produce “reject”. Principal A, note 2, proposed A must produce “hidden”. Both attempts would change ownership, but only the first can see its target. Treating those outcomes as equivalent would hide a broken read policy.</p>
+</section>
+<section id="policy"><div class="num">04 / Exercise the policy</div><h2>Test the old row and the proposed row</h2>
+<p>Save the following as <b>policy.mjs</b> in a disposable Node project with <b>@electric-sql/pglite 0.6.3</b> installed. Run the file with Node 24. PGlite runs PostgreSQL in WebAssembly. The setup creates a non-owner role and a lab-only replacement for the identity function. Never create that function on Supabase or let a client set its own subject.</p>
+<p>The SELECT policy makes the target visible to this filtered update. UPDATE’s USING expression checks the old row. WITH CHECK validates the replacement. Granting UPDATE on all columns here is intentional so the ownership test reaches the policy. In an app with immutable owners, also restrict UPDATE privileges to the editable columns.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>Node.js</span>policy.mjs</div><button class="copy" type="button" aria-label="Copy policy.mjs" aria-controls="src-policy.mjs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="policy.mjs"><code id="src-policy.mjs" data-file="policy.mjs" class="language-js"><span class="kw">import</span> { PGlite } <span class="kw">from</span> <span class="st">'@electric-sql/pglite'</span>
+<span class="kw">import</span> assert <span class="kw">from</span> <span class="st">'node:assert/strict'</span>
+
+<span class="kw">const</span> db = new PGlite()
+<span class="kw">const</span> A = <span class="st">'00000000-0000-4000-8000-000000000001'</span>
+<span class="kw">const</span> B = <span class="st">'00000000-0000-4000-8000-000000000002'</span>
+<span class="kw">try</span> {
+  <span class="cm">// Disposable database only. Supabase already supplies auth.uid().</span>
+  <span class="kw">await</span> db.exec(<span class="st">`</span><span class="st">
+    CREATE ROLE authenticated NOLOGIN NOBYPASSRLS;
+    CREATE SCHEMA auth;
+    CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
+      AS </span><span class="st">$</span><span class="st">$</span><span class="st"> SELECT nullif(current_setting('lab.actor', true),'')::uuid </span><span class="st">$</span><span class="st">$</span><span class="st">;
+    GRANT USAGE ON SCHEMA auth, public TO authenticated;
+    CREATE TABLE public.notes (
+      id int PRIMARY KEY, owner_id uuid NOT NULL, body text NOT NULL
+    );
+    INSERT INTO public.notes VALUES (1,'</span><span class="st">${</span>A<span class="st">}</span><span class="st">','one'), (2,'</span><span class="st">${</span>B<span class="st">}</span><span class="st">','two');
+    ALTER TABLE public.notes ENABLE ROW LEVEL SECURITY;
+    GRANT SELECT, UPDATE ON public.notes TO authenticated;
+    CREATE POLICY read_own ON public.notes FOR SELECT TO authenticated
+      USING (owner_id = (SELECT auth.uid()));
+    CREATE POLICY edit_own ON public.notes FOR UPDATE TO authenticated
+      USING (owner_id = (SELECT auth.uid()))
+      WITH CHECK (owner_id = (SELECT auth.uid()));
+  </span><span class="st">`</span>)
+  <span class="kw">for</span> (<span class="kw">const</span> [who, actor] <span class="kw">of</span> [[<span class="st">'A'</span>, A], [<span class="st">'B'</span>, B], [<span class="st">'none'</span>, <span class="st">''</span>]]) {
+    <span class="kw">for</span> (<span class="kw">const</span> id <span class="kw">of</span> [<span class="nu">1</span>, <span class="nu">2</span>]) {
+      <span class="kw">for</span> (<span class="kw">const</span> [label, next] <span class="kw">of</span> [[<span class="st">'A'</span>, A], [<span class="st">'B'</span>, B]]) {
+        <span class="kw">await</span> db.exec(<span class="st">'BEGIN; SET LOCAL ROLE authenticated;'</span>)
+        <span class="kw">try</span> {
+          <span class="kw">await</span> db.query(<span class="st">"SELECT set_config('lab.actor', $1, true)"</span>, [actor])
+          <span class="kw">const</span> q = <span class="kw">await</span> db.query(<span class="st">'SELECT id FROM notes ORDER BY id'</span>)
+          assert.deepEqual(q.rows.map(r =&gt; r.id),
+            actor === A ? [<span class="nu">1</span>] : actor === B ? [<span class="nu">2</span>] : [])
+          <span class="kw">let</span> outcome
+          <span class="kw">try</span> {
+            <span class="kw">const</span> result = <span class="kw">await</span> db.query(
+              <span class="st">"UPDATE notes SET body='edited', owner_id=$1 WHERE id=$2 RETURNING body"</span>,
+              [next, id])
+            assert.deepEqual(result.rows, result.rows.length ? [{body:<span class="st">'edited'</span>}] : [])
+            outcome = result.rows.length ? <span class="st">'write'</span> : <span class="st">'hidden'</span>
+          } <span class="kw">catch</span> (err) {
+            <span class="kw">if</span> (err.code !== <span class="st">'42501'</span> || !<span class="st">/row-level security/i</span>.test(err.message)) <span class="kw">throw</span> err
+            outcome = <span class="st">'reject'</span>
+          }
+          <span class="kw">const</span> old = id === <span class="nu">1</span> ? A : B
+          assert.equal(outcome, actor !== old ? <span class="st">'hidden'</span> :
+            actor === next ? <span class="st">'write'</span> : <span class="st">'reject'</span>)
+          console.log([who, id, label, outcome].join(<span class="st">'|'</span>))
+        } <span class="kw">finally</span> {
+          <span class="kw">await</span> db.exec(<span class="st">'ROLLBACK'</span>)
+        }
+      }
+    }
+  }
+} <span class="kw">finally</span> {
+  <span class="kw">await</span> db.close()
+}</code></pre></figure>
+<p><strong>Observed result</strong> · All 12 lines matched SQLite in order. Two writes succeeded, eight targets were invisible and two transfers failed with a row-security error. Every trial rolled back, including the two failed transactions. The fixture checks policy evaluation under an authenticated role with three subject states. It does not emulate token validation, PostgREST or the separate anonymous role.</p>
+</section>
+<section id="release"><div class="num">05 / Ship the correction</div><h2>Narrow permissions without locking out editors</h2>
+<p>Review the current grants and policy definitions together in a migration. Permissive policies for the same operation combine with OR. An old blanket rule can leave access open even after you add an owner rule. Restrictive policies further constrain eligible rows and still require a permissive grant path. Replace obsolete rules in the same transaction as the new ones.</p>
+<ul><li>When limiting updates to text, remove broader table-level UPDATE grants, including inherited ones. A column grant cannot cancel an existing table grant. Expect forbidden column updates to fail at the privilege layer.</li>
+<li>On staging, repeat the two-owner checks with separate real sessions and a signed-out client. Check reads after writes. Use a privileged fixture reader only to verify the final stored records. Test INSERT and DELETE separately if the product exposes them.</li>
+<li>Stop rollout if another user sees a note, any transfer succeeds, or the owner cannot edit. Restore the last reviewed restrictive migration or disable writes while correcting it. Keep RLS enabled.</li></ul>
+</section>
+<section id="faq"><div class="num">06 / FAQ</div><h2>Frequently asked questions</h2><details><summary>Why does the SQL editor succeed for the same note?</summary><p>The editor may run as the owner or a privileged role. Compare the effective role and subject in the app request. An editor result alone establishes that the note exists.</p></details><details><summary>Can I skip WITH CHECK if USING already tests ownership?</summary><p>For an UPDATE policy with no explicit check, PostgreSQL can reuse its USING expression for the new row. Writing both makes the intended before-and-after rule reviewable, especially if future edits change one side.</p></details><details><summary>Does this cover shared team notes?</summary><p>No. For shared notes, define membership and editor rights for both the current and proposed team. Include revoked members and cross-team moves in a separate matrix.</p></details></section>
+<section id="references"><div class="num">07 / References</div><h2>Technical references</h2><div class="refs"><a href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase · RLS and user roles</a><a href="https://www.postgresql.org/docs/current/sql-createpolicy.html">PostgreSQL · CREATE POLICY semantics</a><a href="https://supabase.com/docs/guides/api/api-keys">Supabase · API key privileges</a><a href="https://pglite.dev/docs/">PGlite · Embedded PostgreSQL</a></div></section>
+<section id="tools"><div class="num">08 / Tools &amp; kits</div><h2>Tools and kits</h2><p>Optional resources from Dev Creator Tools and our Gumroad store. All tests above run without a purchase.</p><div class="links"><a data-cta="0" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-a">Open Dev Creator Tools</a><a data-cta="1" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-a">Agent handoff &amp; memory kit</a><a data-cta="2" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-a">Payment ledger &amp; webhook kit</a><a data-cta="3" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-a">Short-video export kit</a><a data-cta="4" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-a">ShortForge video QA CLI</a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>Dev Creator Tools / Security guides</span><a href="#top">Back to top ↑</a></div></footer>
+<script>
+document.querySelectorAll('.copy').forEach(button => {
+  let timer
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.getAttribute('aria-controls'))
+    const status = button.querySelector('.status')
+    clearTimeout(timer)
+    let copied = false
+    try { await navigator.clipboard.writeText(code.textContent); copied = true }
+    catch {
+      const range = document.createRange(), selection = window.getSelection()
+      range.selectNodeContents(code)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try { copied = document.execCommand('copy') } catch {}
+      if (copied) selection.removeAllRanges()
+    }
+    status.textContent = copied ? 'Copied' : 'Selected · Ctrl/Cmd+C'
+    timer = setTimeout(() => { status.textContent = 'Copy' }, 2500)
+  })
+})
+const items = Array.from(document.querySelectorAll('.toc a'))
+function markSection() {
+  let active = items[0]
+  for (const item of items) {
+    if (document.getElementById(item.hash.slice(1)).getBoundingClientRect().top <= 100) active = item
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) active = items.at(-1)
+  items.forEach(item => {
+    if (item === active) item.setAttribute('aria-current','location')
+    else item.removeAttribute('aria-current')
+  })
+}
+addEventListener('scroll', markSection, {passive:true})
+markSection()
+</script></body></html>

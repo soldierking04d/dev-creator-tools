@@ -1,0 +1,155 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Next.js env leaks: What actually reached the browser?</title>
+<meta name="description" content="Use harmless markers to test a production build. Separate JavaScript inlining from Server Component output, then verify the fix against the bytes a browser receives.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-b.html">
+<meta name="theme-color" content="#0c131e">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-b.html#guide", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-b.html", "headline": "Next.js env leaks: What actually reached the browser?", "description": "Use harmless markers to test a production build. Separate JavaScript inlining from Server Component output, then verify the fix against the bytes a browser receives.", "inLanguage": "en", "datePublished": "2026-12-19", "author": {"@type": "Organization", "name": "Dev Creator Tools", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Environment audit", "citation": ["https://nextjs.org/docs/app/guides/environment-variables", "https://nextjs.org/docs/app/api-reference/config/next-config-js/env", "https://nextjs.org/docs/app/guides/data-security", "https://supabase.com/docs/guides/api/api-keys"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Is a Supabase publishable key in JavaScript a leak?", "acceptedAnswer": {"@type": "Answer", "text": "Its presence is expected when the browser calls Supabase. Confirm its class in project settings and review grants and row policies separately. A privileged secret or service-role key requires containment."}}, {"@type": "Question", "name": "Why did changing the deployment variable leave the old value visible?", "acceptedAnswer": {"@type": "Answer", "text": "A public reference can be compiled into an immutable asset. Rebuild with the intended inputs, deploy the new artifact and check the actual chunk hash served to both fresh and returning clients."}}, {"@type": "Question", "name": "Can I point the scanner at production credentials?", "acceptedAnswer": {"@type": "Answer", "text": "Keep real credentials out of this workflow. Test data flow with synthetic markers in an isolated build. Use approved incident tooling and restricted evidence handling for a live disclosure."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0c131e;--card:#111d2b;--line:#29394a;--ink:#f3f7fc;--sub:#a5b7ca;--mint:#65e1c2;--mono:ui-monospace,"SFMono-Regular",Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--bg);color:#c8d4e2;font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}a{color:var(--mint);text-underline-offset:4px;text-decoration-thickness:1px}a:hover{color:white}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid #89bcff;outline-offset:3px}.skip{position:absolute;left:1rem;top:-8rem;background:var(--card);padding:.7rem;z-index:3}.skip:focus{top:1rem}
+.wrap{max-width:1160px;padding-inline:36px;margin:auto}.bar,.brand,.series,.row,.meta,.caption,.copy,footer .wrap{display:flex;align-items:center}.bar,footer .wrap,.caption,.row{justify-content:space-between}.bar{min-height:76px;gap:12px}.brand{font-weight:700;letter-spacing:-.04em;color:var(--ink);font-size:18px;gap:11px}.brand svg{width:32px;color:var(--mint)}header{border-bottom:1px solid var(--line)}nav a,.links a,footer a{text-decoration:none}.series{gap:4px}.series a{color:var(--sub);padding:7px 12px;font-size:14px;border-radius:7px;font-weight:550}.series a:hover,.toc a:hover{background:#172435;color:white}.series a[aria-current]{color:var(--mint);background:#13312f}.series small{font:12px var(--mono);margin-right:6px}
+.hero{display:grid;grid-template-columns:minmax(0,1fr) 310px;align-items:center;gap:60px;padding:62px 0 50px;border-bottom:1px solid var(--line)}.eyebrow,.num,.trace figcaption,.toc b,.meta,.caption,.row b,footer{font:600 12px/1.5 var(--mono);letter-spacing:.07em}.eyebrow,.num,.toc b,.trace figcaption{text-transform:uppercase}.eyebrow,.num{color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:12px}.eyebrow:before{content:"";width:25px;height:2px;background:currentColor}
+h1,h2,strong,b,summary,th{color:var(--ink)}h1,h2{margin:0;font-weight:700;letter-spacing:-.04em;text-wrap:balance;line-height:1.14}h1{font-size:clamp(40px,4.1vw,58px);margin:16px 0 18px}.lead{font-size:19px;line-height:1.55;color:#b7c8da;margin:0;max-width:63ch}.meta{margin-top:24px;gap:10px 18px;flex-wrap:wrap;letter-spacing:0;color:var(--sub);font-weight:500}.meta span{display:flex;align-items:center;gap:7px}.meta span:before{content:"";width:6px;height:6px;border-radius:50%;background:var(--mint)}
+.trace{margin:0;border:1px solid #324659;background:linear-gradient(125deg,#142638,#101a29);border-radius:13px;overflow:hidden;box-shadow:0 16px 40px #02091440}.trace figcaption{display:flex;gap:10px;align-items:center;padding:16px 20px;border-bottom:1px solid #304457;color:#b9cada;font-size:11px}.trace svg{color:var(--mint);width:22px}.events{padding:8px 20px}.row{position:relative;gap:10px;font-size:14px;padding:14px 0 14px 20px}.row:before{content:"";width:7px;height:7px;background:var(--tone);border-radius:50%;position:absolute;left:1px;box-shadow:0 0 0 4px #1f3547}.row:not(:last-child):after{content:"";width:1px;background:#385269;position:absolute;left:4px;height:calc(100% - 14px);top:calc(50% + 7px)}.row b{color:var(--tone);letter-spacing:0}.ok{--tone:var(--mint)}.warn{--tone:#ffbe83}.mute{--tone:#adccfa}
+.layout{display:grid;grid-template-columns:218px minmax(0,1fr);gap:66px;padding:48px 0 76px;align-items:start}.toc{position:sticky;top:30px;display:grid;gap:3px}.toc b{color:var(--sub);font-size:11px;margin:0 0 10px 11px}.toc a{color:#b0bfd0;padding:7px 10px;display:flex;align-items:baseline;gap:11px;border-radius:6px;font-size:14px;line-height:1.5}.toc span{font:12px var(--mono);color:#8ca4be}.toc a[aria-current],.toc a[aria-current] span{color:var(--mint);background:#102a2b}
+article{min-width:0;max-width:770px}section+section{border-top:1px solid var(--line);margin-top:45px;padding-top:42px}.num{font-size:11px;margin-bottom:9px}h2{font-size:clamp(27px,2.55vw,35px);margin-bottom:20px}p{margin:16px 0}li+li{margin-top:14px}ul,ol{padding-left:1.35em}li{padding-left:.3em}li::marker{color:var(--mint);font-weight:bold}aside{border-left:3px solid var(--mint);padding:17px 21px;background:#11292d;border-radius:0 9px 9px 0;margin:24px 0}
+table,.snippet{border:1px solid var(--line);border-radius:11px;overflow:hidden;margin:26px 0;background:#101b29}table{border-spacing:0;width:100%;font-size:15px;line-height:1.52;text-align:left}td,th{padding:14px 16px;vertical-align:top}th,.caption{background:#172536}td{border-top:1px solid var(--line)}td:first-child{font-weight:600;color:#e6edf7;width:26%}td:nth-child(2){width:30%}th{font-size:14px}.snippet{background:#080f19}.caption{padding:9px 13px 9px 18px;letter-spacing:0;gap:8px;color:#c7d7e9}.caption span{color:var(--mint);margin-right:12px}.copy{background:#0e1926;color:#e3edf8;border:1px solid #45596c;padding:7px 12px;font:600 13px system-ui;gap:7px;border-radius:6px;cursor:pointer}.copy:hover{border-color:var(--mint);color:var(--mint)}.copy svg{width:15px}pre{margin:0;padding:20px;overflow:auto;tab-size:2;line-height:1.55;font-size:14px}code{font-family:var(--mono);color:#deebf9}.kw{color:#c6a6ff}.st{color:#8ce3c0}.cm{color:#91a9bd;font-style:italic}.nu{color:#ffc38e}.fn{color:#8cc7ff}
+summary{font-size:17px;cursor:pointer;font-weight:600;padding:15px 0}summary::marker{color:var(--mint)}details+details{border-top:1px solid var(--line)}details p{margin:0 0 18px}.refs{display:grid;gap:9px;font-size:16px}.links{display:grid;grid-template-columns:1fr 1fr;gap:10px}.links a{display:flex;align-items:center;justify-content:space-between;gap:12px;background:var(--card);color:#d2e2f4;padding:15px;border-radius:9px;border:1px solid var(--line);font-size:15px;line-height:1.45;font-weight:550}.links a:after{content:"↗";color:var(--mint)}.links a:first-child{grid-column:1/-1;color:var(--mint)}.links a:hover{border-color:var(--mint)}footer{border-top:1px solid var(--line);color:var(--sub);letter-spacing:0}footer .wrap{padding-block:25px;gap:14px}
+@media(max-width:950px){.wrap{padding-inline:28px}.hero{gap:26px;grid-template-columns:1fr 270px}.layout{gap:28px;grid-template-columns:185px minmax(0,1fr)}.toc a{padding-inline:6px}.row{font-size:13px}.events{padding-inline:14px}}
+@media(max-width:780px){.hero,.layout{display:block}.trace{margin-top:24px}.hero{padding:36px 0 30px}.layout{padding-top:24px}.toc{position:static;grid-template-columns:1fr 1fr;margin-bottom:36px}.toc b{grid-column:1/-1;margin-left:6px}.bar{flex-wrap:wrap;padding-block:15px}.series a{padding:6px 9px}.events{padding:6px 18px}.row{padding-block:9px;font-size:14px}.trace figcaption{padding:10px 16px}.lead{font-size:17px}}
+@media(max-width:580px){body{font-size:16px;overflow-wrap:anywhere}.wrap{padding-inline:19px}.series{width:100%;justify-content:space-between}.series a{font-size:13px}.series small{font-size:11px;margin-right:4px}.toc a{font-size:13px;gap:6px}.toc{gap:2px}.meta{gap:10px;font-size:11px}.eyebrow{font-size:11px;gap:9px}h1{font-size:36px}.links{grid-template-columns:1fr}section+section{padding-top:32px;margin-top:34px}.caption{padding:8px 10px}.caption span{margin-right:7px}pre{font-size:13px;padding:15px}.copy{min-height:39px}table,tbody,tr,td{display:block}thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}td,td:first-child,td:nth-child(2){display:grid;grid-template-columns:32% 1fr;width:100%;gap:12px;padding:7px 13px;border:0}td:before{content:attr(data-label);font-size:12px;color:var(--sub);font-weight:500}tr{padding-block:7px}tr+tr{border-top:1px solid #3a4a5d}td:first-child{color:var(--mint)}aside{padding:14px 16px}}
+@media print{.toc,.series,.copy,footer,.skip{display:none}.layout,.hero{display:block}.trace{margin-top:20px}pre{white-space:pre-wrap;overflow-wrap:anywhere}.snippet{overflow:visible}details>p{display:block}}
+
+.copy .status{margin:0;color:inherit}.caption div{min-width:0}</style>
+</head><body id="top">
+<a class="skip" href="#guide">Skip to article</a>
+<header><div class="wrap bar"><div class="brand"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M12 2 21 6V12Q21 18 12 22Q3 18 3 12V6Z M10 9 7 12 10 15 M14 9 17 12 14 15"/></svg>Dev Creator Tools</div><nav class="series" aria-label="Security guides"><a href="nextjs-supabase-rls-security-p01-a.html"><small>01</small>RLS</a><a href="nextjs-supabase-rls-security-p01-b.html" aria-current="page"><small>02</small>Env audit</a><a href="nextjs-supabase-rls-security-p01-c.html"><small>03</small>Rate limits</a></nav></div></header>
+<main class="wrap" id="guide">
+<div class="hero"><div><div class="eyebrow">Next.js × Supabase &nbsp;/&nbsp; 02 of 03</div>
+<h1>Next.js env leaks: What actually reached the browser?</h1><p class="lead">Use harmless markers to test a production build. Separate JavaScript inlining from Server Component output, then verify the fix against the bytes a browser receives.</p>
+<div class="meta"><span>Next.js · Python</span><span>3 production builds</span><time datetime="2026-12-19">19 Dec 2026</time></div></div>
+<figure class="trace"><figcaption><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-8 4 16 3-8h5"/></svg>CANARY  /  PRIVATE</figcaption><div class="events"><div class="row ok"><span>Clean build</span><b>0 hits</b></div><div class="row warn"><span>Config inlining</span><b>JS + HTML</b></div><div class="row warn"><span>Serialized prop</span><b>HTML only</b></div></div></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><b>On this page</b><a href="#triage"><span>01</span>Contain exposure</a><a href="#surfaces"><span>02</span>Trace delivery</a><a href="#projection"><span>03</span>Limit the payload</a><a href="#canary"><span>04</span>Run the canary</a><a href="#evidence"><span>05</span>Compare builds</a><a href="#faq"><span>06</span>FAQ</a><a href="#references"><span>07</span>References</a><a href="#tools"><span>08</span>Tools &amp; kits</a></nav><article><section id="triage"><div class="num">01 / Contain exposure</div><h2>Classify the value before chasing the bundle</h2>
+<p>A teammate spots a Supabase value in a minified chunk after promoting a preview build. First identify what it authorizes. The project URL and publishable key are browser configuration. A secret key, legacy service-role key, database password or provider token belongs on the server. A variable’s name cannot establish its privileges.</p>
+<aside><strong>If a real secret was delivered, contain it now.</strong> Restrict the affected feature, replace the credential through its issuer and revoke the exposed one. For a shared signing key, follow the provider’s staged rotation procedure and account for affected sessions. Preserve access-controlled evidence and review use during the exposure window. Never paste the value into a ticket or this test.</aside>
+<p>Record the release identifier, route, response type, time range and credential class. An old cached chunk can remain retrievable long after a redeploy. A clean replacement alone cannot undo a disclosure.</p>
+</section>
+<section id="surfaces"><div class="num">02 / Trace delivery</div><h2>Locate the first public copy</h2>
+<table><thead><tr><th scope="col">Where the value appears</th><th scope="col">Likely path</th><th scope="col">Next check</th></tr></thead><tbody><tr><td data-label="Where the value appears">Static chunk</td><td data-label="Likely path">Public prefix or Next config env</td><td data-label="Next check">Compare build-time inputs with the client import graph.</td></tr><tr><td data-label="Where the value appears">HTML or navigation data only</td><td data-label="Likely path">Rendered text or serialized props</td><td data-label="Next check">Inspect the server-to-client object and nested fields.</td></tr><tr><td data-label="Where the value appears">API response only</td><td data-label="Likely path">Handler, error object or action result</td><td data-label="Next check">Compare the response schema with the allowed fields.</td></tr><tr><td data-label="Where the value appears">Private server artifact only</td><td data-label="Likely path">Server-side read</td><td data-label="Next check">Determine whether the deployment actually serves that file.</td></tr></tbody></table>
+<p>Next.js replaces direct references to public environment variables during the build. Changing the runtime environment of an already-built image cannot rewrite that JavaScript. Dynamic lookups do not get the same inlining treatment. Depending on that distinction to hide a secret is fragile. Explicit values in the Next configuration’s env option can be bundled even without a public prefix.</p>
+<p>Server Components introduce a second path. Their implementation may stay on the server while rendered text, props crossing a client boundary, or a server action’s return value travels to the browser. Trace each response separately, including client-side navigation and prefetched data.</p>
+</section>
+<section id="projection"><div class="num">03 / Limit the payload</div><h2>Construct the browser object field by field</h2>
+<p>Run <b>public.mjs</b> with Node 24. This self-test models a project using the newer Supabase publishable key format. The projection deliberately ignores an extra internal field and rejects a misplaced private marker. Extract the function into a server-only module and keep the assertions in tests. Pass its small result to the client.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>Node.js</span>public.mjs</div><button class="copy" type="button" aria-label="Copy public.mjs" aria-controls="src-public.mjs"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="public.mjs"><code id="src-public.mjs" data-file="public.mjs" class="language-js"><span class="kw">import</span> assert <span class="kw">from</span> <span class="st">'node:assert/strict'</span>
+
+<span class="kw">export</span> <span class="kw">function</span> browserConfig(env) {
+  <span class="kw">const</span> url = env.NEXT_PUBLIC_SUPABASE_URL
+  <span class="kw">const</span> key = env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+  <span class="kw">if</span> (typeof url !== <span class="st">'string'</span> || new URL(url).origin !== url ||
+      !url.startsWith(<span class="st">'https://'</span>) || typeof key !== <span class="st">'string'</span> ||
+      !key.startsWith(<span class="st">'sb_publishable_'</span>) || key === <span class="st">'sb_publishable_'</span>) {
+    <span class="kw">throw</span> new Error(<span class="st">'Invalid public configuration'</span>)
+  }
+  <span class="kw">return</span> { url, key }
+}
+
+<span class="kw">const</span> sample = {
+  NEXT_PUBLIC_SUPABASE_URL: <span class="st">'https://project.example'</span>,
+  NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: <span class="st">'sb_publishable_demo'</span>,
+  BILLING_INTERNAL: <span class="st">'LAB_PRIVATE_74Q'</span>
+}
+assert.deepEqual(browserConfig(sample), {
+  url: <span class="st">'https://project.example'</span>, key: <span class="st">'sb_publishable_demo'</span>
+})
+assert.<span class="kw">throws</span>(() =&gt; browserConfig({
+  ...sample, NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sample.BILLING_INTERNAL
+}), <span class="st">/Invalid public/</span>)
+console.log(<span class="st">'projection OK'</span>)</code></pre></figure>
+<p>The output is “projection OK”. This guard enforces a bare HTTPS origin and a naming convention. It cannot attest that the key is genuine or that the origin belongs to your project. Compare both with deployment-specific approved configuration. Local HTTP development and legacy anon JWTs require separate explicit rules.</p>
+<p>Mark the module reading privileged values with Next.js’s server-only import guard. It catches accidental client imports. It cannot redact a value deliberately returned by a server function. Review object spreads, error responses and debugging payloads at each boundary.</p>
+</section>
+<section id="canary"><div class="num">04 / Run the canary</div><h2>Scan a controlled build without printing values</h2>
+<p>Use an isolated copy of the app with synthetic configuration and no production integrations. Set NEXT_PUBLIC_PROBE to <b>LAB_BROWSER_91X</b> and BILLING_INTERNAL to <b>LAB_PRIVATE_74Q</b>. Render a direct reference to the public probe in a Client Component on a test route. Keep the second marker behind the server boundary. Use a clean production build for each variant.</p>
+<p>Save <b>audit.py</b> at the project root and run it with Python 3.12. With no arguments it checks the static build directory. For each other surface, pass a directory containing decoded browser-visible files as the script’s argument. Include a known public control on every surface you expect to pass. Use separate invocations so one route cannot supply another route’s control.</p>
+<figure class="snippet"><figcaption class="caption"><div><span>Python</span>audit.py</div><button class="copy" type="button" aria-label="Copy audit.py" aria-controls="src-audit.py"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M8 8h12v13H8z M4 16V3h12"/></svg><span class="status" aria-live="polite">Copy</span></button></figcaption><pre tabindex="0" aria-label="audit.py"><code id="src-audit.py" data-file="audit.py" class="language-python"><span class="kw">from</span> pathlib <span class="kw">import</span> Path
+<span class="kw">import</span> sys
+
+public = <span class="st">b</span><span class="st">"</span><span class="st">LAB_BROWSER_91X</span><span class="st">"</span>
+private = <span class="st">b</span><span class="st">"</span><span class="st">LAB_PRIVATE_74Q</span><span class="st">"</span>
+roots = [Path(name) <span class="kw">for</span> name in sys.argv[<span class="nu">1</span>:]] or [Path(<span class="st">"</span><span class="st">.next/static</span><span class="st">"</span>)]
+seen, exposed, count = <span class="kw">False</span>, [], <span class="nu">0</span>
+<span class="kw">for</span> index, root in <span class="fn">enumerate</span>(roots):
+    <span class="kw">if</span> not root.is_dir() or root.is_symlink():
+        <span class="kw">raise</span> SystemExit(<span class="st">"</span><span class="st">Expected a directory of decoded artifacts</span><span class="st">"</span>)
+    <span class="kw">for</span> parent, dirs, files in root.walk(on_error=<span class="kw">lambda</span> err: sys.exit(<span class="nu">2</span>)):
+        <span class="kw">if</span> <span class="fn">any</span>((parent / name).is_symlink() <span class="kw">for</span> name in dirs + files):
+            <span class="kw">raise</span> SystemExit(<span class="st">"</span><span class="st">Refusing symlinks</span><span class="st">"</span>)
+        <span class="kw">for</span> name in <span class="fn">sorted</span>(files):
+            item = parent / name
+            <span class="kw">if</span> not item.is_file():
+                <span class="kw">raise</span> SystemExit(<span class="st">"</span><span class="st">Expected a regular file</span><span class="st">"</span>)
+            data = item.read_bytes()
+            count += <span class="nu">1</span>
+            seen |= public in data
+            <span class="kw">if</span> private in data:
+                exposed.append(index)
+<span class="fn">print</span>(<span class="st">f</span><span class="st">"</span><span class="st">files=</span><span class="st">{</span>count<span class="st">}</span><span class="st"> control=</span><span class="st">{</span><span class="fn">int</span>(seen)<span class="st">}</span><span class="st"> private_hits=</span><span class="st">{</span><span class="fn">len</span>(exposed)<span class="st">}</span><span class="st">"</span>)
+<span class="kw">if</span> exposed:
+    <span class="fn">print</span>(<span class="st">"</span><span class="st">Affected input indexes</span><span class="st">"</span>, <span class="fn">sorted</span>(<span class="fn">set</span>(exposed)))
+    sys.exit(<span class="nu">1</span>)
+<span class="kw">if</span> not seen:
+    sys.exit(<span class="nu">2</span>)</code></pre></figure>
+<p><strong>Interpret the exit status.</strong> Zero means a public control was present with no private literal. One with a positive hit count means exposure. Two with a missing control means inconclusive. Treat any missing summary, unreadable file or other execution failure as an invalid run. The scanner reads one file at a time into memory and prints counts and input positions only.</p>
+</section>
+<section id="evidence"><div class="num">05 / Compare builds</div><h2>A clean chunk scan can miss a leak</h2>
+<p>We built the same minimal App Router route three times with Next.js 16.3.4 and webpack. Each build rendered the public marker. We scanned the emitted static assets and a separate copy of the prerendered route HTML. The table counts files containing the private marker.</p>
+<table><thead><tr><th scope="col">Fixture</th><th scope="col">Static files</th><th scope="col">HTML files</th></tr></thead><tbody><tr><td data-label="Fixture">Public marker only</td><td data-label="Static files">0</td><td data-label="HTML files">0</td></tr><tr><td data-label="Fixture">Config exposes internal value</td><td data-label="Static files">1</td><td data-label="HTML files">1</td></tr><tr><td data-label="Fixture">Server passes private label</td><td data-label="Static files">0</td><td data-label="HTML files">1</td></tr></tbody></table>
+<p>The configuration variant exposed the internal variable through Next config and referenced it in the client. In the third variant the server read it and passed the string as a rendered label. Static assets passed the third test while the HTML failed. All three builds used fake values. The counts apply to this one fixture.</p>
+<ol><li><strong>Recheck what is served.</strong> Collect the decoded document, client navigation payload, JSON endpoints, public source maps and error responses from the fixed preview. Repeat for anonymous and authenticated states. Avoid scanning the entire server build as though it were public.</li>
+<li><strong>Bound the result.</strong> This is an exact byte search. Encoded, split, transformed and runtime-only disclosures need separate checks. Confirm the control reaches each sampled route. Review network requests to third parties as well.</li>
+<li><strong>Retire old delivery paths.</strong> Rebuild from a clean workspace, remove obsolete public artifacts and invalidate caches where supported. Verify the release ID at the edge. Stop promotion if the private marker appears or a required control is missing. Never roll back to an exposed build.</li></ol>
+</section>
+<section id="faq"><div class="num">06 / FAQ</div><h2>Frequently asked questions</h2><details><summary>Is a Supabase publishable key in JavaScript a leak?</summary><p>Its presence is expected when the browser calls Supabase. Confirm its class in project settings and review grants and row policies separately. A privileged secret or service-role key requires containment.</p></details><details><summary>Why did changing the deployment variable leave the old value visible?</summary><p>A public reference can be compiled into an immutable asset. Rebuild with the intended inputs, deploy the new artifact and check the actual chunk hash served to both fresh and returning clients.</p></details><details><summary>Can I point the scanner at production credentials?</summary><p>Keep real credentials out of this workflow. Test data flow with synthetic markers in an isolated build. Use approved incident tooling and restricted evidence handling for a live disclosure.</p></details></section>
+<section id="references"><div class="num">07 / References</div><h2>Technical references</h2><div class="refs"><a href="https://nextjs.org/docs/app/guides/environment-variables">Next.js · Build-time environment variables</a><a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/env">Next.js · The env configuration option</a><a href="https://nextjs.org/docs/app/guides/data-security">Next.js · Data security and server-only modules</a><a href="https://supabase.com/docs/guides/api/api-keys">Supabase · Publishable and secret keys</a></div></section>
+<section id="tools"><div class="num">08 / Tools &amp; kits</div><h2>Tools and kits</h2><p>Optional resources from Dev Creator Tools and our Gumroad store. All tests above run without a purchase.</p><div class="links"><a data-cta="0" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-b">Open Dev Creator Tools</a><a data-cta="1" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-b">Agent handoff &amp; memory kit</a><a data-cta="2" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-b">Payment ledger &amp; webhook kit</a><a data-cta="3" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-b">Short-video export kit</a><a data-cta="4" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs_supabase_security&amp;utm_content=nextjs-supabase-rls-security-p01-b">ShortForge video QA CLI</a></div></section>
+</article></div></main>
+<footer><div class="wrap"><span>Dev Creator Tools / Security guides</span><a href="#top">Back to top ↑</a></div></footer>
+<script>
+document.querySelectorAll('.copy').forEach(button => {
+  let timer
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.getAttribute('aria-controls'))
+    const status = button.querySelector('.status')
+    clearTimeout(timer)
+    let copied = false
+    try { await navigator.clipboard.writeText(code.textContent); copied = true }
+    catch {
+      const range = document.createRange(), selection = window.getSelection()
+      range.selectNodeContents(code)
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try { copied = document.execCommand('copy') } catch {}
+      if (copied) selection.removeAllRanges()
+    }
+    status.textContent = copied ? 'Copied' : 'Selected · Ctrl/Cmd+C'
+    timer = setTimeout(() => { status.textContent = 'Copy' }, 2500)
+  })
+})
+const items = Array.from(document.querySelectorAll('.toc a'))
+function markSection() {
+  let active = items[0]
+  for (const item of items) {
+    if (document.getElementById(item.hash.slice(1)).getBoundingClientRect().top <= 100) active = item
+  }
+  if (innerHeight + scrollY >= document.documentElement.scrollHeight - 2) active = items.at(-1)
+  items.forEach(item => {
+    if (item === active) item.setAttribute('aria-current','location')
+    else item.removeAttribute('aria-current')
+  })
+}
+addEventListener('scroll', markSection, {passive:true})
+markSection()
+</script></body></html>
