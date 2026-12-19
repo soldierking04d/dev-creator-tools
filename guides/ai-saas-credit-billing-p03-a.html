@@ -1,0 +1,272 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why smaller stream chunks drain a token wallet faster</title>
+<meta name="description" content="Find rounding drift in streamed AI usage, reconstruct the correct request debit in SQLite, and test a cumulative meter across every partition of a 13-token response.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-a.html">
+<style>
+:root{--accent:#65e3c4}
+:root{color-scheme:dark;--bg:#0d1521;--panel:#131f2f;--line:#2a3a4d;--text:#c7d3e0;--white:#f3f7fc;--muted:#a2b4ca;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.74 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:-100px;left:1rem;padding:.4rem;background:var(--panel);z-index:10}
+.skip:focus{top:5px}
+header{border-bottom:1px solid var(--line);background:#101a28}
+.bar,.layout,footer{width:min(1144px,91%);margin:auto}
+.bar,.brand,.codebar,.casehead,footer{display:flex;align-items:center}
+.bar,footer,.casehead,.codebar{justify-content:space-between;gap:14px}
+.bar{min-height:74px}
+.brand{font-size:19px;font-weight:720;letter-spacing:-.7px;color:var(--white);gap:12px}
+.mark{display:grid;gap:3px;width:25px;transform:skewY(-16deg)}
+.mark i{background:var(--accent);height:5px;border-radius:1px}
+.mark i:nth-child(2){width:80%;opacity:.78}
+.mark i:last-child{width:60%;opacity:.5}
+.brand small{font-weight:450;font-size:14px;color:var(--muted);border-left:1px solid #425368;padding-left:14px;letter-spacing:.1px}
+.label,.guide,.codebar,dt,.output span,.index{font:600 12px/1.5 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.guide,.index,.output span,dt{color:var(--muted)}
+.layout{display:grid;grid-template-columns:218px minmax(0,792px);gap:clamp(38px,7vw,104px);padding:62px 0 80px;justify-content:center}
+aside,main,article{min-width:0}
+nav{position:sticky;top:36px}
+nav .label{display:block;color:var(--muted);margin:4px 0 18px}
+nav a{display:flex;align-items:baseline;gap:11px;font-size:14px;text-decoration:none;line-height:1.45;color:var(--muted);padding:9px 0}
+nav a.active,nav a.active .index{color:var(--accent)}
+.index{font-size:11px;font-weight:400}
+.side{border-top:1px solid var(--line);margin-top:25px;padding-top:21px;font-size:13px;color:var(--muted);line-height:1.65}
+.side b{display:block;color:var(--text);font-weight:600}
+.label,.casehead{color:var(--accent)}
+h1,h2,h3,strong,summary{color:var(--white)}
+h1,h2,h3,p,dl,figure{margin:0}
+h1{font-size:clamp(39px,4.1vw,59px);line-height:1.08;letter-spacing:-.045em;margin:19px 0 22px;text-wrap:balance}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.58;color:#bfcede;max-width:66ch}
+.snapshot{margin:34px 0 0;padding:23px 26px 20px;border:1px solid #344860;border-radius:12px;background:linear-gradient(112deg,#17273a,#121e2d)}
+.casehead{font:600 12px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.casehead:after{content:"";height:1px;background:#344860;flex:1}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;margin:22px 0}
+dl>div{padding-left:20px;border-left:1px solid #34465b}
+dl>div:first-child{padding:0;border:0}
+dt{font-size:11px;letter-spacing:.06em}
+dd{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+dd b{display:block;font-size:clamp(23px,2.1vw,30px);line-height:1.3;color:var(--white);letter-spacing:-.03em;margin-bottom:4px;font-variant-numeric:tabular-nums}
+dl>div:last-child b{color:var(--accent)}
+figcaption{font-size:14px;color:var(--text);line-height:1.55}
+section{margin-top:56px;scroll-margin-top:30px}
+h2{font-size:clamp(25px,2.5vw,33px);letter-spacing:-.032em;line-height:1.22;margin-bottom:20px;text-wrap:balance}
+h2 .index{color:var(--accent);font-size:14px;vertical-align:.25em;margin-right:13px}
+p+p,p+ol,ol+p{margin-top:17px}
+ol{padding-left:1.4em}
+li{padding-left:.3em;margin-bottom:16px}
+li::marker{color:var(--accent);font-family:var(--mono);font-size:.9em}
+table{width:100%;border-collapse:collapse;text-align:left;margin:27px 0;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-size:14px;color:var(--muted);padding-bottom:11px}
+th,td{border-bottom:1px solid var(--line);padding:12px 14px;vertical-align:top}
+th{background:#192739;color:var(--white);font-size:14px;font-weight:600}
+.example{margin:26px 0;border:1px solid #32455d;background:#090f19;border-radius:11px;overflow:hidden}
+.codebar{background:#172335;border-bottom:1px solid var(--line);padding:10px 15px 10px 20px;color:#c4d4e9;letter-spacing:.04em}
+button{display:flex;align-items:center;gap:8px;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#22334a;color:var(--white);border:1px solid #435673;padding:9px 13px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:before{content:"";width:9px;height:11px;border:1.4px solid currentColor;border-radius:2px;box-shadow:-3px -3px 0 -1px #22334a,-3px -3px 0 0 currentColor}
+pre{margin:0;overflow:auto;padding:22px;color:#d7e6fa;line-height:1.65;font-size:14px;tab-size:4}
+pre,code,samp{font-family:var(--mono)}
+.output{padding:15px 20px 17px;background:#101e29;border-top:1px solid var(--line)}
+.output span{font-size:11px;display:block;margin-bottom:6px}
+samp{color:#93e8c7;white-space:pre-wrap;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:17px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer;line-height:1.5}
+summary::marker{color:var(--accent)}
+details p{padding:12px 0 3px;font-size:16px}
+.resources{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px}
+.resources h2{font-size:22px;margin-bottom:12px}
+.resources p{font-size:15px;color:var(--muted)}
+.actions{display:flex;gap:12px;margin:19px 0;flex-wrap:wrap}
+.actions a,.more a{font-size:14px;text-decoration:none;font-weight:600}
+.actions a{padding:10px 15px;border:1px solid #465c76;border-radius:7px}
+.actions a:first-child{background:var(--accent);color:#0a1620;border-color:transparent}
+.actions a:hover{border-color:white}
+.more{display:flex;gap:12px 23px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:17px}
+.more a{color:#b9c9dc;font-weight:450;text-decoration:underline}
+footer{border-top:1px solid var(--line);padding:24px 0 36px;font-size:14px;color:var(--muted)}
+@media(max-width:980px){
+.layout{display:block;max-width:790px;padding:36px 0 56px}
+aside{display:none}h1{font-size:clamp(36px,6.4vw,51px)}
+}
+@media(max-width:620px){
+body{font-size:16px;line-height:1.66}
+.bar{min-height:60px}.brand small{display:none}.guide{font-size:10px}
+.layout{padding-top:30px}.lead{font-size:18px}
+h1{letter-spacing:-.04em;margin:16px 0 18px}
+.snapshot{padding:17px 18px;margin-top:24px}
+dl{display:block;margin:9px 0 13px}
+dl>div,dl>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border:0;border-bottom:1px solid #304257}
+dd{text-align:right;margin:0;font-size:12px}dd b{font-size:21px;margin:0}dt{font-size:10px}
+section{margin-top:40px}
+th,td{font-size:12px;padding:9px 5px;overflow-wrap:anywhere}
+table{table-layout:fixed}pre{font-size:13px;padding:16px}.codebar{padding:9px 12px}
+.resources{padding:19px}.actions a{width:100%;text-align:center}.more{display:grid}button{min-height:42px}
+footer{font-size:12px}.output{padding:14px}
+}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-a.html#guide",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-a.html",
+  "headline": "Why smaller stream chunks drain a token wallet faster",
+  "description": "Find rounding drift in streamed AI usage, reconstruct the correct request debit in SQLite, and test a cumulative meter across every partition of a 13-token response.",
+  "inLanguage": "en",
+  "articleSection": "Token wallets",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck"
+  }
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-a.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Can I round down each chunk and settle later?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only if you carry the fractional remainder or reprice the full request at settlement. Thirteen one-token chunks each round down to zero at this rate, leaving all four credits unpaid until settlement."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Should I share the remainder across requests?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only if the contract rounds across requests. Two separate one-token requests cost two credits under the example contract. Combining them silently lowers the bill to one credit."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the client disconnects before the last chunk?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Keep the hold bounded, reconcile the provider record by generation ID and record an explicit unresolved state until usage is known. A socket close alone cannot establish the final bill."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>StackCheck <small>Engineering guides</small></div><span class="guide">AI billing &nbsp;/&nbsp; 03A</span></div></header>
+<div class="layout">
+<aside><nav aria-label="On this page"><span class="label">On this page</span><a href="#diagnosis"><span class="index">01</span>Identify the rounding boundary</a>
+<a href="#query"><span class="index">02</span>Rebuild the debit in SQLite</a>
+<a href="#test"><span class="index">03</span>Test every delivery pattern</a>
+<a href="#recovery"><span class="index">04</span>Correct the ledger safely</a>
+<a href="#faq"><span class="index">05</span>Frequently asked questions</a>
+<a href="#resources"><span class="index">↗</span>Developer tools</a>
+<div class="side"><b>Local examples</b>SQLite 3 · Python 3.12<br>Standard library only<br>Synthetic billing data</div></nav></aside>
+<main><article id="guide">
+<div class="label">Token wallets &nbsp;/&nbsp; Metering</div>
+<h1>Why smaller stream chunks drain a token wallet faster</h1>
+<p class="lead">Two clients receive the same 13 billable tokens. One loses 4 credits. The other loses 7. Before auditing the tokenizer, replay the same usage with different chunk boundaries.</p>
+<figure class="snapshot"><div class="casehead">Incident snapshot</div><dl><div><dt>Billable tokens</dt><dd><b>13</b>Same request total</dd></div><div><dt>Per-chunk debit</dt><dd><b>7 credits</b>Five round-ups</dd></div><div><dt>Contract debit</dt><dd><b>4 credits</b>One round-up</dd></div></dl><figcaption>The transport split changes the invoice by 75% under the faulty meter.</figcaption></figure>
+<section id="diagnosis"><h2><span class="index">01</span>Identify the rounding boundary</h2>
+<p>Start with the price contract. This example sells output at <strong>3 wallet credits per 10 tokens</strong>, rounded up once per completed request. A credit is an integer unit. Input, tools and taxes are outside this fixture. Under a per-block tariff or a monthly rounding policy the expected answer would change.</p>
+<p>Take a request with a pinned rate version and a trusted final token count. Match its meter records by account, request and billable dimension. Check that the deltas add to the final count and that each sequence number appears once. A missing final usage record leaves the request unresolved. A text fragment can cross a token boundary, so counting tokens independently in each fragment can invalidate the comparison.</p>
+<table><caption>One request, five metering events</caption><thead><tr><th scope="col">Tokens added</th><th scope="col">Rounded alone</th><th scope="col">Running bill</th><th scope="col">Debit now</th></tr></thead><tbody>
+<tr><td>1</td><td>1</td><td>1</td><td>1</td></tr><tr><td>2</td><td>1</td><td>1</td><td>0</td></tr><tr><td>1</td><td>1</td><td>2</td><td>1</td></tr><tr><td>4</td><td>2</td><td>3</td><td>1</td></tr><tr><td>5</td><td>2</td><td>4</td><td>1</td></tr></tbody></table>
+<p>The second event adds two tokens but costs zero additional credits. The first credit already covers three tokens. If the second event produces another debit, the meter has discarded part of the first credit.</p></section>
+<section id="query"><h2><span class="index">02</span>Rebuild the debit in SQLite</h2>
+<p>Use a fresh SQLite session. These two synthetic requests have different transport shapes. The last column measures excess credits against the contract. In a real export, replace the simulated per-event charge with the amount actually posted and scope the grouping to one tariff version per request.</p><figure class="example"><figcaption class="codebar">SQLite · Diagnosis<button type="button" data-copy="a1" aria-controls="a1" aria-live="polite">Copy</button></figcaption>
+<pre tabindex="0" aria-label="SQLite example"><code id="a1" class="language-sql">WITH events(req, seq, tokens) AS (
+  VALUES ('split',1,1), ('split',2,2), ('split',3,1),
+         ('split',4,4), ('split',5,5), ('whole',1,13)
+), bill AS (
+  SELECT req, SUM(tokens) AS n,
+         SUM((tokens * 3 + 9) / 10) AS posted,
+         (SUM(tokens) * 3 + 9) / 10 AS owed
+  FROM events
+  GROUP BY req
+)
+SELECT req, n, posted, owed, posted - owed AS excess
+FROM bill ORDER BY req;</code></pre>
+<div class="output"><span>Expected output</span><samp>split|13|7|4|3
+whole|13|4|4|0</samp></div></figure><p>For nonnegative integers, adding nine before dividing by ten implements a ceiling. <a href="https://www.sqlite.org/lang_expr.html">SQLite’s arithmetic rules</a> truncate integer division toward zero. A real-valued rate or an overflowing multiplication can switch the calculation to floating point. Bound the operands and use a wider exact representation if they can exceed the database range. Signed reversals need a separate policy.</p></section>
+<section id="test"><h2><span class="index">03</span>Test every delivery pattern</h2>
+<p>Keep a running token count and the credits already posted. On each new event, price the cumulative count, then debit the difference from the previous bill. The differences telescope to the final charge. Thirteen tokens have twelve possible cut positions. Each position is either cut or joined, giving 4,096 ordered partitions.</p><figure class="example"><figcaption class="codebar">Python 3 · Regression test<button type="button" data-copy="a2" aria-controls="a2" aria-live="polite">Copy</button></figcaption>
+<pre tabindex="0" aria-label="Python 3 example"><code id="a2" class="language-python">def price(tokens):
+    return (3 * tokens + 9) // 10
+
+def meter(parts):
+    total = billed = 0
+    debits = []
+    for delta in parts:
+        assert type(delta) is int and delta &gt;= 0
+        total += delta
+        due = price(total)
+        debits.append(due - billed)
+        billed = due
+    return debits
+
+assert meter([1, 2, 1, 4, 5]) == [1, 0, 1, 1, 1]
+assert meter([0, 10, 0]) == [0, 3, 0]
+n = 13
+for mask in range(1 &lt;&lt; (n - 1)):
+    cuts = [i for i in range(1, n) if mask &amp; (1 &lt;&lt; (i - 1))]
+    edges = [0, *cuts, n]
+    parts = [b - a for a, b in zip(edges, edges[1:])]
+    debits = meter(parts)
+    assert min(debits) &gt;= 0 and sum(debits) == 4
+print("4096 partitions, 4 credits each")</code></pre>
+<div class="output"><span>Expected output</span><samp>4096 partitions, 4 credits each</samp></div></figure><p>This checks redistribution of valid deltas only. Replaying a delta increases the count again. If the upstream contract provides cumulative snapshots, apply only the increase over the stored high-water mark for that generation. A reset or a corrected final count belongs in reconciliation. Never treat a restarted generation as a continuation without checking its identity.</p></section>
+<section id="recovery"><h2><span class="index">04</span>Correct the ledger safely</h2>
+<ol><li><strong>Contain the leak.</strong> Pause incremental posting for affected tariff versions. Keep the authorized hold and finalize against authoritative usage. If there is no enforceable spending cap, suspend new streams on that path.</li>
+<li><strong>Persist one transition.</strong> In one transaction, claim the unique event identity, lock or version-check the request, advance tokens and billed credits, and append any nonzero debit. Retain the event claim even for a zero debit. On a version conflict, reload and recompute.</li>
+<li><strong>Backfill only closed requests.</strong> Compare net posted usage with the recomputed tariff after prior adjustments. For the split case, append a 3-credit correction linked to the original request and repair version. Enforce uniqueness so rerunning the repair adds zero. Preserve the original entries.</li>
+<li><strong>Prove recovery.</strong> Shadow the corrected meter across chunk-count buckets. For closed, fully evidenced requests the residual must be zero at every bucket. A residual that tracks rate changes instead calls for a tariff-version audit.</li></ol></section>
+<section id="faq"><h2><span class="index">05</span>Frequently asked questions</h2>
+<details><summary>Can I round down each chunk and settle later?</summary><p>Only if you carry the fractional remainder or reprice the full request at settlement. Thirteen one-token chunks each round down to zero at this rate, leaving all four credits unpaid until settlement.</p></details><details><summary>Should I share the remainder across requests?</summary><p>Only if the contract rounds across requests. Two separate one-token requests cost two credits under the example contract. Combining them silently lowers the bill to one credit.</p></details><details><summary>What if the client disconnects before the last chunk?</summary><p>Keep the hold bounded, reconcile the provider record by generation ID and record an explicit unresolved state until usage is known. A socket close alone cannot establish the final bill.</p></details></section>
+</article>
+<section id="resources" class="resources"><h2>Developer tools</h2>
+<p>The examples run locally with SQLite and Python 3.12. For more billing examples, see the payment ledger kit. The other Gumroad listings cover separate developer workflows.</p>
+<div class="actions"><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-a&amp;utm_content=mskxvc">View the payment ledger kit ↗</a><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-a&amp;utm_content=tools">Explore StackCheck tools ↗</a></div>
+<div class="more"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-a&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-a&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-a&amp;utm_content=ayazln">ShortForge QA CLI ↗</a></div></section>
+</main></div>
+<footer><span>StackCheck &nbsp; / &nbsp; AI billing guides</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const button of document.querySelectorAll('button[data-copy]')) {
+  let reset;
+  button.addEventListener('click',async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const text = code.textContent;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    button.textContent = copied ? 'Copied' : 'Selected · copy manually';
+    clearTimeout(reset);
+    reset = setTimeout(() => { button.textContent = 'Copy'; }, 2300);
+  });
+}
+const links = [...document.querySelectorAll('nav a')];
+function highlight() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const link of links) link.classList.toggle('active',link === current);
+}
+highlight();
+addEventListener('scroll',highlight,{passive:true});
+</script>
+</body></html>

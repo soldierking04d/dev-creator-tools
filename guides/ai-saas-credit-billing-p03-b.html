@@ -1,0 +1,318 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why one balance dip triggers two auto top-ups</title>
+<meta name="description" content="Trace two successful payments to one low-balance crossing, race independent SQLite workers for a durable claim, and recover safely after a payment timeout.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-b.html">
+<style>
+:root{--accent:#8dc6ff}
+:root{color-scheme:dark;--bg:#0d1521;--panel:#131f2f;--line:#2a3a4d;--text:#c7d3e0;--white:#f3f7fc;--muted:#a2b4ca;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.74 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:-100px;left:1rem;padding:.4rem;background:var(--panel);z-index:10}
+.skip:focus{top:5px}
+header{border-bottom:1px solid var(--line);background:#101a28}
+.bar,.layout,footer{width:min(1144px,91%);margin:auto}
+.bar,.brand,.codebar,.casehead,footer{display:flex;align-items:center}
+.bar,footer,.casehead,.codebar{justify-content:space-between;gap:14px}
+.bar{min-height:74px}
+.brand{font-size:19px;font-weight:720;letter-spacing:-.7px;color:var(--white);gap:12px}
+.mark{display:grid;gap:3px;width:25px;transform:skewY(-16deg)}
+.mark i{background:var(--accent);height:5px;border-radius:1px}
+.mark i:nth-child(2){width:80%;opacity:.78}
+.mark i:last-child{width:60%;opacity:.5}
+.brand small{font-weight:450;font-size:14px;color:var(--muted);border-left:1px solid #425368;padding-left:14px;letter-spacing:.1px}
+.label,.guide,.codebar,dt,.output span,.index{font:600 12px/1.5 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.guide,.index,.output span,dt{color:var(--muted)}
+.layout{display:grid;grid-template-columns:218px minmax(0,792px);gap:clamp(38px,7vw,104px);padding:62px 0 80px;justify-content:center}
+aside,main,article{min-width:0}
+nav{position:sticky;top:36px}
+nav .label{display:block;color:var(--muted);margin:4px 0 18px}
+nav a{display:flex;align-items:baseline;gap:11px;font-size:14px;text-decoration:none;line-height:1.45;color:var(--muted);padding:9px 0}
+nav a.active,nav a.active .index{color:var(--accent)}
+.index{font-size:11px;font-weight:400}
+.side{border-top:1px solid var(--line);margin-top:25px;padding-top:21px;font-size:13px;color:var(--muted);line-height:1.65}
+.side b{display:block;color:var(--text);font-weight:600}
+.label,.casehead{color:var(--accent)}
+h1,h2,h3,strong,summary{color:var(--white)}
+h1,h2,h3,p,dl,figure{margin:0}
+h1{font-size:clamp(39px,4.1vw,59px);line-height:1.08;letter-spacing:-.045em;margin:19px 0 22px;text-wrap:balance}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.58;color:#bfcede;max-width:66ch}
+.snapshot{margin:34px 0 0;padding:23px 26px 20px;border:1px solid #344860;border-radius:12px;background:linear-gradient(112deg,#17273a,#121e2d)}
+.casehead{font:600 12px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.casehead:after{content:"";height:1px;background:#344860;flex:1}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;margin:22px 0}
+dl>div{padding-left:20px;border-left:1px solid #34465b}
+dl>div:first-child{padding:0;border:0}
+dt{font-size:11px;letter-spacing:.06em}
+dd{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+dd b{display:block;font-size:clamp(23px,2.1vw,30px);line-height:1.3;color:var(--white);letter-spacing:-.03em;margin-bottom:4px;font-variant-numeric:tabular-nums}
+dl>div:last-child b{color:var(--accent)}
+figcaption{font-size:14px;color:var(--text);line-height:1.55}
+section{margin-top:56px;scroll-margin-top:30px}
+h2{font-size:clamp(25px,2.5vw,33px);letter-spacing:-.032em;line-height:1.22;margin-bottom:20px;text-wrap:balance}
+h2 .index{color:var(--accent);font-size:14px;vertical-align:.25em;margin-right:13px}
+p+p,p+ol,ol+p{margin-top:17px}
+ol{padding-left:1.4em}
+li{padding-left:.3em;margin-bottom:16px}
+li::marker{color:var(--accent);font-family:var(--mono);font-size:.9em}
+table{width:100%;border-collapse:collapse;text-align:left;margin:27px 0;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-size:14px;color:var(--muted);padding-bottom:11px}
+th,td{border-bottom:1px solid var(--line);padding:12px 14px;vertical-align:top}
+th{background:#192739;color:var(--white);font-size:14px;font-weight:600}
+.example{margin:26px 0;border:1px solid #32455d;background:#090f19;border-radius:11px;overflow:hidden}
+.codebar{background:#172335;border-bottom:1px solid var(--line);padding:10px 15px 10px 20px;color:#c4d4e9;letter-spacing:.04em}
+button{display:flex;align-items:center;gap:8px;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#22334a;color:var(--white);border:1px solid #435673;padding:9px 13px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:before{content:"";width:9px;height:11px;border:1.4px solid currentColor;border-radius:2px;box-shadow:-3px -3px 0 -1px #22334a,-3px -3px 0 0 currentColor}
+pre{margin:0;overflow:auto;padding:22px;color:#d7e6fa;line-height:1.65;font-size:14px;tab-size:4}
+pre,code,samp{font-family:var(--mono)}
+.output{padding:15px 20px 17px;background:#101e29;border-top:1px solid var(--line)}
+.output span{font-size:11px;display:block;margin-bottom:6px}
+samp{color:#93e8c7;white-space:pre-wrap;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:17px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer;line-height:1.5}
+summary::marker{color:var(--accent)}
+details p{padding:12px 0 3px;font-size:16px}
+.resources{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px}
+.resources h2{font-size:22px;margin-bottom:12px}
+.resources p{font-size:15px;color:var(--muted)}
+.actions{display:flex;gap:12px;margin:19px 0;flex-wrap:wrap}
+.actions a,.more a{font-size:14px;text-decoration:none;font-weight:600}
+.actions a{padding:10px 15px;border:1px solid #465c76;border-radius:7px}
+.actions a:first-child{background:var(--accent);color:#0a1620;border-color:transparent}
+.actions a:hover{border-color:white}
+.more{display:flex;gap:12px 23px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:17px}
+.more a{color:#b9c9dc;font-weight:450;text-decoration:underline}
+footer{border-top:1px solid var(--line);padding:24px 0 36px;font-size:14px;color:var(--muted)}
+@media(max-width:980px){
+.layout{display:block;max-width:790px;padding:36px 0 56px}
+aside{display:none}h1{font-size:clamp(36px,6.4vw,51px)}
+}
+@media(max-width:620px){
+body{font-size:16px;line-height:1.66}
+.bar{min-height:60px}.brand small{display:none}.guide{font-size:10px}
+.layout{padding-top:30px}.lead{font-size:18px}
+h1{letter-spacing:-.04em;margin:16px 0 18px}
+.snapshot{padding:17px 18px;margin-top:24px}
+dl{display:block;margin:9px 0 13px}
+dl>div,dl>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border:0;border-bottom:1px solid #304257}
+dd{text-align:right;margin:0;font-size:12px}dd b{font-size:21px;margin:0}dt{font-size:10px}
+section{margin-top:40px}
+th,td{font-size:12px;padding:9px 5px;overflow-wrap:anywhere}
+table{table-layout:fixed}pre{font-size:13px;padding:16px}.codebar{padding:9px 12px}
+.resources{padding:19px}.actions a{width:100%;text-align:center}.more{display:grid}button{min-height:42px}
+footer{font-size:12px}.output{padding:14px}
+}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-b.html#guide",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-b.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-b.html",
+  "headline": "Why one balance dip triggers two auto top-ups",
+  "description": "Trace two successful payments to one low-balance crossing, race independent SQLite workers for a durable claim, and recover safely after a payment timeout.",
+  "inLanguage": "en",
+  "articleSection": "Prepaid funding",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck"
+  }
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-b.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why can’t each worker generate a UUID?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A fresh UUID per worker tells the processor that the operations are different. Generate one key when the durable claim is created and let every dispatcher recover that same key."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if the refill still leaves the wallet below threshold?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "This policy allows one refill per crossing. Keep it disarmed, notify the customer and require a new authorization or a separately specified capped policy. Polling a low balance must never create a charge loop."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does the race test prove a card is charged once?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It proves that exactly one local claim is created in this fixture. Remote effects also depend on dispatch leases, provider replay semantics and reconciliation of uncertain outcomes."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>StackCheck <small>Engineering guides</small></div><span class="guide">AI billing &nbsp;/&nbsp; 03B</span></div></header>
+<div class="layout">
+<aside><nav aria-label="On this page"><span class="label">On this page</span><a href="#diagnosis"><span class="index">01</span>Classify the duplicate</a>
+<a href="#query"><span class="index">02</span>Find competing payments</a>
+<a href="#test"><span class="index">03</span>Race two database writers</a>
+<a href="#recovery"><span class="index">04</span>Resolve a lost response</a>
+<a href="#faq"><span class="index">05</span>Frequently asked questions</a>
+<a href="#resources"><span class="index">↗</span>Developer tools</a>
+<div class="side"><b>Local examples</b>SQLite 3 · Python 3.12<br>Standard library only<br>Synthetic billing data</div></nav></aside>
+<main><article id="guide">
+<div class="label">Prepaid funding &nbsp;/&nbsp; Concurrency</div>
+<h1>Why one balance dip triggers two auto top-ups</h1>
+<p class="lead">A wallet dips below its refill threshold. Two workers see the same balance and each creates a valid payment. The receipts have different IDs, so deduplicating webhook deliveries leaves both charges intact.</p>
+<figure class="snapshot"><div class="casehead">Incident snapshot</div><dl><div><dt>Balance change</dt><dd><b>620 → 480</b>Threshold of 500</dd></div><div><dt>Workers awake</dt><dd><b>2</b>One low-balance episode</dd></div><div><dt>Allowed refill</dt><dd><b>1 × 1,000</b>Prepaid units</dd></div></dl><figcaption>One downward crossing authorizes one refill under this policy.</figcaption></figure>
+<section id="diagnosis"><h2><span class="index">01</span>Classify the duplicate</h2>
+<p>Start with a customer who has opted into one fixed refill per downward crossing. A debit moves available units from 620 to 480. The debit consumer and a periodic scanner each read 480 before either payment posts. Each uses its own fresh provider key. Both calls can succeed, even when every API retry and webhook is individually idempotent.</p>
+<table><caption>Compare identities before deciding what to repair</caption><thead><tr><th scope="col">Evidence</th><th scope="col">Likely fault</th><th scope="col">First check</th></tr></thead><tbody>
+<tr><td>One payment, two credits</td><td>Duplicate fulfillment</td><td>Ledger source uniqueness</td></tr>
+<tr><td>Two payments, one crossing</td><td>Duplicate initiation</td><td>Refill claim history</td></tr>
+<tr><td>Two payments, two crossings</td><td>Possibly legitimate</td><td>Intervening recovery and consent</td></tr></tbody></table>
+<p>Assign a monotonic <strong>episode number</strong> in the transaction that observes the balance moving from at least 500 to below 500. Persist it on the wallet. Both readers must see the same number. Further debits while low keep that number. A refill to exactly 500 rearms the policy. Only a subsequent downward crossing advances it.</p></section>
+<section id="query"><h2><span class="index">02</span>Find competing payments</h2>
+<p>Export confirmed payment outcomes with the wallet and episode recorded at initiation. Here each cent buys one prepaid unit. This fixture includes a repeated delivery, a second distinct payment, and a later valid refill. Run it in an empty SQLite session. It assumes one provider account and currency, with a stable amount per payment.</p><figure class="example"><figcaption class="codebar">SQLite · Diagnosis<button type="button" data-copy="b1" aria-controls="b1" aria-live="polite">Copy</button></figcaption>
+<pre tabindex="0" aria-label="SQLite example"><code id="b1" class="language-sql">WITH events(wallet, episode, payment, cents, outcome) AS (
+  VALUES ('w7',18,'pay_a',1000,'paid'),
+         ('w7',18,'pay_a',1000,'paid'),
+         ('w7',18,'pay_b',1000,'paid'),
+         ('w7',18,'pay_c',1000,'failed'),
+         ('w7',19,'pay_d',1000,'paid')
+), paid AS (
+  SELECT DISTINCT wallet, episode, payment, cents
+  FROM events WHERE outcome = 'paid'
+)
+SELECT wallet, episode, COUNT(*) AS payments, SUM(cents) AS total
+FROM paid
+GROUP BY wallet, episode
+HAVING COUNT(*) &gt; 1
+ORDER BY wallet, episode;</code></pre>
+<div class="output"><span>Expected output</span><samp>w7|18|2|2000</samp></div></figure><p>Episode 18 collected 2,000 cents against an authorized 1,000-cent refill. The duplicate delivery of pay_a contributes only once. Validate final processor status, currency, reversals and the contract before compensating. Without historical episode IDs, reconstruct crossings from ordered wallet revisions. Two payments close together in wall time are only a lead.</p></section>
+<section id="test"><h2><span class="index">03</span>Race two database writers</h2>
+<p>Use the claim row as a durable queue entry. Here two independent SQLite connections wait at a barrier, then compete for the same wallet and episode. Both recheck the current episode, enabled flag and balance inside the write transaction. The winner stores a stable provider key and the frozen amount. The later wallet updates simulate snapshots after intervening deposits and debits. No network call is made.</p><figure class="example"><figcaption class="codebar">Python 3 · Regression test<button type="button" data-copy="b2" aria-controls="b2" aria-live="polite">Copy</button></figcaption>
+<pre tabindex="0" aria-label="Python 3 example"><code id="b2" class="language-python">import sqlite3
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from threading import Barrier
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "race.db"
+    with closing(sqlite3.connect(path)) as db:
+        db.executescript("""
+          CREATE TABLE wallet(
+            id TEXT PRIMARY KEY, units INTEGER, episode INTEGER,
+            enabled INTEGER, threshold INTEGER, cents INTEGER
+          );
+          INSERT INTO wallet VALUES ('w7',480,18,1,500,1000);
+          CREATE TABLE refill(
+            wallet TEXT NOT NULL, episode INTEGER NOT NULL,
+            pay_key TEXT UNIQUE NOT NULL, cents INTEGER NOT NULL,
+            state TEXT NOT NULL, PRIMARY KEY(wallet, episode)
+          );
+        """)
+    gate = Barrier(2, timeout=5)
+
+    def claim(episode, race=False):
+        with closing(sqlite3.connect(path, timeout=5)) as conn:
+            if race:
+                gate.wait()
+            with conn:
+                conn.execute("BEGIN IMMEDIATE")
+                added = conn.execute("""
+                  INSERT INTO refill
+                  SELECT id, episode, 'refill/' || id || '/' || episode,
+                         cents, 'ready'
+                  FROM wallet
+                  WHERE id='w7' AND enabled=1 AND units&lt;threshold
+                    AND episode=?
+                    AND NOT EXISTS (
+                      SELECT 1 FROM refill AS r
+                      WHERE r.wallet=wallet.id AND r.state IN
+                        ('ready','sending','unknown')
+                    )
+                  ON CONFLICT(wallet, episode) DO NOTHING
+                """, (episode,)).rowcount
+            return added
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        jobs = [pool.submit(claim, 18, True) for _ in range(2)]
+        assert sorted(j.result() for j in jobs) == [0, 1]
+    assert claim(18) == 0
+    with closing(sqlite3.connect(path)) as db:
+        assert db.execute("SELECT * FROM refill").fetchall() == [
+            ("w7", 18, "refill/w7/18", 1000, "ready")]
+        db.execute("UPDATE wallet SET units=490, episode=19")
+        db.commit()
+        assert claim(19) == 0  # prior claim still unresolved
+        db.execute("UPDATE refill SET state='closed'")
+        db.execute("UPDATE wallet SET units=500")
+        db.commit()
+        assert claim(19) == 0  # at threshold
+        db.execute("UPDATE wallet SET units=490, episode=20")
+        db.commit()
+        assert claim(19) == 0  # stale, no existing row for 19
+        assert claim(20) == 1  # new eligible crossing
+    print("1 winner, stale claim blocked, next crossing accepted")</code></pre>
+<div class="output"><span>Expected output</span><samp>1 winner, stale claim blocked, next crossing accepted</samp></div></figure><p><a href="https://www.sqlite.org/lang_transaction.html">SQLite serializes writers</a>. A busy timeout is an error to handle with bounded retry of the same operation. It gives no permission to charge. The unique constraint survives a process restart. For row-locking engines, add a unique index on the wallet for unresolved states as a backstop. In a multi-writer database, also lock the wallet row or use a revision predicate. Keep remote calls outside that transaction.</p></section>
+<section id="recovery"><h2><span class="index">04</span>Resolve a lost response</h2>
+<p><strong>Failure drill.</strong> Kill the dispatcher immediately after the processor accepts the request and before the response is saved. The claim still exists. A replacement worker must recover that operation, even if the balance remains low.</p>
+<ol><li><strong>Before dispatch,</strong> lease the ready claim with an atomic state transition. Recheck consent, currency, limits, available balance and episode. Enforce at most one unresolved charge per wallet across episodes. A manual deposit can cancel an unsent refill. An in-flight one needs reconciliation.</li>
+<li><strong>After a timeout,</strong> mark the outcome unknown. Look up the provider object or verified event using the stored reference. Within the provider’s replay window, retry the identical payload with the same key. Stripe’s <a href="https://docs.stripe.com/api/idempotent_requests">API v1 idempotency documentation</a> allows key removal after at least 24 hours. Beyond guaranteed retention, block reissue until reconciled.</li>
+<li><strong>On confirmed success,</strong> bind the processor account and payment ID uniquely to the claim. In one commit, append the credit once and mark fulfillment complete. A definitive decline closes this attempt and enters the customer recovery flow. Leave the claim history intact.</li>
+<li><strong>For an existing double charge,</strong> disable new refills for the affected wallet, reconcile both receipts and check how much credit was spent. Route any approved refund and corresponding credit reversal through linked, deduplicated adjustments. Escalate spent balances for review.</li></ol>
+<p>Alert on any episode with multiple successful payments and on the oldest unknown claim exceeding the provider-specific reconciliation deadline. Test worker death on both sides of the remote call before restoring dispatch.</p></section>
+<section id="faq"><h2><span class="index">05</span>Frequently asked questions</h2>
+<details><summary>Why can’t each worker generate a UUID?</summary><p>A fresh UUID per worker tells the processor that the operations are different. Generate one key when the durable claim is created and let every dispatcher recover that same key.</p></details><details><summary>What if the refill still leaves the wallet below threshold?</summary><p>This policy allows one refill per crossing. Keep it disarmed, notify the customer and require a new authorization or a separately specified capped policy. Polling a low balance must never create a charge loop.</p></details><details><summary>Does the race test prove a card is charged once?</summary><p>It proves that exactly one local claim is created in this fixture. Remote effects also depend on dispatch leases, provider replay semantics and reconciliation of uncertain outcomes.</p></details></section>
+</article>
+<section id="resources" class="resources"><h2>Developer tools</h2>
+<p>The examples run locally with SQLite and Python 3.12. For more billing examples, see the payment ledger kit. The other Gumroad listings cover separate developer workflows.</p>
+<div class="actions"><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-b&amp;utm_content=mskxvc">View the payment ledger kit ↗</a><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-b&amp;utm_content=tools">Explore StackCheck tools ↗</a></div>
+<div class="more"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-b&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-b&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-b&amp;utm_content=ayazln">ShortForge QA CLI ↗</a></div></section>
+</main></div>
+<footer><span>StackCheck &nbsp; / &nbsp; AI billing guides</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const button of document.querySelectorAll('button[data-copy]')) {
+  let reset;
+  button.addEventListener('click',async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const text = code.textContent;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    button.textContent = copied ? 'Copied' : 'Selected · copy manually';
+    clearTimeout(reset);
+    reset = setTimeout(() => { button.textContent = 'Copy'; }, 2300);
+  });
+}
+const links = [...document.querySelectorAll('nav a')];
+function highlight() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const link of links) link.classList.toggle('active',link === current);
+}
+highlight();
+addEventListener('scroll',highlight,{passive:true});
+</script>
+</body></html>

@@ -1,0 +1,288 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>When a 71% AI margin hides a losing route</title>
+<meta name="description" content="Reproduce a misleading average of request margins, measure route losses in SQLite, and test a circuit breaker that limits new spend while cost data catches up.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-c.html">
+<style>
+:root{--accent:#f6c47e}
+:root{color-scheme:dark;--bg:#0d1521;--panel:#131f2f;--line:#2a3a4d;--text:#c7d3e0;--white:#f3f7fc;--muted:#a2b4ca;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.74 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--accent);text-underline-offset:.23em;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid var(--accent);outline-offset:4px}
+.skip{position:absolute;top:-100px;left:1rem;padding:.4rem;background:var(--panel);z-index:10}
+.skip:focus{top:5px}
+header{border-bottom:1px solid var(--line);background:#101a28}
+.bar,.layout,footer{width:min(1144px,91%);margin:auto}
+.bar,.brand,.codebar,.casehead,footer{display:flex;align-items:center}
+.bar,footer,.casehead,.codebar{justify-content:space-between;gap:14px}
+.bar{min-height:74px}
+.brand{font-size:19px;font-weight:720;letter-spacing:-.7px;color:var(--white);gap:12px}
+.mark{display:grid;gap:3px;width:25px;transform:skewY(-16deg)}
+.mark i{background:var(--accent);height:5px;border-radius:1px}
+.mark i:nth-child(2){width:80%;opacity:.78}
+.mark i:last-child{width:60%;opacity:.5}
+.brand small{font-weight:450;font-size:14px;color:var(--muted);border-left:1px solid #425368;padding-left:14px;letter-spacing:.1px}
+.label,.guide,.codebar,dt,.output span,.index{font:600 12px/1.5 var(--mono);letter-spacing:.085em;text-transform:uppercase}
+.guide,.index,.output span,dt{color:var(--muted)}
+.layout{display:grid;grid-template-columns:218px minmax(0,792px);gap:clamp(38px,7vw,104px);padding:62px 0 80px;justify-content:center}
+aside,main,article{min-width:0}
+nav{position:sticky;top:36px}
+nav .label{display:block;color:var(--muted);margin:4px 0 18px}
+nav a{display:flex;align-items:baseline;gap:11px;font-size:14px;text-decoration:none;line-height:1.45;color:var(--muted);padding:9px 0}
+nav a.active,nav a.active .index{color:var(--accent)}
+.index{font-size:11px;font-weight:400}
+.side{border-top:1px solid var(--line);margin-top:25px;padding-top:21px;font-size:13px;color:var(--muted);line-height:1.65}
+.side b{display:block;color:var(--text);font-weight:600}
+.label,.casehead{color:var(--accent)}
+h1,h2,h3,strong,summary{color:var(--white)}
+h1,h2,h3,p,dl,figure{margin:0}
+h1{font-size:clamp(39px,4.1vw,59px);line-height:1.08;letter-spacing:-.045em;margin:19px 0 22px;text-wrap:balance}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.58;color:#bfcede;max-width:66ch}
+.snapshot{margin:34px 0 0;padding:23px 26px 20px;border:1px solid #344860;border-radius:12px;background:linear-gradient(112deg,#17273a,#121e2d)}
+.casehead{font:600 12px/1.45 var(--mono);text-transform:uppercase;letter-spacing:.09em}
+.casehead:after{content:"";height:1px;background:#344860;flex:1}
+dl{display:grid;grid-template-columns:1fr 1fr 1fr;margin:22px 0}
+dl>div{padding-left:20px;border-left:1px solid #34465b}
+dl>div:first-child{padding:0;border:0}
+dt{font-size:11px;letter-spacing:.06em}
+dd{margin:5px 0 0;font-size:13px;line-height:1.5;color:var(--muted)}
+dd b{display:block;font-size:clamp(23px,2.1vw,30px);line-height:1.3;color:var(--white);letter-spacing:-.03em;margin-bottom:4px;font-variant-numeric:tabular-nums}
+dl>div:last-child b{color:var(--accent)}
+figcaption{font-size:14px;color:var(--text);line-height:1.55}
+section{margin-top:56px;scroll-margin-top:30px}
+h2{font-size:clamp(25px,2.5vw,33px);letter-spacing:-.032em;line-height:1.22;margin-bottom:20px;text-wrap:balance}
+h2 .index{color:var(--accent);font-size:14px;vertical-align:.25em;margin-right:13px}
+p+p,p+ol,ol+p{margin-top:17px}
+ol{padding-left:1.4em}
+li{padding-left:.3em;margin-bottom:16px}
+li::marker{color:var(--accent);font-family:var(--mono);font-size:.9em}
+table{width:100%;border-collapse:collapse;text-align:left;margin:27px 0;font-size:15px;line-height:1.5;font-variant-numeric:tabular-nums}
+caption{text-align:left;font-size:14px;color:var(--muted);padding-bottom:11px}
+th,td{border-bottom:1px solid var(--line);padding:12px 14px;vertical-align:top}
+th{background:#192739;color:var(--white);font-size:14px;font-weight:600}
+.example{margin:26px 0;border:1px solid #32455d;background:#090f19;border-radius:11px;overflow:hidden}
+.codebar{background:#172335;border-bottom:1px solid var(--line);padding:10px 15px 10px 20px;color:#c4d4e9;letter-spacing:.04em}
+button{display:flex;align-items:center;gap:8px;font:600 13px/1.2 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:#22334a;color:var(--white);border:1px solid #435673;padding:9px 13px;border-radius:7px;cursor:pointer}
+button:hover{border-color:var(--accent)}
+button:before{content:"";width:9px;height:11px;border:1.4px solid currentColor;border-radius:2px;box-shadow:-3px -3px 0 -1px #22334a,-3px -3px 0 0 currentColor}
+pre{margin:0;overflow:auto;padding:22px;color:#d7e6fa;line-height:1.65;font-size:14px;tab-size:4}
+pre,code,samp{font-family:var(--mono)}
+.output{padding:15px 20px 17px;background:#101e29;border-top:1px solid var(--line)}
+.output span{font-size:11px;display:block;margin-bottom:6px}
+samp{color:#93e8c7;white-space:pre-wrap;overflow-wrap:anywhere}
+details{border-top:1px solid var(--line);padding:17px 0}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{font-weight:600;cursor:pointer;line-height:1.5}
+summary::marker{color:var(--accent)}
+details p{padding:12px 0 3px;font-size:16px}
+.resources{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:26px}
+.resources h2{font-size:22px;margin-bottom:12px}
+.resources p{font-size:15px;color:var(--muted)}
+.actions{display:flex;gap:12px;margin:19px 0;flex-wrap:wrap}
+.actions a,.more a{font-size:14px;text-decoration:none;font-weight:600}
+.actions a{padding:10px 15px;border:1px solid #465c76;border-radius:7px}
+.actions a:first-child{background:var(--accent);color:#0a1620;border-color:transparent}
+.actions a:hover{border-color:white}
+.more{display:flex;gap:12px 23px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:17px}
+.more a{color:#b9c9dc;font-weight:450;text-decoration:underline}
+footer{border-top:1px solid var(--line);padding:24px 0 36px;font-size:14px;color:var(--muted)}
+@media(max-width:980px){
+.layout{display:block;max-width:790px;padding:36px 0 56px}
+aside{display:none}h1{font-size:clamp(36px,6.4vw,51px)}
+}
+@media(max-width:620px){
+body{font-size:16px;line-height:1.66}
+.bar{min-height:60px}.brand small{display:none}.guide{font-size:10px}
+.layout{padding-top:30px}.lead{font-size:18px}
+h1{letter-spacing:-.04em;margin:16px 0 18px}
+.snapshot{padding:17px 18px;margin-top:24px}
+dl{display:block;margin:9px 0 13px}
+dl>div,dl>div:first-child{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border:0;border-bottom:1px solid #304257}
+dd{text-align:right;margin:0;font-size:12px}dd b{font-size:21px;margin:0}dt{font-size:10px}
+section{margin-top:40px}
+th,td{font-size:12px;padding:9px 5px;overflow-wrap:anywhere}
+table{table-layout:fixed}pre{font-size:13px;padding:16px}.codebar{padding:9px 12px}
+.resources{padding:19px}.actions a{width:100%;text-align:center}.more{display:grid}button{min-height:42px}
+footer{font-size:12px}.output{padding:14px}
+}
+</style>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-c.html#guide",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-c.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-c.html",
+  "headline": "When a 71% AI margin hides a losing route",
+  "description": "Reproduce a misleading average of request margins, measure route losses in SQLite, and test a circuit breaker that limits new spend while cost data catches up.",
+  "inLanguage": "en",
+  "articleSection": "Margin protection",
+  "author": {
+    "@type": "Organization",
+    "name": "StackCheck"
+  }
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-c.html#faq",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why not use the median job margin?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The median is 80% here. It describes a typical job and ignores how much money the losing job consumes. Use the ratio of totals to decide whether the route covers its costs."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What happens at exactly 15% or 25%?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A normal route stays normal at 15%. A blocked route needs two consecutive qualifying windows at 25% or higher. The gap between thresholds prevents rapid reopening near the trip point."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can a fallback route inherit the original budget?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Only after checking its own rates, capacity, data policy and customer agreement. Reserve the fallback cost before sending it and retain outstanding exposure for any original call that may still be billed."
+      }
+    }
+  ]
+}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="bar"><div class="brand"><span class="mark" aria-hidden="true"><i></i><i></i><i></i></span>StackCheck <small>Engineering guides</small></div><span class="guide">AI billing &nbsp;/&nbsp; 03C</span></div></header>
+<div class="layout">
+<aside><nav aria-label="On this page"><span class="label">On this page</span><a href="#diagnosis"><span class="index">01</span>Reconcile the two numbers</a>
+<a href="#query"><span class="index">02</span>Isolate the losing route</a>
+<a href="#test"><span class="index">03</span>Replay the breaker</a>
+<a href="#recovery"><span class="index">04</span>Bound spend during recovery</a>
+<a href="#faq"><span class="index">05</span>Frequently asked questions</a>
+<a href="#resources"><span class="index">↗</span>Developer tools</a>
+<div class="side"><b>Local examples</b>SQLite 3 · Python 3.12<br>Standard library only<br>Synthetic billing data</div></nav></aside>
+<main><article id="guide">
+<div class="label">Margin protection &nbsp;/&nbsp; Circuit breakers</div>
+<h1>When a 71% AI margin hides a losing route</h1>
+<p class="lead">Nine small jobs look profitable. One large generation erases their gains. A dashboard reports a healthy 71% average, yet the route spends $101.90 to earn $100.00.</p>
+<figure class="snapshot"><div class="casehead">Incident snapshot</div><dl><div><dt>Mean of ratios</dt><dd><b>+71%</b>Each job votes once</dd></div><div><dt>Route margin</dt><dd><b>−1.90%</b>Each dollar counts</dd></div><div><dt>Net result</dt><dd><b>−$1.90</b>Ten completed jobs</dd></div></dl><figcaption>The same ten jobs give opposite signals to an admission controller.</figcaption></figure>
+<section id="diagnosis"><h2><span class="index">01</span>Reconcile the two numbers</h2>
+<p>For this operating metric, revenue is the value earned by serving a job after discounts. Cost includes attributable inference and tool spend. Keep both in the same currency and accounting interval. A wallet deposit buys future service. Counting the entire deposit as revenue in this interval can conceal an expensive generation.</p>
+<table><caption>One closed window on the long-context route</caption><thead><tr><th scope="col">Jobs</th><th scope="col">Revenue each</th><th scope="col">Cost each</th><th scope="col">Margin each</th></tr></thead><tbody>
+<tr><td>9 small</td><td>$1.00</td><td>$0.20</td><td>80%</td></tr><tr><td>1 large</td><td>$91.00</td><td>$100.10</td><td>−10%</td></tr></tbody></table>
+<p>Averaging the ten percentages gives (9 × 80% − 10%) ÷ 10 = 71%. But the small jobs contribute only $7.20. The large job loses $9.10. Divide the combined contribution of −$1.90 by $100 of revenue to obtain <strong>−1.90%</strong>. A bigger healthy route can mask that loss again at portfolio level.</p></section>
+<section id="query"><h2><span class="index">02</span>Isolate the losing route</h2>
+<p>Run this query in a fresh SQLite session. The fixture compresses identical jobs into rows with a multiplicity. Replace that count with one for individual requests. Hold plan, currency, tariff version and time window fixed. The second route is a control that should remain available.</p><figure class="example"><figcaption class="codebar">SQLite · Diagnosis<button type="button" data-copy="c1" aria-controls="c1" aria-live="polite">Copy</button></figcaption>
+<pre tabindex="0" aria-label="SQLite example"><code id="c1" class="language-sql">WITH jobs(route, n, revenue, cost) AS (
+  VALUES ('long',9,100,20), ('long',1,9100,10010),
+         ('short',20,1000,600)
+), totals AS (
+  SELECT route, SUM(n * revenue) AS rev, SUM(n * cost) AS spend,
+         SUM(n * 100.0 * (revenue - cost) / revenue) / SUM(n) AS avg_pct
+  FROM jobs GROUP BY route
+)
+SELECT route, rev, spend, ROUND(avg_pct, 2),
+       ROUND(100.0 * (rev - spend) / NULLIF(rev, 0), 2) AS margin_pct
+FROM totals ORDER BY route;</code></pre>
+<div class="output"><span>Expected output</span><samp>long|10000|10190|71.0|-1.9
+short|20000|12000|40.0|40.0</samp></div></figure><p>Across both routes the portfolio earns $78.10 on $300, about 26.03%. A global 15% floor would allow both. Group at the level where routing can actually change. The mean column demonstrates the old bug for strictly positive job revenue. Exclude that diagnostic from enforcement. Preserve the cost of free jobs in the route total and put an all-free window under a separate spend cap.</p>
+<p>Validate coverage before aggregating. A missing cost can disappear from <a href="https://www.sqlite.org/lang_aggfunc.html">SQLite’s SUM aggregate</a> while its revenue survives. Deduplicate by provider operation, join costs to served jobs, and compare expected and matched counts. Hold an incomplete window out of the healthy signal.</p></section>
+<section id="test"><h2><span class="index">03</span>Replay the breaker</h2>
+<p>Here is an illustrative controller for one route. It opens below 15% on a complete window with at least $100 of revenue. Two consecutive qualifying windows at or above 25% restore normal traffic. The first qualifying recovery window admits only a capped probe. This adapts the <a href="https://learn.microsoft.com/en-us/azure/architecture/patterns/circuit-breaker">half-open circuit breaker pattern</a> to cost risk.</p>
+<p>Each call consumes one consecutive five-minute window. The mode controls the <em>next</em> window. Use cents for money and basis points for thresholds. Cross-multiply before rounding so borderline losses survive. A gap, partial cost feed or undersized sample blocks normal admission and clears recovery progress.</p><figure class="example"><figcaption class="codebar">Python 3 · Regression test<button type="button" data-copy="c2" aria-controls="c2" aria-live="polite">Copy</button></figcaption>
+<pre tabindex="0" aria-label="Python 3 example"><code id="c2" class="language-python">class Breaker:
+    def __init__(self):
+        self.mode = "NORMAL"
+        self.last = None
+
+    def close_window(self, seq, revenue, cost, complete=True):
+        if self.last is not None and seq &lt;= self.last:
+            return self.mode
+        gap = self.last is not None and seq != self.last + 1
+        self.last = seq
+        if gap or not complete or revenue &lt; 10_000 or cost &lt; 0:
+            self.mode = "OPEN"
+        elif (revenue - cost) * 10_000 &lt; 1500 * revenue:
+            self.mode = "OPEN"
+        elif self.mode != "NORMAL":
+            healthy = (revenue - cost) * 10_000 &gt;= 2500 * revenue
+            if not healthy:
+                self.mode = "OPEN"
+            elif self.mode == "PROBE":
+                self.mode = "NORMAL"
+            else:
+                self.mode = "PROBE"
+        return self.mode
+
+b = Breaker()
+trace = [b.close_window(1, 10_000, 10_190),
+         b.close_window(2, 10_000, 7_500),
+         b.close_window(2, 10_000, 7_500),
+         b.close_window(3, 10_000, 7_501),
+         b.close_window(4, 10_000, 7_000),
+         b.close_window(5, 10_000, 7_500)]
+assert trace == "OPEN PROBE PROBE OPEN PROBE NORMAL".split()
+print(" ".join(trace))
+assert b.close_window(6, 10_000, 8_500) == "NORMAL"
+assert b.close_window(7, 10_000, 8_501) == "OPEN"
+assert b.close_window(8, 10_000, 0, False) == "OPEN"
+assert b.close_window(9, 0, 100) == "OPEN"
+assert b.close_window(11, 10_000, 0) == "OPEN"
+assert b.close_window(12, 9_999, 0) == "OPEN"</code></pre>
+<div class="output"><span>Expected output</span><samp>OPEN PROBE PROBE OPEN PROBE NORMAL</samp></div></figure><p>Window 2 appears twice. Its replay cannot unlock normal traffic. Window 3 misses the recovery floor by one cent and breaks the streak. This model assumes immutable, final windows with monotonically increasing IDs. Rebuild state from corrected history if a finalized bill changes. Persist the cursor, mode and configuration version atomically so a restart cannot erase an open circuit.</p></section>
+<section id="recovery"><h2><span class="index">04</span>Bound spend during recovery</h2>
+<p><strong>Separate the decision from its enforcement.</strong> A five-minute measurement cannot cap instantaneous loss. Check the route mode and reserve a conservative upper cost bound in the same atomic admission operation. Count queued calls, parallel tools and in-flight generations against that limit. Release unused capacity only after settlement.</p>
+<ol><li><strong>OPEN.</strong> Stop ordinary starts. Permit only an independently budgeted, authorized canary lane after a cooldown. Without observations, the controller could stay open forever. If paid canaries cannot produce $100 in representative earned revenue, keep the route closed for manual review. Synthetic revenue cannot unlock it.</li>
+<li><strong>PROBE.</strong> Suppose the next window permits $80 of provider exposure and each bounded request can cost at most $4. With $12 already outstanding, only 17 more can start before settlement. Share this allowance across replicas. If a request has no enforceable maximum, decline it.</li>
+<li><strong>NORMAL.</strong> Keep the hard spend ceiling and a separate freshness watchdog. The code detects gaps when a new window arrives. A dead feed sends nothing, so the admission service must independently close on a stale watermark. Test this by stopping the feed while traffic continues.</li></ol>
+<p>Roll out in shadow mode and record which jobs would have been refused, the worst outstanding exposure, and recovery time. If legitimate low-volume routes repeatedly fail the sample floor, widen the measurement interval or give them a reviewed fixed budget. Keep their costs separate from the high-volume control route.</p></section>
+<section id="faq"><h2><span class="index">05</span>Frequently asked questions</h2>
+<details><summary>Why not use the median job margin?</summary><p>The median is 80% here. It describes a typical job and ignores how much money the losing job consumes. Use the ratio of totals to decide whether the route covers its costs.</p></details><details><summary>What happens at exactly 15% or 25%?</summary><p>A normal route stays normal at 15%. A blocked route needs two consecutive qualifying windows at 25% or higher. The gap between thresholds prevents rapid reopening near the trip point.</p></details><details><summary>Can a fallback route inherit the original budget?</summary><p>Only after checking its own rates, capacity, data policy and customer agreement. Reserve the fallback cost before sending it and retain outstanding exposure for any original call that may still be billed.</p></details></section>
+</article>
+<section id="resources" class="resources"><h2>Developer tools</h2>
+<p>The examples run locally with SQLite and Python 3.12. For more billing examples, see the payment ledger kit. The other Gumroad listings cover separate developer workflows.</p>
+<div class="actions"><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-c&amp;utm_content=mskxvc">View the payment ledger kit ↗</a><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-c&amp;utm_content=tools">Explore StackCheck tools ↗</a></div>
+<div class="more"><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-c&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-c&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=stackcheck&amp;utm_medium=guide&amp;utm_campaign=ai-saas-credit-billing-p03-c&amp;utm_content=ayazln">ShortForge QA CLI ↗</a></div></section>
+</main></div>
+<footer><span>StackCheck &nbsp; / &nbsp; AI billing guides</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const button of document.querySelectorAll('button[data-copy]')) {
+  let reset;
+  button.addEventListener('click',async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const text = code.textContent;
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(text);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    button.textContent = copied ? 'Copied' : 'Selected · copy manually';
+    clearTimeout(reset);
+    reset = setTimeout(() => { button.textContent = 'Copy'; }, 2300);
+  });
+}
+const links = [...document.querySelectorAll('nav a')];
+function highlight() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 100).pop() || links[0];
+  for (const link of links) link.classList.toggle('active',link === current);
+}
+highlight();
+addEventListener('scroll',highlight,{passive:true});
+</script>
+</body></html>
