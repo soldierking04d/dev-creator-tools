@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SQLite stays busy after a duplicate key error</title>
+<meta name="description" content="Reproduce a leaked WAL writer with two connections. Trace SQLITE_BUSY back to a failed insert, then choose rollback or a targeted duplicate policy.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-c.html">
+<style>:root{color-scheme:dark;--bg:#0e1725;--panel:#142133;--line:#2b3b50;--fg:#f1f5fc;--muted:#a6b8cd;--mint:#62e4ca;--amber:#ffc284;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#c7d4e4;font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1120px,90%);margin:auto}
+a{color:#90cbff;text-underline-offset:4px}
+a:hover{color:var(--mint)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.skip{position:absolute;left:5%;top:-5rem;background:var(--bg);padding:10px;z-index:2}
+.skip:focus{top:8px}
+header{background:#0b1420;border-bottom:1px solid var(--line)}
+.mast,.brand,.hero,.plate-head,.bar,.step,figcaption,button,.links{display:flex;align-items:center}
+.mast{min-height:74px;justify-content:space-between;gap:12px}
+.mast>span,.kicker,.plate,.tested,figcaption,.result,.back{font:13px/1.5 var(--mono)}
+.mast>span{color:var(--muted)}
+.brand{font-weight:700;letter-spacing:-.035em;font-size:19px;color:var(--fg);gap:11px}
+.brand svg,.kicker,button,.plate strong,.links span{color:var(--mint)}
+em{font-style:normal;color:#748aa4;margin:0 6px}
+.hero{padding:66px 0 56px;gap:6%;justify-content:space-between;border-bottom:1px solid var(--line)}
+.hero>div:first-child{max-width:720px}
+.kicker,.result b,.tested b{font-weight:650;text-transform:uppercase;letter-spacing:.105em;font-size:12px}
+h1,h2,strong,b,th,summary{color:var(--fg)}
+h1,h2{line-height:1.13;letter-spacing:-.036em;text-wrap:balance}
+h1{font-size:clamp(38px,4.2vw,58px);margin:17px 0 20px}
+h2{font-size:clamp(27px,3vw,35px);margin:11px 0 22px}
+.hero p{font-size:20px;line-height:1.55;color:#afc2d9;margin:0;max-width:62ch}
+.plate{flex:0 0 338px;border:1px solid #34495e;border-radius:14px;padding:21px 22px;background:linear-gradient(125deg,#172a3e,#111e2f);box-shadow:0 12px 30px #070f1c33}
+.plate-head{justify-content:space-between;color:var(--fg);font-weight:600;padding-bottom:15px;border-bottom:1px solid #35485b;gap:6px}
+.plate small,.step span{color:var(--muted);font-weight:400;font-size:12px}
+.bar,.step{gap:12px;margin-top:17px}
+.plate .warn,.bar.high strong{color:var(--amber)}
+.step strong{margin-left:auto}
+.bar span{flex:0 0 80px}
+.bar i{flex:1;height:10px;border-radius:2px;background:linear-gradient(to right,var(--mint) 2.857%,#2a3e53 2.857%)}
+.bar.high i{background:var(--amber)}
+.bar strong{min-width:20px;text-align:right}
+.grid{display:grid;grid-template-columns:212px minmax(0,780px);gap:7%;align-items:start;padding:48px 0 0}
+aside{position:sticky;top:32px}
+nav a{display:block;text-decoration:none;font-size:15px;color:#c3d0e1;padding:7px 0}
+nav .kicker{margin-bottom:12px}
+nav span{font:12px var(--mono);color:#8fa6c0;margin-right:13px}
+.tested{border-top:1px solid var(--line);padding:20px 0;margin-top:18px;color:var(--muted);line-height:1.9}
+.tested b,.result b{display:block;color:var(--mint);margin-bottom:7px}
+section{padding:0 0 42px;scroll-margin-top:25px}
+section+section{border-top:1px solid var(--line);padding-top:41px}
+p{margin:0 0 18px}
+section>:last-child{margin-bottom:0}
+.lab{background:#09121f;border:1px solid #32455b;border-radius:12px;margin:26px 0;overflow:hidden}
+figcaption{background:#182638;justify-content:space-between;padding:10px 15px 10px 20px;border-bottom:1px solid var(--line);gap:10px}
+figcaption b{margin-right:16px;color:var(--mint)}
+button{font-weight:600;line-height:1.2;font-family:inherit;font-size:13px;border:1px solid #436070;background:#122232;cursor:pointer;gap:6px;padding:9px 12px;border-radius:7px;min-height:38px;flex-shrink:0}
+button:hover{background:#21404a}
+pre{margin:0;padding:22px;overflow:auto;tab-size:4;line-height:1.55}
+pre:focus-visible{outline-offset:-3px}
+code,samp{font:14px/1.6 var(--mono);color:#dae8f9;display:block}
+.result{border-top:1px solid var(--line);background:#10232d;padding:17px 21px}
+samp{white-space:pre-wrap;color:#bfe7e2}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.55;margin:22px 0}
+td,th{padding:15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th:first-child{width:31%}
+thead{background:var(--panel)}
+details{border-top:1px solid var(--line)}
+summary{font-weight:600;padding:16px 0;cursor:pointer}
+summary::marker{color:var(--mint)}
+ul{padding-left:20px}
+li{margin-bottom:9px}
+footer{background:#0b1420;border-top:1px solid var(--line);padding:40px 0}
+footer h2{font-size:26px}
+.links{flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.links a{font-size:14px;background:var(--panel);border:1px solid var(--line);padding:9px 12px;border-radius:7px;text-decoration:none;color:var(--fg)}
+.links a:hover{border-color:var(--mint)}
+.back{color:var(--muted)}
+@media(max-width:950px){
+.hero{align-items:start;flex-direction:column;gap:27px;padding:40px 0}
+.plate{flex:auto;width:min(100%,440px)}
+.grid{display:block;padding-top:28px}
+aside{position:static;margin-bottom:28px}
+nav{display:flex;flex-wrap:wrap;column-gap:18px}
+nav .kicker{width:100%;margin-bottom:3px}
+.tested{font-size:12px;line-height:1.55;padding:12px 0 0}
+.tested b{display:block;margin-right:12px}
+
+}
+@media(max-width:600px){
+body{font-size:16px}.mast{min-height:63px}.mast>span{font-size:0}.mast>span em{display:none}.mast>span:after{content:"SQLite WAL";font-size:12px}
+.brand{font-size:17px;gap:7px}.brand svg{width:25px}.hero p{font-size:18px}
+h1{font-size:clamp(33px,8.7vw,42px)}.plate{padding:17px 15px;font-size:12px}
+.plate small{font-size:11px}.step{gap:8px}.grid{padding-top:22px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}nav .kicker{grid-column:1/-1}
+nav span{margin-right:6px}nav a{font-size:14px}.tested b,figcaption b{display:block}
+figcaption{padding:10px 12px;font-size:12px}button{min-height:44px}
+pre,.result{padding:15px}code,samp{font-size:13px}td,th{padding:12px 7px;font-size:14px}
+.links{align-items:stretch;flex-direction:column}.links span{float:right}
+}</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "SQLite stays busy after a duplicate key error", "description": "Reproduce a leaked WAL writer with two connections. Trace SQLITE_BUSY back to a failed insert, then choose rollback or a targeted duplicate policy.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-c.html", "inLanguage": "en", "articleSection": "Writer contention", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-c.html#faq", "mainEntity": [{"@type": "Question", "name": "Why can reads succeed during this incident?", "acceptedAnswer": {"@type": "Answer", "text": "WAL lets B read the previous committed snapshot while A holds the writer slot. A successful read does not establish that another write can begin."}}, {"@type": "Question", "name": "Should every insert use OR ROLLBACK?", "acceptedAnswer": {"@type": "Answer", "text": "That can roll back unrelated earlier work owned by a caller. Establish the transaction boundary first and make the owner responsible for failure handling."}}, {"@type": "Question", "name": "Can a Python connection context manager miss this error?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. If code catches the exception inside the context and exits normally, the manager can commit earlier successful work in an open transaction. Let unexpected errors escape the block or roll back explicitly."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap mast"><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="currentColor" fill-opacity=".16"></path><path d="m2 15 14 7 14-7M2 21l14 7 14-7"></path></svg>StackCheck</div><span>Engineering guides <em>/</em> SQLite <em>/</em> 03C</span></div></header>
+<main class="wrap" id="guide"><article>
+<div class="hero"><div><div class="kicker">SQLite WAL <em>/</em> Writer contention</div><h1>SQLite stays busy after a duplicate key error</h1><p>One request gets a duplicate key error. The next request waits until its busy timeout expires. Trace the first connection through its error handler to find out who still owns the writer slot.</p></div>
+<div class="plate"><div class="plate-head">Two connections <small>WAL mode</small></div><div class="step"><span>A</span>Duplicate key<strong class="warn">Still open</strong></div><div class="step"><span>B</span>Begin write<strong class="warn">Busy</strong></div><div class="step"><span>B</span>After A rolls back<strong>Committed</strong></div></div></div>
+<div class="grid"><aside><nav aria-label="On this page"><div class="kicker">On this page</div><a href="#s1"><span>01</span>Diagnosis</a><a href="#s2"><span>02</span>Reproduce</a><a href="#s3"><span>03</span>Duplicate policy</a><a href="#s4"><span>04</span>Pool safety</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>References</a></nav>
+<div class="tested"><b>Tested locally</b>Python 3.12.14<br>SQLite library 3.53.4<br>SQLite CLI 3.54.0</div></aside>
+<div class="content"><section id="s1"><div class="kicker">01 / Diagnosis</div><h2>Look one request earlier</h2><p>Imagine a worker that inserts job 2, attempts a duplicate job 1, catches the exception and returns a conflict response. The handler keeps its pooled connection. Another worker can read the queue, yet cannot start a write transaction. This pattern points to a transaction lifetime that outlasted its request.</p>
+<p>SQLite’s default ABORT conflict policy backs out the failing statement on this primary-key violation. The explicit transaction still contains the earlier successful insert. WAL readers can see the last committed state while that writer is active. The database still admits only one writer at a time.</p>
+<p>Capture a stable connection ID, request ID, transaction start, failing operation, extended SQLite error name and transaction state before pool return. On the waiting connection, record when writer acquisition began and ended. A pool checkout timeout occurs before SQLite gets a chance to run. Track those two delays separately.</p></section><section id="s2"><div class="kicker">02 / Reproduce</div><h2>Prove the writer survived the exception</h2><p>Run this Python 3.12 script with assertions enabled. It uses the default legacy transaction control with explicit SQL boundaries and a temporary WAL database. The second connection has a 50 ms lock timeout. Both run on one thread so A cannot clean up until B has made its attempt. No scheduling race or sleep is needed.</p><figure class="lab"><figcaption><span><b>Python 3.12</b>Reproduce the blocked writer</span><button type="button" data-copy="c-py" aria-label="Copy Reproduce the blocked writer"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"></rect><path d="M4 13H3V3h10v1"></path></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0" aria-label="Reproduce the blocked writer"><code id="c-py" class="language-python">from contextlib import closing
+from pathlib import Path
+import sqlite3
+from tempfile import TemporaryDirectory
+
+with TemporaryDirectory() as folder:
+    path = Path(folder) / "queue.db"
+    with closing(sqlite3.connect(path, isolation_level=None)) as a, \
+         closing(sqlite3.connect(path, isolation_level=None, timeout=0.05)) as b:
+        a.executescript("""
+            PRAGMA journal_mode=WAL;
+            CREATE TABLE jobs(id INTEGER PRIMARY KEY);
+            INSERT INTO jobs VALUES(1);
+            BEGIN IMMEDIATE;
+            INSERT INTO jobs VALUES(2);
+        """)
+        try:
+            a.execute("INSERT OR ABORT INTO jobs VALUES(1)")
+        except sqlite3.IntegrityError as error:
+            assert error.sqlite_errorcode == sqlite3.SQLITE_CONSTRAINT_PRIMARYKEY
+            print("A after conflict:", error.sqlite_errorname, a.in_transaction)
+        else:
+            raise AssertionError("expected duplicate")
+        assert a.in_transaction
+        assert b.execute("SELECT count(*) FROM jobs").fetchone() == (1,)
+        try:
+            b.execute("BEGIN IMMEDIATE")
+        except sqlite3.OperationalError as error:
+            assert error.sqlite_errorcode == sqlite3.SQLITE_BUSY
+            print("B before cleanup:", error.sqlite_errorname)
+        else:
+            raise AssertionError("writer slot unexpectedly free")
+        finally:
+            if a.in_transaction:
+                a.rollback()
+        b.execute("BEGIN IMMEDIATE")
+        b.execute("INSERT INTO jobs VALUES(3)")
+        b.commit()
+        ids = b.execute("SELECT id FROM jobs ORDER BY id").fetchall()
+        assert ids == [(1,), (3,)]
+        print("B after cleanup:", *[row[0] for row in ids])</code></pre>
+<div class="result"><b>Observed output</b><samp>A after conflict: SQLITE_CONSTRAINT_PRIMARYKEY True
+B before cleanup: SQLITE_BUSY
+B after cleanup: 1 3</samp></div></figure><p>Three observations isolate the cause. A still reports an open transaction. B sees only one committed job and receives primary result code 5 when requesting the writer slot. After A rolls back, the same B connection writes successfully. Final IDs 1 and 3 also show that A’s earlier insert of job 2 was discarded.</p>
+<p>The small timeout bounds the demonstration’s lock wait approximately. It does not bound the whole request. A longer timeout in this exact sequence only delays cleanup. If the first connection already ended its transaction, investigate another writer, a stale snapshot or the pool before applying this diagnosis.</p></section><section id="s3"><div class="kicker">03 / Duplicate policy</div><h2>Make expected replays explicit</h2><p>Decide what a duplicate means. When the request must succeed or fail as one unit, let the transaction owner roll back the entire unit on an unexpected exception. If an identical replay is an accepted outcome, target just the unique request key and compare the stored payload before declaring success.</p>
+<p>This independent SQLite shell fixture exercises the matching case. It uses a fresh temporary table. The savepoint marks a nested operation inside a larger unit. The fixture commits because the known payload is identical. In a real handler, branch on the comparison before release or commit.</p><figure class="lab"><figcaption><span><b>SQLite CLI</b>Check an identical replay</span><button type="button" data-copy="c-sql" aria-label="Copy Check an identical replay"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"></rect><path d="M4 13H3V3h10v1"></path></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0" aria-label="Check an identical replay"><code id="c-sql" class="language-sql">CREATE TEMP TABLE jobs(
+  id INTEGER PRIMARY KEY, request_key TEXT UNIQUE, payload TEXT NOT NULL
+);
+INSERT INTO jobs VALUES(1,'req-A','blue');
+BEGIN IMMEDIATE;
+INSERT INTO jobs VALUES(2,'req-B','red');
+SAVEPOINT retry;
+INSERT INTO jobs VALUES(3,'req-A','blue')
+ON CONFLICT(request_key) DO NOTHING;
+SELECT changes() AS inserted;
+SELECT id, payload='blue' AS same_payload
+FROM jobs WHERE request_key='req-A';
+RELEASE retry;
+COMMIT;
+SELECT id, request_key FROM jobs ORDER BY id;</code></pre>
+<div class="result"><b>Observed output</b><samp>0
+1|1
+1|req-A
+2|req-B</samp></div></figure><p>Zero changes means the attempted replay inserted nothing. The next row identifies job 1 and reports a matching payload. The final rows show that job 2 survived. A different payload for the same key is a conflict. Reject it and roll back according to the surrounding unit’s contract. Include tenant or account scope in the unique key where applicable.</p>
+<p>Releasing an inner savepoint does not release the outer write transaction. A nested helper that rolls back to its savepoint still owes control to the outer owner. Broadly ignoring constraint failures can hide missing required values. Replacing a conflicting row can delete it and change child relationships.</p></section><section id="s4"><div class="kicker">04 / Pool safety</div><h2>Close every exit path before tuning waits</h2><table><thead><tr><th scope="col">Signal</th><th scope="col">Response</th></tr></thead><tbody><tr><th scope="row">Primary key error on A</th><td>Classify the specific constraint. Roll back unexpected failures at the owning boundary, including successful statements that belong to the failed unit.</td></tr><tr><th scope="row">Busy at writer entry on B</th><td>Check actual holders and remaining request time. Retry only safe work, with a bounded budget and jitter after releasing resources.</td></tr><tr><th scope="row">Stale read snapshot</th><td>End the old read transaction and recompute the entire decision against a fresh snapshot. Waiting cannot make that snapshot current.</td></tr><tr><th scope="row">Rollback fails</th><td>Quarantine the connection, preserve both errors and let the pool replace it. Never return an unknown transaction state to the next borrower.</td></tr></tbody></table>
+<p>For explicit transactions, check that the connection returns to its expected idle state on success, exceptions, timeouts and cancellation. With a driver that continuously opens transactions, use its documented pool reset contract instead of blindly testing a boolean. Finish cleanup before sending the response. Keep slow network calls outside the writer section.</p>
+<p>Inject duplicate requests and cancellations at realistic concurrency. Require zero leaked write transactions, verify the final job set and compare writer-entry wait percentiles with the pre-change baseline. If the duplicate policy changes business outcomes, revert that policy while retaining unconditional cleanup. Tune busy waits only after measuring ordinary writer hold times against the request deadline.</p></section>
+<section id="faq"><div class="kicker">05 / FAQ</div><h2>Common questions</h2><details><summary>Why can reads succeed during this incident?</summary><p>WAL lets B read the previous committed snapshot while A holds the writer slot. A successful read does not establish that another write can begin.</p></details><details><summary>Should every insert use OR ROLLBACK?</summary><p>That can roll back unrelated earlier work owned by a caller. Establish the transaction boundary first and make the owner responsible for failure handling.</p></details><details><summary>Can a Python connection context manager miss this error?</summary><p>Yes. If code catches the exception inside the context and exits normally, the manager can commit earlier successful work in an open transaction. Let unexpected errors escape the block or roll back explicitly.</p></details></section>
+<section id="sources"><div class="kicker">06 / References</div><h2>Primary documentation</h2><ul><li><a href="https://www.sqlite.org/lang_conflict.html">SQLite conflict resolution rules</a></li><li><a href="https://www.sqlite.org/lang_transaction.html">Transaction boundaries and writer entry</a></li><li><a href="https://www.sqlite.org/c3ref/busy_timeout.html">SQLite busy timeout semantics</a></li><li><a href="https://www.sqlite.org/lang_upsert.html">UPSERT conflict targets</a></li><li><a href="https://docs.python.org/3.12/library/sqlite3.html#transaction-control">Python sqlite3 transaction control</a></li></ul></section>
+</div></div></article></main>
+<footer><div class="wrap"><div class="kicker">StackCheck / Resources</div><h2>Tools and Gumroad kits</h2><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-c">Browse StackCheck tools <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-c">Agent memory kit <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-c">Payment ledger kit <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-c">ShortVideo export kit <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-c">ShortForge video QA CLI <span aria-hidden="true">↗</span></a></div><a class="back" href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    clearTimeout(timer);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2200);
+  });
+}</script>
+</body>
+</html>

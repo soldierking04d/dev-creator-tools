@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a one-byte JSON edit writes 35 SQLite WAL frames</title>
+<meta name="description" content="Measure how a wider counter shifts a 128 KiB JSON body across overflow pages. Compare three isolated WAL updates before changing checkpoint policy.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-a.html">
+<style>:root{color-scheme:dark;--bg:#0e1725;--panel:#142133;--line:#2b3b50;--fg:#f1f5fc;--muted:#a6b8cd;--mint:#62e4ca;--amber:#ffc284;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:#c7d4e4;font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;overflow-wrap:anywhere}
+.wrap{width:min(1120px,90%);margin:auto}
+a{color:#90cbff;text-underline-offset:4px}
+a:hover{color:var(--mint)}
+:focus-visible{outline:3px solid var(--amber);outline-offset:3px}
+.skip{position:absolute;left:5%;top:-5rem;background:var(--bg);padding:10px;z-index:2}
+.skip:focus{top:8px}
+header{background:#0b1420;border-bottom:1px solid var(--line)}
+.mast,.brand,.hero,.plate-head,.bar,.step,figcaption,button,.links{display:flex;align-items:center}
+.mast{min-height:74px;justify-content:space-between;gap:12px}
+.mast>span,.kicker,.plate,.tested,figcaption,.result,.back{font:13px/1.5 var(--mono)}
+.mast>span{color:var(--muted)}
+.brand{font-weight:700;letter-spacing:-.035em;font-size:19px;color:var(--fg);gap:11px}
+.brand svg,.kicker,button,.plate strong,.links span{color:var(--mint)}
+em{font-style:normal;color:#748aa4;margin:0 6px}
+.hero{padding:66px 0 56px;gap:6%;justify-content:space-between;border-bottom:1px solid var(--line)}
+.hero>div:first-child{max-width:720px}
+.kicker,.result b,.tested b{font-weight:650;text-transform:uppercase;letter-spacing:.105em;font-size:12px}
+h1,h2,strong,b,th,summary{color:var(--fg)}
+h1,h2{line-height:1.13;letter-spacing:-.036em;text-wrap:balance}
+h1{font-size:clamp(38px,4.2vw,58px);margin:17px 0 20px}
+h2{font-size:clamp(27px,3vw,35px);margin:11px 0 22px}
+.hero p{font-size:20px;line-height:1.55;color:#afc2d9;margin:0;max-width:62ch}
+.plate{flex:0 0 338px;border:1px solid #34495e;border-radius:14px;padding:21px 22px;background:linear-gradient(125deg,#172a3e,#111e2f);box-shadow:0 12px 30px #070f1c33}
+.plate-head{justify-content:space-between;color:var(--fg);font-weight:600;padding-bottom:15px;border-bottom:1px solid #35485b;gap:6px}
+.plate small,.step span{color:var(--muted);font-weight:400;font-size:12px}
+.bar,.step{gap:12px;margin-top:17px}
+.plate .warn,.bar.high strong{color:var(--amber)}
+.step strong{margin-left:auto}
+.bar span{flex:0 0 80px}
+.bar i{flex:1;height:10px;border-radius:2px;background:linear-gradient(to right,var(--mint) 2.857%,#2a3e53 2.857%)}
+.bar.high i{background:var(--amber)}
+.bar strong{min-width:20px;text-align:right}
+.grid{display:grid;grid-template-columns:212px minmax(0,780px);gap:7%;align-items:start;padding:48px 0 0}
+aside{position:sticky;top:32px}
+nav a{display:block;text-decoration:none;font-size:15px;color:#c3d0e1;padding:7px 0}
+nav .kicker{margin-bottom:12px}
+nav span{font:12px var(--mono);color:#8fa6c0;margin-right:13px}
+.tested{border-top:1px solid var(--line);padding:20px 0;margin-top:18px;color:var(--muted);line-height:1.9}
+.tested b,.result b{display:block;color:var(--mint);margin-bottom:7px}
+section{padding:0 0 42px;scroll-margin-top:25px}
+section+section{border-top:1px solid var(--line);padding-top:41px}
+p{margin:0 0 18px}
+section>:last-child{margin-bottom:0}
+.lab{background:#09121f;border:1px solid #32455b;border-radius:12px;margin:26px 0;overflow:hidden}
+figcaption{background:#182638;justify-content:space-between;padding:10px 15px 10px 20px;border-bottom:1px solid var(--line);gap:10px}
+figcaption b{margin-right:16px;color:var(--mint)}
+button{font-weight:600;line-height:1.2;font-family:inherit;font-size:13px;border:1px solid #436070;background:#122232;cursor:pointer;gap:6px;padding:9px 12px;border-radius:7px;min-height:38px;flex-shrink:0}
+button:hover{background:#21404a}
+pre{margin:0;padding:22px;overflow:auto;tab-size:4;line-height:1.55}
+pre:focus-visible{outline-offset:-3px}
+code,samp{font:14px/1.6 var(--mono);color:#dae8f9;display:block}
+.result{border-top:1px solid var(--line);background:#10232d;padding:17px 21px}
+samp{white-space:pre-wrap;color:#bfe7e2}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.55;margin:22px 0}
+td,th{padding:15px;text-align:left;vertical-align:top;border-bottom:1px solid var(--line)}
+th:first-child{width:31%}
+thead{background:var(--panel)}
+details{border-top:1px solid var(--line)}
+summary{font-weight:600;padding:16px 0;cursor:pointer}
+summary::marker{color:var(--mint)}
+ul{padding-left:20px}
+li{margin-bottom:9px}
+footer{background:#0b1420;border-top:1px solid var(--line);padding:40px 0}
+footer h2{font-size:26px}
+.links{flex-wrap:wrap;gap:10px;margin-bottom:24px}
+.links a{font-size:14px;background:var(--panel);border:1px solid var(--line);padding:9px 12px;border-radius:7px;text-decoration:none;color:var(--fg)}
+.links a:hover{border-color:var(--mint)}
+.back{color:var(--muted)}
+@media(max-width:950px){
+.hero{align-items:start;flex-direction:column;gap:27px;padding:40px 0}
+.plate{flex:auto;width:min(100%,440px)}
+.grid{display:block;padding-top:28px}
+aside{position:static;margin-bottom:28px}
+nav{display:flex;flex-wrap:wrap;column-gap:18px}
+nav .kicker{width:100%;margin-bottom:3px}
+.tested{font-size:12px;line-height:1.55;padding:12px 0 0}
+.tested b{display:block;margin-right:12px}
+
+}
+@media(max-width:600px){
+body{font-size:16px}.mast{min-height:63px}.mast>span{font-size:0}.mast>span em{display:none}.mast>span:after{content:"SQLite WAL";font-size:12px}
+.brand{font-size:17px;gap:7px}.brand svg{width:25px}.hero p{font-size:18px}
+h1{font-size:clamp(33px,8.7vw,42px)}.plate{padding:17px 15px;font-size:12px}
+.plate small{font-size:11px}.step{gap:8px}.grid{padding-top:22px}
+nav{display:grid;grid-template-columns:1fr 1fr;gap:0 8px}nav .kicker{grid-column:1/-1}
+nav span{margin-right:6px}nav a{font-size:14px}.tested b,figcaption b{display:block}
+figcaption{padding:10px 12px;font-size:12px}button{min-height:44px}
+pre,.result{padding:15px}code,samp{font-size:13px}td,th{padding:12px 7px;font-size:14px}
+.links{align-items:stretch;flex-direction:column}.links span{float:right}
+}</style>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why a one-byte JSON edit writes 35 SQLite WAL frames", "description": "Measure how a wider counter shifts a 128 KiB JSON body across overflow pages. Compare three isolated WAL updates before changing checkpoint policy.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-a.html", "inLanguage": "en", "articleSection": "Write amplification", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Will a larger automatic checkpoint threshold reduce these 35 frames?", "acceptedAnswer": {"@type": "Answer", "text": "It changes when SQLite attempts checkpoint work. The update still has to log its changed pages. Measure the update and checkpoint costs separately."}}, {"@type": "Question", "name": "Does every one-byte increase rewrite the whole record?", "acceptedAnswer": {"@type": "Answer", "text": "No. The position of the edit, the trailing byte pattern, page boundaries and storage layout all matter. The 35-frame result belongs to this fixture."}}, {"@type": "Question", "name": "Can I compare two passive checkpoint counts on a busy service?", "acceptedAnswer": {"@type": "Answer", "text": "A checkpoint changes state, and WAL reuse can reset the frame count. Concurrent commits also mix operations. Use an isolated replay for per-operation attribution."}}]}</script>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap mast"><div class="brand"><svg width="30" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 16 2l14 7-14 7z" fill="currentColor" fill-opacity=".16"></path><path d="m2 15 14 7 14-7M2 21l14 7 14-7"></path></svg>StackCheck</div><span>Engineering guides <em>/</em> SQLite <em>/</em> 03A</span></div></header>
+<main class="wrap" id="guide"><article>
+<div class="hero"><div><div class="kicker">SQLite WAL <em>/</em> Write amplification</div><h1>Why a one-byte JSON edit writes 35 SQLite WAL frames</h1><p>The queue slows down when a view counter gains a digit. Look at the bytes that move after the counter. A one-byte increase can change almost every page of a large record.</p></div>
+<div class="plate"><div class="plate-head">WAL frames per update <small>4 KiB pages</small></div>
+<div class="bar"><span>8 → 9</span><i></i><strong>1</strong></div><div class="bar high"><span>9 → 10</span><i></i><strong>35</strong></div><div class="bar"><span>Split</span><i></i><strong>1</strong></div></div></div>
+<div class="grid"><aside><nav aria-label="On this page"><div class="kicker">On this page</div><a href="#s1"><span>01</span>Mechanism</a><a href="#s2"><span>02</span>Byte probe</a><a href="#s3"><span>03</span>Frame test</a><a href="#s4"><span>04</span>Rollout</a><a href="#faq"><span>05</span>FAQ</a><a href="#sources"><span>06</span>References</a></nav>
+<div class="tested"><b>Tested locally</b>Python 3.12.14<br>SQLite library 3.53.4<br>SQLite CLI 3.54.0</div></aside>
+<div class="content"><section id="s1"><div class="kicker">01 / Mechanism</div><h2>Follow the bytes after the counter</h2><p>Suppose a document service stores a view count before a large text field. A dashboard reports stable updates per second, yet the WAL grows in bursts. Start with a single operation on a disposable copy. Compare frames per committed change while holding the key, page size and number of transactions constant.</p>
+<p>SQLite stores part of a large table record on a B-tree leaf and spills the rest onto overflow pages. A WAL frame carries a complete database page. In compact JSON, replacing 8 with 9 preserves the body’s position. Replacing 9 with 10 moves the following text one byte to the right. A repeating sequence of different characters makes that displacement visible across the record.</p>
+<p>With 4,096-byte pages a frame costs 4,120 bytes including its 24-byte header. The 35 frames in this trial represent <strong>144,200 bytes of frame data</strong>, plus a 32-byte header for a fresh WAL. This calculation excludes filesystem writes, later checkpoint work and replica compression. Frame count alone cannot predict request latency.</p></section><section id="s2"><div class="kicker">02 / Byte probe</div><h2>Check the serialization boundary</h2><p>Run this read-only query in a fresh SQLite shell with JSON functions and UTF-8 encoding. It builds two compact documents containing 131,072 ASCII characters. The columns give the starting count, original bytes, replacement bytes and displacement of the first body marker. Casting to a blob measures bytes, while the marker positions count characters. They coincide for this ASCII fixture.</p><figure class="lab"><figcaption><span><b>SQLite CLI</b>Measure the shift</span><button type="button" data-copy="a-sql" aria-label="Copy Measure the shift"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"></rect><path d="M4 13H3V3h10v1"></path></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0" aria-label="Measure the shift"><code id="a-sql" class="language-sql">WITH payload(body) AS (
+  SELECT replace(hex(zeroblob(65536)), '00', 'ab')
+), samples(n) AS (VALUES(8), (9)), docs AS (
+  SELECT n, json_object('n', n, 'body', body) AS old_doc
+  FROM samples CROSS JOIN payload
+)
+SELECT n, length(CAST(old_doc AS BLOB)) AS before_bytes,
+       length(CAST(json_set(old_doc, '$.n', n+1) AS BLOB)) AS after_bytes,
+       instr(json_set(old_doc, '$.n', n+1), 'abab')
+         - instr(old_doc, 'abab') AS shift
+FROM docs ORDER BY n;</code></pre>
+<div class="result"><b>Observed output</b><samp>8|131089|131089|0
+9|131089|131090|1</samp></div></figure><p>Only the second row has a shift of one. For a real workload, repeat the comparison with your actual serializer. A formatter that changes whitespace or sorts keys can move the body even when the number keeps the same width. A field at the end of the document can give a different result.</p></section><section id="s3"><div class="kicker">03 / Frame test</div><h2>Measure one transaction per fresh database</h2><p>Run as a Python script with assertions enabled, SQLite JSON support and a local writable temporary directory. Each trial seeds the same 128 KiB body. The split case keeps the authoritative count in a small table and leaves a null placeholder in the document. No other connection touches these databases.</p>
+<p>The setup checkpoint removes schema and seed frames. The final passive checkpoint returns a status, log frames and checkpointed frames. It also performs work. This experiment reads the second value while the connection is still open. <strong>Keep the checkpoint settings and truncation inside the lab.</strong></p><figure class="lab"><figcaption><span><b>Python 3.12</b>Count WAL frames</span><button type="button" data-copy="a-py" aria-label="Copy Count WAL frames"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="2"></rect><path d="M4 13H3V3h10v1"></path></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre tabindex="0" aria-label="Count WAL frames"><code id="a-py" class="language-python">import sqlite3
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from contextlib import closing
+
+def trial(path, old, split):
+    with closing(sqlite3.connect(path, isolation_level=None)) as db:
+        db.execute("PRAGMA page_size=4096")
+        mode = db.execute("PRAGMA journal_mode=WAL").fetchone()
+        assert mode == ("wal",)
+        db.execute("PRAGMA wal_autocheckpoint=0")
+        db.execute("CREATE TABLE item(id INTEGER PRIMARY KEY, doc TEXT)")
+        db.execute("CREATE TABLE hot(id INTEGER PRIMARY KEY, n INTEGER)")
+        db.execute("INSERT INTO hot VALUES(1, ?)", (old,))
+        body = "0123456789abcdef" * 8192
+        db.execute("""INSERT INTO item VALUES(1,
+                    json_object('n', ?, 'body', ?))""",
+                   (None if split else old, body))
+        zero = db.execute("PRAGMA wal_checkpoint(TRUNCATE)").fetchone()
+        assert zero == (0, 0, 0)
+        if split:
+            db.execute("UPDATE hot SET n=n+1 WHERE id=1")
+            check = "SELECT n FROM hot WHERE id=1"
+        else:
+            db.execute("UPDATE item SET doc=json_set(doc,'$.n',?) WHERE id=1",
+                       (old + 1,))
+            check = "SELECT json_extract(doc,'$.n') FROM item WHERE id=1"
+        assert db.execute(check).fetchone()[0] == old + 1
+        busy, frames, done = db.execute("PRAGMA wal_checkpoint(PASSIVE)").fetchone()
+        assert busy == 0 and frames == done and frames &gt; 0
+        return frames
+
+with TemporaryDirectory() as folder:
+    counts = [trial(Path(folder) / name, n, split) for name, n, split in
+              [("same.db", 8, False), ("grow.db", 9, False), ("hot.db", 9, True)]]
+    print("same-width, wider, split:", *counts)
+    assert counts[1] &gt; counts[2]</code></pre>
+<div class="result"><b>Observed output</b><samp>same-width, wider, split: 1 35 1</samp></div></figure><p>Here the two document edits have the same row count, and only the wider edit creates a large frame burst. The third trial keeps that same numeric transition but moves it out of the large record. Frame totals vary with data, page layout and SQLite version. The experiment tests the direction of the effect. It does not assign every extra frame to a particular overflow page.</p></section><section id="s4"><div class="kicker">04 / Rollout</div><h2>Choose a fix from the measured pattern</h2><table><thead><tr><th scope="col">Observation</th><th scope="col">Next check</th></tr></thead><tbody><tr><th scope="row">Both edits are expensive</th><td>Compare serialized bytes and inspect update triggers, expression indexes and other tables touched by the write. Replay with each side effect isolated on a copy.</td></tr><tr><th scope="row">Only wider edits spike</th><td>Test a narrow row keyed by document ID for hot metadata. Measure read cost for the extra join and include threshold crossings such as 99 to 100.</td></tr><tr><th scope="row">Few frames, slow commits</th><td>Break latency into writer admission, statement time and commit. Correlate stalls with storage sync and checkpoint activity before changing the schema.</td></tr><tr><th scope="row">Large file, low frame count</th><td>Check reuse and reader age. Allocated WAL length can stay high after checkpointing. Avoid treating file length as a cumulative counter.</td></tr></tbody></table>
+<p>For a migration, create the side table first. Make updates to both representations atomic in the same database, backfill in bounded transactions without overwriting newer counters, and compare values at the same snapshot. Keep reads on the old path until differences reach zero. Dual writing still pays the original cost.</p>
+<p>Switch reads, then retire writes to the old field on a small cohort. Compare frames per operation and p95 writer wait at equal load, alongside read latency and mismatches. Stop on any divergence. After the old field stops receiving updates, rebuild it from the authoritative counter before rolling readers back. Never switch them to a stale value.</p></section>
+<section id="faq"><div class="kicker">05 / FAQ</div><h2>Common questions</h2><details><summary>Will a larger automatic checkpoint threshold reduce these 35 frames?</summary><p>It changes when SQLite attempts checkpoint work. The update still has to log its changed pages. Measure the update and checkpoint costs separately.</p></details><details><summary>Does every one-byte increase rewrite the whole record?</summary><p>No. The position of the edit, the trailing byte pattern, page boundaries and storage layout all matter. The 35-frame result belongs to this fixture.</p></details><details><summary>Can I compare two passive checkpoint counts on a busy service?</summary><p>A checkpoint changes state, and WAL reuse can reset the frame count. Concurrent commits also mix operations. Use an isolated replay for per-operation attribution.</p></details></section>
+<section id="sources"><div class="kicker">06 / References</div><h2>Primary documentation</h2><ul><li><a href="https://www.sqlite.org/fileformat.html">SQLite file format · overflow and WAL frames</a></li><li><a href="https://www.sqlite.org/json1.html#jins">SQLite JSON functions · json_set</a></li><li><a href="https://www.sqlite.org/pragma.html#pragma_wal_checkpoint">Checkpoint result columns</a></li><li><a href="https://www.sqlite.org/wal.html">WAL performance and reuse</a></li></ul></section>
+</div></div></article></main>
+<footer><div class="wrap"><div class="kicker">StackCheck / Resources</div><h2>Tools and Gumroad kits</h2><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-a">Browse StackCheck tools <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-a">Agent memory kit <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-a">Payment ledger kit <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-a">ShortVideo export kit <span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=sqlite_wal_production_p03&amp;utm_content=sqlite-wal-production-p03-a">ShortForge video QA CLI <span aria-hidden="true">↗</span></a></div><a class="back" href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    clearTimeout(timer);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+    timer = setTimeout(() => { label.textContent = 'Copy'; }, 2200);
+  });
+}</script>
+</body>
+</html>
