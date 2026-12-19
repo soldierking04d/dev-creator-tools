@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fix BuildKit cache collisions in GitHub Actions</title>
+<meta name="description" content="Reproduce a GitHub Actions cache scope collision between two images, separate the exporters and measure whether warm builds recover their transfer cost.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-b.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Fix BuildKit cache collisions in GitHub Actions", "description": "Reproduce a GitHub Actions cache scope collision between two images, separate the exporters and measure whether warm builds recover their transfer cost.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-b.html", "inLanguage": "en", "articleSection": "GitHub Actions CI FinOps", "proficiencyLevel": "Expert", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "keywords": ["GitHub Actions", "CI FinOps", "Layer caching"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Will running the two jobs in sequence fix the collision?", "acceptedAnswer": {"@type": "Answer", "text": "Serial execution makes the last writer predictable. Both builds still write the same destination until their scopes differ."}}, {"@type": "Question", "name": "Does a separate scope grant access across branches?", "acceptedAnswer": {"@type": "Answer", "text": "No. GitHub still enforces cache visibility and write restrictions. Check the event and ref used for the comparison."}}, {"@type": "Question", "name": "Should every build use max mode?", "acceptedAnswer": {"@type": "Answer", "text": "Only when reuse of intermediate layers pays for the added transfer and storage. Compare otherwise identical builds under both modes."}}]}</script>
+<style>
+:root{color-scheme:dark;--bg:#0d151f;--line:#2a394b;--muted:#a2b3c7;--soft:#c4d0de;--ink:#f4f8ff;--accent:#6de1c1;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:26px}
+body{margin:0;background:var(--bg);color:var(--soft);font:17px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:.25em;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffd58a;outline-offset:4px}
+.wrap{width:min(1152px,90%);margin:auto}
+.skip{position:absolute;top:-100px;background:#152235;padding:8px}
+.skip:focus{top:8px;left:8px;z-index:3}
+header{border-bottom:1px solid var(--line)}
+.top,.brand,.switcher,figcaption,button,.bar,.foot{display:flex;align-items:center}
+.top,.foot,figcaption{justify-content:space-between;gap:16px}
+.top{min-height:76px}
+.brand{gap:11px;font-weight:750;color:var(--ink);letter-spacing:-.04em;font-size:21px;text-decoration:none}
+.brand svg{color:var(--accent)}
+.switcher{gap:24px}
+.switcher a{padding:24px 0 21px;border-bottom:3px solid transparent;color:var(--muted);text-decoration:none;font-size:14px;font-weight:550}
+.switcher [aria-current],.switcher a:hover{border-color:var(--accent);color:var(--ink)}
+.hero{display:grid;grid-template-columns:1fr 305px;gap:7%;align-items:center;padding:65px 0 55px;border-bottom:1px solid var(--line)}
+.eyebrow,.small,.stamp,figcaption,.bar,.toc a:before{font:600 12px/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.eyebrow{color:var(--accent);display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.eyebrow:before{content:"";background:var(--accent);width:22px;height:2px}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(36px,4.6vw,60px);line-height:1.08;letter-spacing:-.051em;margin:18px 0 22px;text-wrap:balance}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.55;margin:0;max-width:64ch}
+figure{margin:0}
+.plot{background:linear-gradient(135deg,#19293a,#121e2c);border:1px solid #34475c;border-radius:14px;padding:24px}
+.plot strong{display:block;font-size:40px;line-height:1.15;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.unit{font-size:15px;color:var(--muted);margin:3px 0 22px}
+.bar{gap:10px;letter-spacing:0;text-transform:none;margin:12px 0;font-size:13px}
+.bar span{width:64px}
+.track{flex:1;height:9px;border-radius:2px;background:#26374a}
+.track i{display:block;height:100%;border-radius:2px;background:#8da6c5}
+.bar+.bar i{background:var(--accent)}
+.plot figcaption{font:12px/1.5 system-ui;color:#b4c4d6;letter-spacing:0;text-transform:none;border-top:1px solid #34475c;padding-top:14px;margin-top:20px}
+.layout{display:grid;grid-template-columns:235px minmax(0,775px);gap:7%;align-items:start;padding:48px 0 85px}
+.toc{position:sticky;top:32px}
+.small,.stamp{color:var(--muted)}
+.toc a{display:flex;align-items:baseline;gap:12px;font-size:14px;line-height:1.5;color:var(--soft);padding:9px 0;text-decoration:none}
+.toc a:before{content:attr(data-index);color:var(--accent);font-size:11px}
+.toc .small{margin-bottom:12px}
+.toc a:hover{color:var(--accent)}
+section{padding:38px 0 22px;border-top:1px solid var(--line)}
+section:first-child{padding-top:0;border:0}
+h2{font-size:clamp(26px,2.5vw,34px);line-height:1.22;letter-spacing:-.035em;margin:0 0 20px;text-wrap:balance}
+p{margin:0 0 20px}
+li{padding-left:6px;margin:0 0 14px}
+ol,ul{padding-left:23px}
+li::marker{color:var(--accent);font-weight:650}
+code{font: .9em/1.6 var(--mono);color:#b7e6ff;background:#1b2b3d;padding:2px 5px;border-radius:4px}
+.note{border-left:3px solid var(--accent);padding:16px 22px;background:#11272c;font-size:16px;margin:24px 0 12px}
+.note strong{display:block;color:var(--accent);margin-bottom:4px}
+.scroll,.snippet{margin:26px 0;overflow:auto;border-radius:10px;border:1px solid #324256}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.55}
+th,td{padding:14px 16px;vertical-align:top}
+td{border-top:1px solid var(--line)}
+td:first-child{color:#e5edf7;font-weight:550}
+th,figcaption{background:#192738}
+.snippet{background:#090f18}
+.snippet figcaption{padding:10px 14px 10px 20px;color:#d1dfec;letter-spacing:.05em}
+figcaption b{color:var(--accent);margin:0 5px}
+button{font:600 13px system-ui;color:var(--ink);gap:7px;background:#24364a;cursor:pointer;padding:7px 11px;border:1px solid #43576d;border-radius:6px}
+button:hover,button.done{border-color:var(--accent);color:var(--accent)}
+pre{overflow:auto;margin:0;padding:20px;tab-size:4}
+pre code{font:14px/1.7 var(--mono);padding:0;background:none;color:#d1e6f7;white-space:pre}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border:0}
+summary{padding:15px 0;font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+.products{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.products a{padding:14px;border:1px solid var(--line);border-radius:8px;display:flex;justify-content:space-between;gap:8px;text-decoration:none;font-size:15px;color:#d7e3ef}
+.products a:hover{border-color:var(--accent)}
+.products a:first-child{grid-column:1/-1;background:var(--accent);color:#0b2024;font-weight:700}
+.foot{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr);gap:28px}.toc{position:static;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.toc .small{grid-column:1/-1}.hero{gap:5%;grid-template-columns:1fr 265px}.plot{padding:18px}.wrap{max-width:790px}}
+@media(max-width:740px){.hero{grid-template-columns:minmax(0,1fr);padding:36px 0 28px;gap:26px}.top{flex-wrap:wrap;gap:6px;padding-top:15px}.switcher{width:100%;gap:8px;justify-content:space-between}.switcher a{font-size:12px;padding:8px 0 11px}.plot strong{font-size:32px}.plot{max-width:460px}.layout{padding:28px 0 40px}.toc,.products{grid-template-columns:minmax(0,1fr)}.toc a{padding:5px 0}.snippet figcaption{font-size:11px;padding:9px 10px}body{font-size:16px}th,td{padding:10px 8px;font-size:14px;overflow-wrap:normal}pre{padding:15px}pre code{font-size:13px}.stamp{font-size:10px}.eyebrow{font-size:11px}button{min-height:40px}.foot{align-items:baseline}}
+@media print{body{background:white;color:black}.toc,.switcher,button,.products,.skip{display:none}*{color:black!important;background:white!important}.hero,.layout{display:block}pre,pre code{white-space:pre-wrap}.plot{display:none}details>*{display:block}}
+.plot figcaption{background:transparent}
+.bar{display:grid;grid-template-columns:62px minmax(0,1fr) 5ch;text-align:right}
+.bar span{text-align:left}
+.wide .bar{grid-template-columns:58px minmax(0,1fr) 9ch}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to article</a>
+<header><div class="top wrap"><a class="brand" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-b_brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 16 2l14 7-14 7zM2 16l14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck</a><nav class="switcher" aria-label="Guides in this series"><a href="github-actions-ci-finops-p02-a.html">Matrix sizing</a><a href="github-actions-ci-finops-p02-b.html" aria-current="page">Layer caching</a><a href="github-actions-ci-finops-p02-c.html">Pre-commit guards</a></nav></div></header>
+<main class="wrap" id="content"><article>
+<div class="hero"><div><div class="eyebrow">GitHub Actions &nbsp;/&nbsp; CI FinOps &nbsp;/&nbsp; 02B</div>
+<h1>Fix BuildKit cache collisions in GitHub Actions</h1><p class="lead">The API image builds quickly twice. Run the worker build in between and the API starts compiling again. The order of those three builds can pinpoint a shared cache scope.</p></div>
+<figure class="plot"><strong>100 s</strong><div class="unit">saved on the warm API build</div><div class="bar"><span>Cold</span><div class="track"><i style="width:100.000000%"></i></div>150</div><div class="bar"><span>Warm</span><div class="track"><i style="width:33.333333%"></i></div>50</div><figcaption>Example API build duration · seconds</figcaption></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><div class="small">On this page</div><a href="#replay" data-index="01">Reproduce the alternating miss</a><a href="#scope" data-index="02">Give each exporter a stable owner</a><a href="#cost" data-index="03">Price the warm path in seconds</a><a href="#triage" data-index="04">Read the first missed vertex</a><a href="#faq" data-index="05">Frequently asked questions</a><a href="#references" data-index="06">Primary references</a><a href="#tools" data-index="07">Tools and downloads</a></nav>
+<div><section id="replay"><h2>Reproduce the alternating miss</h2><p>Start with two images built by separate Buildx invocations in the same repository and writable branch. Both export through the GitHub Actions cache backend. If you omit <code>scope</code>, Docker documents the default as <code>buildkit</code>. Each export to that scope can replace the previous cache. Different image tags do not give the exporters separate names.</p><ol><li><strong>Hold the inputs steady.</strong> Use the same commit, Dockerfile, target, platform, build arguments and pinned base image for each repeat of the API build. Use a fresh builder with the docker-container driver for every run. A persistent local builder can conceal a failed remote import.</li><li><strong>Run API twice.</strong> Let the first export finish. In the second plain progress log, find the cache import and the expensive dependency or compile vertex. Record whether that exact vertex is marked <code>CACHED</code>. A successful import alone proves little about reuse.</li><li><strong>Interleave the worker.</strong> Finish a worker export, then repeat the unchanged API build. Repeat in reverse order. If only the most recent image stays warm, record the resolved import and export scopes for both images.</li></ol><aside class="note"><strong>Control the experiment</strong>Run these trials sequentially in an isolated test context. Keep branch visibility and write permissions constant. A denied export or a change of branch can look exactly like replacement.</aside></section>
+<section id="scope"><h2>Give each exporter a stable owner</h2><p>Copy the effective settings from the build steps into the inventory below. Use <code>buildkit</code> for an omitted scope. Each row represents one independently exported image and platform. The Node.js example checks one import and one export per row. It also flags an accidental mismatch between them.</p><figure class="snippet"><figcaption><span>Node <b>/</b> Audit and generate scope values</span><button type="button" aria-controls="b1" aria-live="polite"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="b1" class="language-node">const builds = [
+  {image: &quot;api&quot;, platform: &quot;linux-amd64&quot;, from: &quot;buildkit&quot;, to: &quot;buildkit&quot;},
+  {image: &quot;worker&quot;, platform: &quot;linux-amd64&quot;, from: &quot;buildkit&quot;, to: &quot;buildkit&quot;}
+];
+
+function audit(rows) {
+  const owners = new Map();
+  const issues = [];
+  for (const {image, platform, from, to} of rows) {
+    const id = image + &quot;/&quot; + platform;
+    if (from !== to) issues.push(&quot;asymmetric &quot; + id);
+    if (owners.has(to) &amp;&amp; owners.get(to) !== id) {
+      issues.push(&quot;collision &quot; + to + &quot; &quot; + owners.get(to) + &quot; &quot; + id);
+    }
+    owners.set(to, id);
+  }
+  return issues;
+}
+
+console.log(audit(builds).join(&quot;\n&quot;));
+const fixed = builds.map(row =&gt; {
+  const scope = [row.image, row.platform, &quot;v1&quot;].join(&quot;-&quot;);
+  return {...row, from: scope, to: scope};
+});
+if (audit(fixed).length) throw Error(&quot;scope plan failed&quot;);
+for (const row of fixed) {
+  console.log(row.image, &quot;cache-from&quot;, &quot;type=gha,scope=&quot; + row.from);
+  console.log(row.image, &quot;cache-to&quot;, &quot;type=gha,scope=&quot; + row.to + &quot;,mode=max&quot;);
+}</code></pre></figure><p>The first line reports <code>collision buildkit api/linux-amd64 worker/linux-amd64</code>. The next four lines give the image, action input name and input value. In the existing Docker build-push action, put the third field into the corresponding input under <code>with</code>. Keep the builder setup and image tags unchanged for this trial.</p><div class="scroll"><table><thead><tr><th scope="col">Build topology</th><th scope="col">Ownership rule</th></tr></thead><tbody><tr><td>One multi-platform build exporting once</td><td>Use one stable scope for that image and target. The exporter owns the whole result.</td></tr><tr><td>Separate platform jobs exporting independently</td><td>Use a stable platform suffix per writer. Normalize platform names consistently on import and export.</td></tr><tr><td>Several targets from one Dockerfile</td><td>Include the target if each build writes independently. Check the generated names for collisions before rollout.</td></tr></tbody></table></div><p>Keep the namespace stable across commits. A commit SHA in every scope stops the next revision from finding the previous export unless you explicitly import the old scope. Use a version suffix for deliberate migrations and let the new scope warm once. An intentional shared read-only seed needs a separate rule from the symmetric single-writer audit above.</p></section>
+<section id="cost"><h2>Price the warm path in seconds</h2><p>Repeat the interleaved sequence with the new scopes. Compare builds on fresh runners against a no-remote-cache control. Include the same image output work in both measurements. The example uses synthetic, non-overlapping intervals. If your log spans overlap, compare elapsed times around the entire build step instead of summing concurrent vertices.</p><figure class="snippet"><figcaption><span>SQL <b>/</b> Paired build costs in SQLite</span><button type="button" aria-controls="b2" aria-live="polite"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="b2" class="language-sql">WITH runs(image, cold_s, import_s, work_s, export_s) AS (
+  VALUES (&#x27;api&#x27;,    150,  8, 28, 14),
+         (&#x27;worker&#x27;,  62, 11, 30, 27)
+), costs AS (
+  SELECT image, cold_s, import_s + work_s + export_s AS warm_s
+  FROM runs
+)
+SELECT image, cold_s, warm_s, cold_s - warm_s AS saved_s,
+       CASE WHEN cold_s &gt; warm_s THEN &#x27;faster&#x27;
+            WHEN cold_s = warm_s THEN &#x27;even&#x27; ELSE &#x27;slower&#x27; END AS result
+FROM costs ORDER BY image;</code></pre></figure><p>The API takes 50 seconds warm versus 150 cold, saving 100 seconds. The worker takes 68 seconds warm versus 62 cold, losing six. Its compute falls to 30 seconds, but the import and export consume 38. At that compute time the transfer budget must stay below 32 seconds to win.</p><p>The generated inputs use <code>mode=max</code> to include intermediate stages. Compare <code>mode=min</code> for the worker if the final image layers cover most of its expensive work. Include the initial fill when evaluating short-lived branches. With a 40-second fill penalty and 100 seconds saved per subsequent API build, a single successful reuse covers the penalty.</p></section>
+<section id="triage"><h2>Read the first missed vertex</h2><div class="scroll"><table><thead><tr><th scope="col">Evidence after the split</th><th scope="col">What to inspect next</th></tr></thead><tbody><tr><td>First API repeat is already cold</td><td>Inspect exporter completion, branch access and eviction. Temporarily surface export errors during diagnosis.</td></tr><tr><td>Import succeeds, dependency layer rebuilds</td><td>Compare its parents and copied files. Check whether a broad source copy precedes dependency installation.</td></tr><tr><td>Compile layer reruns and downloads packages</td><td>Inspect cache mounts separately. The GHA backend does not preserve BuildKit cache mount contents by default.</td></tr><tr><td>Layer is cached, total time grows</td><td>Measure image output, remote transfers and queueing. Reduce exported layers or disable export for that target.</td></tr></tbody></table></div><p>Keep the split only when both orders preserve the expected expensive vertices and repeated end-to-end timings improve. If performance regresses, revert the cache inputs as a pair or disable remote caching for that image. Always run a cold build and the same image smoke tests before accepting the change. A build should remain correct after complete cache eviction.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Will running the two jobs in sequence fix the collision?</summary><p>Serial execution makes the last writer predictable. Both builds still write the same destination until their scopes differ.</p></details><details><summary>Does a separate scope grant access across branches?</summary><p>No. GitHub still enforces cache visibility and write restrictions. Check the event and ref used for the comparison.</p></details><details><summary>Should every build use max mode?</summary><p>Only when reuse of intermediate layers pays for the added transfer and storage. Compare otherwise identical builds under both modes.</p></details></section>
+<section id="references"><h2>Primary references</h2><ul><li><a href="https://docs.docker.com/build/cache/backends/gha/">Docker · GitHub Actions cache scopes and access</a></li><li><a href="https://docs.docker.com/build/cache/backends/">Docker · Export modes and intermediate layers</a></li><li><a href="https://docs.docker.com/build/ci/github-actions/cache/">Docker · GitHub Actions cache mounts and write restrictions</a></li></ul></section>
+<section id="tools"><h2>Tools and downloads</h2><p>Explore the free browser tools or browse the four separate kits on Gumroad. All examples above run independently of these products.</p><div class="products"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-b_tools">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-b_mskxvc">Payment ledger &amp; billing kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-b_wahvap">CLAUDE.md &amp; agent memory kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-b_ayazln">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-b_xrsiz">FFmpeg export &amp; pacing kit<span aria-hidden="true">↗</span></a></div></section>
+</div></div></article></main>
+<footer class="wrap foot"><span class="stamp">StackCheck &nbsp;/&nbsp; Engineering guides</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const button of document.querySelectorAll('button[aria-controls]')) {
+  const label = button.querySelector('span');
+  const code = document.getElementById(button.getAttribute('aria-controls'));
+  let timer;
+  button.addEventListener('click', async () => {
+    clearTimeout(timer);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+    button.classList.toggle('done', copied);
+    timer = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.classList.remove('done');
+    }, 2200);
+  });
+}
+</script>
+</body></html>

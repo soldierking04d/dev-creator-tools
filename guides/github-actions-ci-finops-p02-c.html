@@ -1,0 +1,229 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catch oversized Git commits before the hooks slow down</title>
+<meta name="description" content="Build a pre-commit guard that reads staged Git objects, limits changed paths and bytes, and handles partial staging, unusual filenames and first commits.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-c.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Catch oversized Git commits before the hooks slow down", "description": "Build a pre-commit guard that reads staged Git objects, limits changed paths and bytes, and handles partial staging, unusual filenames and first commits.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-c.html", "inLanguage": "en", "articleSection": "GitHub Actions CI FinOps", "proficiencyLevel": "Expert", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "keywords": ["GitHub Actions", "CI FinOps", "Pre-commit guards"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-c.html#faq", "mainEntity": [{"@type": "Question", "name": "Why can a one-line edit exceed the budget?", "acceptedAnswer": {"@type": "Answer", "text": "The guard prices the full file a downstream tool will read. A one-line change in a 3 MiB file still produces a 3 MiB input."}}, {"@type": "Question", "name": "Does the guard limit the size of the Git push?", "acceptedAnswer": {"@type": "Answer", "text": "No. Git can compress objects and transfer deltas. This policy counts uncompressed destination bytes per path for local processing."}}, {"@type": "Question", "name": "Can a rename trigger the guard twice?", "acceptedAnswer": {"@type": "Answer", "text": "It uses two path slots because rename detection is disabled. Only the destination contributes bytes. A large move may therefore hit the path limit before the byte limit."}}]}</script>
+<style>
+:root{color-scheme:dark;--bg:#0d151f;--line:#2a394b;--muted:#a2b3c7;--soft:#c4d0de;--ink:#f4f8ff;--accent:#6de1c1;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:26px}
+body{margin:0;background:var(--bg);color:var(--soft);font:17px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:.25em;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffd58a;outline-offset:4px}
+.wrap{width:min(1152px,90%);margin:auto}
+.skip{position:absolute;top:-100px;background:#152235;padding:8px}
+.skip:focus{top:8px;left:8px;z-index:3}
+header{border-bottom:1px solid var(--line)}
+.top,.brand,.switcher,figcaption,button,.bar,.foot{display:flex;align-items:center}
+.top,.foot,figcaption{justify-content:space-between;gap:16px}
+.top{min-height:76px}
+.brand{gap:11px;font-weight:750;color:var(--ink);letter-spacing:-.04em;font-size:21px;text-decoration:none}
+.brand svg{color:var(--accent)}
+.switcher{gap:24px}
+.switcher a{padding:24px 0 21px;border-bottom:3px solid transparent;color:var(--muted);text-decoration:none;font-size:14px;font-weight:550}
+.switcher [aria-current],.switcher a:hover{border-color:var(--accent);color:var(--ink)}
+.hero{display:grid;grid-template-columns:1fr 305px;gap:7%;align-items:center;padding:65px 0 55px;border-bottom:1px solid var(--line)}
+.eyebrow,.small,.stamp,figcaption,.bar,.toc a:before{font:600 12px/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.eyebrow{color:var(--accent);display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.eyebrow:before{content:"";background:var(--accent);width:22px;height:2px}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(36px,4.6vw,60px);line-height:1.08;letter-spacing:-.051em;margin:18px 0 22px;text-wrap:balance}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.55;margin:0;max-width:64ch}
+figure{margin:0}
+.plot{background:linear-gradient(135deg,#19293a,#121e2c);border:1px solid #34475c;border-radius:14px;padding:24px}
+.plot strong{display:block;font-size:40px;line-height:1.15;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.unit{font-size:15px;color:var(--muted);margin:3px 0 22px}
+.bar{gap:10px;letter-spacing:0;text-transform:none;margin:12px 0;font-size:13px}
+.bar span{width:64px}
+.track{flex:1;height:9px;border-radius:2px;background:#26374a}
+.track i{display:block;height:100%;border-radius:2px;background:#8da6c5}
+.bar+.bar i{background:var(--accent)}
+.plot figcaption{font:12px/1.5 system-ui;color:#b4c4d6;letter-spacing:0;text-transform:none;border-top:1px solid #34475c;padding-top:14px;margin-top:20px}
+.layout{display:grid;grid-template-columns:235px minmax(0,775px);gap:7%;align-items:start;padding:48px 0 85px}
+.toc{position:sticky;top:32px}
+.small,.stamp{color:var(--muted)}
+.toc a{display:flex;align-items:baseline;gap:12px;font-size:14px;line-height:1.5;color:var(--soft);padding:9px 0;text-decoration:none}
+.toc a:before{content:attr(data-index);color:var(--accent);font-size:11px}
+.toc .small{margin-bottom:12px}
+.toc a:hover{color:var(--accent)}
+section{padding:38px 0 22px;border-top:1px solid var(--line)}
+section:first-child{padding-top:0;border:0}
+h2{font-size:clamp(26px,2.5vw,34px);line-height:1.22;letter-spacing:-.035em;margin:0 0 20px;text-wrap:balance}
+p{margin:0 0 20px}
+li{padding-left:6px;margin:0 0 14px}
+ol,ul{padding-left:23px}
+li::marker{color:var(--accent);font-weight:650}
+code{font: .9em/1.6 var(--mono);color:#b7e6ff;background:#1b2b3d;padding:2px 5px;border-radius:4px}
+.note{border-left:3px solid var(--accent);padding:16px 22px;background:#11272c;font-size:16px;margin:24px 0 12px}
+.note strong{display:block;color:var(--accent);margin-bottom:4px}
+.scroll,.snippet{margin:26px 0;overflow:auto;border-radius:10px;border:1px solid #324256}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.55}
+th,td{padding:14px 16px;vertical-align:top}
+td{border-top:1px solid var(--line)}
+td:first-child{color:#e5edf7;font-weight:550}
+th,figcaption{background:#192738}
+.snippet{background:#090f18}
+.snippet figcaption{padding:10px 14px 10px 20px;color:#d1dfec;letter-spacing:.05em}
+figcaption b{color:var(--accent);margin:0 5px}
+button{font:600 13px system-ui;color:var(--ink);gap:7px;background:#24364a;cursor:pointer;padding:7px 11px;border:1px solid #43576d;border-radius:6px}
+button:hover,button.done{border-color:var(--accent);color:var(--accent)}
+pre{overflow:auto;margin:0;padding:20px;tab-size:4}
+pre code{font:14px/1.7 var(--mono);padding:0;background:none;color:#d1e6f7;white-space:pre}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border:0}
+summary{padding:15px 0;font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+.products{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.products a{padding:14px;border:1px solid var(--line);border-radius:8px;display:flex;justify-content:space-between;gap:8px;text-decoration:none;font-size:15px;color:#d7e3ef}
+.products a:hover{border-color:var(--accent)}
+.products a:first-child{grid-column:1/-1;background:var(--accent);color:#0b2024;font-weight:700}
+.foot{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr);gap:28px}.toc{position:static;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.toc .small{grid-column:1/-1}.hero{gap:5%;grid-template-columns:1fr 265px}.plot{padding:18px}.wrap{max-width:790px}}
+@media(max-width:740px){.hero{grid-template-columns:minmax(0,1fr);padding:36px 0 28px;gap:26px}.top{flex-wrap:wrap;gap:6px;padding-top:15px}.switcher{width:100%;gap:8px;justify-content:space-between}.switcher a{font-size:12px;padding:8px 0 11px}.plot strong{font-size:32px}.plot{max-width:460px}.layout{padding:28px 0 40px}.toc,.products{grid-template-columns:minmax(0,1fr)}.toc a{padding:5px 0}.snippet figcaption{font-size:11px;padding:9px 10px}body{font-size:16px}th,td{padding:10px 8px;font-size:14px;overflow-wrap:normal}pre{padding:15px}pre code{font-size:13px}.stamp{font-size:10px}.eyebrow{font-size:11px}button{min-height:40px}.foot{align-items:baseline}}
+@media print{body{background:white;color:black}.toc,.switcher,button,.products,.skip{display:none}*{color:black!important;background:white!important}.hero,.layout{display:block}pre,pre code{white-space:pre-wrap}.plot{display:none}details>*{display:block}}
+.plot figcaption{background:transparent}
+.bar{display:grid;grid-template-columns:62px minmax(0,1fr) 5ch;text-align:right}
+.bar span{text-align:left}
+.wide .bar{grid-template-columns:58px minmax(0,1fr) 9ch}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to article</a>
+<header><div class="top wrap"><a class="brand" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-c_brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 16 2l14 7-14 7zM2 16l14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck</a><nav class="switcher" aria-label="Guides in this series"><a href="github-actions-ci-finops-p02-a.html">Matrix sizing</a><a href="github-actions-ci-finops-p02-b.html">Layer caching</a><a href="github-actions-ci-finops-p02-c.html" aria-current="page">Pre-commit guards</a></nav></div></header>
+<main class="wrap" id="content"><article>
+<div class="hero"><div><div class="eyebrow">GitHub Actions &nbsp;/&nbsp; CI FinOps &nbsp;/&nbsp; 02C</div>
+<h1>Catch oversized Git commits before the hooks slow down</h1><p class="lead">You stage a large fixture, replace it with two bytes and commit. A hook that checks the file on disk approves the wrong version. Measure the snapshot Git is about to record.</p></div>
+<figure class="plot wide"><strong>2 bytes</strong><div class="unit">visible in the working tree</div><div class="bar"><span>Staged</span><div class="track"><i style="width:100.000000%"></i></div>2,097,153</div><div class="bar"><span>On disk</span><div class="track"><i style="width:0.000095%"></i></div>2</div><figcaption>Example file size · bytes</figcaption></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><div class="small">On this page</div><a href="#budget" data-index="01">Choose what the guard should count</a><a href="#guard" data-index="02">Read object sizes from the index</a><a href="#replay" data-index="03">Prove both directions of partial staging</a><a href="#deploy" data-index="04">Put the check before expensive hooks</a><a href="#faq" data-index="05">Frequently asked questions</a><a href="#references" data-index="06">Primary references</a><a href="#tools" data-index="07">Tools and downloads</a></nav>
+<div><section id="budget"><h2>Choose what the guard should count</h2><p>A formatter stalls after someone stages a generated directory. A patch counter sees only a few changed lines in a large existing file. A filename-based filter misses a binary saved with a text extension. If a downstream tool opens every staged file in full, its input size is the useful quantity to bound.</p><div class="scroll"><table><thead><tr><th scope="col">Example limit</th><th scope="col">What it protects</th><th scope="col">Boundary rule</th></tr></thead><tbody><tr><td>50 changed paths</td><td>Per-file process and discovery overhead</td><td>Count deletions too. A rename appears as a deletion plus an addition.</td></tr><tr><td>2 MiB per file</td><td>A parser opening one large blob</td><td>Measure the entire resulting regular file, including unchanged lines.</td></tr><tr><td>5 MiB total</td><td>Many medium files in one invocation</td><td>Count each destination path, even when two paths share a Git object.</td></tr></tbody></table></div><p>These are example team limits. Sample normal feature commits and unusually slow ones first. Keep the smallest thresholds that admit routine changes, then review legitimate bulk imports separately. The guard constrains inputs to later tools. It cannot bound a formatter that ignores its file list and scans the entire repository.</p><aside class="note"><strong>Snapshot boundary</strong>The index holds staged content. Disk size can disagree after partial staging, clean filters or later edits. A Git LFS pointer counts as the small pointer blob. Enforce separate limits on hydrated assets if tools open them.</aside></section>
+<section id="guard"><h2>Read object sizes from the index</h2><p>Save the first block as <code>guard.py</code>. Run it with Python 3.9 or newer at the root of a Git working tree. It uses two Git processes for a nonempty diff. The first returns raw records separated by NUL bytes. The second requests object metadata in one batch without bringing file contents into Python.</p><figure class="snippet"><figcaption><span>Python <b>/</b> guard.py</span><button type="button" aria-controls="c1" aria-live="polite"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="c1" class="language-python">#!/usr/bin/env python3
+import subprocess
+import sys
+
+ONE, TOTAL, COUNT = 2 * 1024**2, 5 * 1024**2, 50
+
+def git(*args, data=b&quot;&quot;):
+    return subprocess.run([&quot;git&quot;, *args], input=data, stdout=subprocess.PIPE,
+                          check=True).stdout
+
+def check():
+    raw = git(&quot;diff&quot;, &quot;--cached&quot;, &quot;--raw&quot;, &quot;--no-abbrev&quot;, &quot;--no-renames&quot;,
+              &quot;--ignore-submodules=none&quot;, &quot;-z&quot;, &quot;--&quot;)
+    if not raw:
+        return &quot;PASS 0 paths, 0 bytes&quot;
+    fields = raw.split(b&quot;\0&quot;)
+    if fields.pop() or len(fields) % 2:
+        raise ValueError(&quot;invalid diff&quot;)
+    if len(fields) // 2 &gt; COUNT:
+        raise ValueError(&quot;path limit exceeded&quot;)
+    blobs = []
+    for header, path in zip(fields[::2], fields[1::2]):
+        old, new, before, oid, status = header.split()
+        if status == b&quot;D&quot;:
+            continue
+        if status not in (b&quot;A&quot;, b&quot;M&quot;, b&quot;T&quot;) or new not in (b&quot;100644&quot;, b&quot;100755&quot;):
+            raise ValueError(f&quot;review special entry {path!r}&quot;)
+        blobs.append((oid, path))
+    query = b&quot;&quot;.join(oid + b&quot;\n&quot; for oid, _ in blobs)
+    rows = git(&quot;cat-file&quot;, &quot;--batch-check&quot;, data=query).splitlines()
+    if len(rows) != len(blobs):
+        raise ValueError(&quot;incomplete object data&quot;)
+    total = 0
+    for (oid, path), row in zip(blobs, rows):
+        actual, kind, size = row.split()
+        if actual != oid or kind != b&quot;blob&quot;:
+            raise ValueError(&quot;unexpected object&quot;)
+        if int(size) &gt; ONE:
+            raise ValueError(f&quot;file limit exceeded {path!r}&quot;)
+        total += int(size)
+    if total &gt; TOTAL:
+        raise ValueError(&quot;total limit exceeded&quot;)
+    return f&quot;PASS {len(fields) // 2} paths, {total} bytes&quot;
+
+if __name__ == &quot;__main__&quot;:
+    try:
+        print(check())
+    except (ValueError, OSError, subprocess.CalledProcessError) as error:
+        sys.exit(f&quot;STOP {error}&quot;)</code></pre></figure><p>With rename detection off, every record has one header and one path. The destination object ID is the fourth header field. Asking for full IDs lets the guard compare the response to the request without assuming a hash length. Only object IDs enter the line-oriented batch protocol. A newline in a filename never becomes a second query.</p><p>The comparison omits an explicit <code>HEAD</code> so Git can report staged additions on an unborn branch. Deletions consume a path slot and zero destination bytes. New symlinks, submodule pointers and unresolved entries stop for review. The guard never follows a link or stages a correction. A mode-only change to a regular file still charges the entire blob.</p></section>
+<section id="replay"><h2>Prove both directions of partial staging</h2><p>Save this second script beside <code>guard.py</code> and run it from that directory on macOS or Linux with Git available. It initializes a disposable repository, clears inherited Git repository overrides for the child processes and leaves your real index alone. The fixture name contains a literal newline.</p><figure class="snippet"><figcaption><span>Python <b>/</b> Temporary repository test</span><button type="button" aria-controls="c2" aria-live="polite"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="c2" class="language-python">import os
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+guard = Path(&quot;guard.py&quot;).resolve(strict=True)
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    env = {k: v for k, v in os.environ.items() if not k.startswith(&quot;GIT_&quot;)}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM=&quot;1&quot;)
+
+    def run(*args):
+        return subprocess.run(args, cwd=root, env=env, text=True,
+                              capture_output=True)
+
+    def stage(*files):
+        run(&quot;git&quot;, &quot;add&quot;, &quot;--&quot;, *files).check_returncode()
+
+    def expect(code, message):
+        p = run(sys.executable, str(guard))
+        line = (p.stdout + p.stderr).strip()
+        if p.returncode != code or not line.startswith(message):
+            raise RuntimeError((p.returncode, line))
+        print(line)
+
+    run(&quot;git&quot;, &quot;init&quot;, &quot;-q&quot;).check_returncode()
+    expect(0, &quot;PASS 0 paths, 0 bytes&quot;)
+    f = root / &quot;two\nlines.bin&quot;
+    f.write_bytes(b&quot;x&quot; * (2**21 + 1))
+    stage(f)
+    f.write_bytes(b&quot;ok&quot;)
+    expect(1, &quot;STOP file limit exceeded&quot;)
+    stage(f)
+    f.write_bytes(b&quot;x&quot; * (2**21 + 1))
+    expect(0, &quot;PASS 1 paths, 2 bytes&quot;)
+    for name in &quot;abc&quot;:
+        (root / name).write_bytes(b&quot;x&quot; * 2**21)
+    stage(&quot;a&quot;, &quot;b&quot;, &quot;c&quot;)
+    expect(1, &quot;STOP total limit exceeded&quot;)</code></pre></figure><div class="scroll"><table><thead><tr><th scope="col">Operation</th><th scope="col">Expected decision</th></tr></thead><tbody><tr><td>Start without a commit or staged paths</td><td>Pass with zero paths and bytes.</td></tr><tr><td>Stage 2 MiB + 1 byte, then shrink the disk file</td><td>Stop at the file limit. The staged blob is still too large.</td></tr><tr><td>Stage the two bytes, then grow the disk file</td><td>Pass with two bytes. The new edit remains unstaged.</td></tr><tr><td>Stage three identical 2 MiB files</td><td>Stop at the total limit. Each file individually qualifies.</td></tr></tbody></table></div><p>The last case is a useful regression test for accidental deduplication. All three files have the same content, so a set of object IDs would undercount by 4 MiB. Conversely, a size exactly equal to the per-file limit should pass that particular check.</p></section>
+<section id="deploy"><h2>Put the check before expensive hooks</h2><ol><li><strong>Install without replacing existing hooks.</strong> Use your hook manager to run the saved script once from the repository root, ahead of formatters. In the pre-commit framework, choose a local hook with <code>pass_filenames</code> false and <code>always_run</code> true. For a native Git hook, use the executable script as <code>pre-commit</code> in the active hooks directory only if that slot is free.</li><li><strong>Preserve Git’s environment.</strong> The temporary test clears inherited variables to isolate a child repository. Keep them in the real hook so a temporary index selected by Git remains in effect. If a later hook stages changes, repeat the guard after it.</li><li><strong>Recover without losing edits.</strong> Inspect the staged version of the flagged path. Unstage the generated output or split the change into smaller coherent commits. Rerun the check and review the staged diff before committing. Avoid a blanket restage that would pull in unrelated hunks.</li></ol><p>A native pre-commit hook can be bypassed. For server enforcement, compare the proposed tree with the intended base tree and apply the same destination-object policy. A fresh CI checkout normally has no staged diff, so running this exact local script there would pass trivially. Decide whether the remote budget applies to each commit or the whole pull request before turning it into a required check.</p><p>For rollout, record only aggregate counts and durations in a warning-only pilot. If legitimate changes routinely hit the limit, return to warnings and review those cases. Keep a hard stop for malformed object responses once enforcing the policy. Treating a failed Git lookup as an empty change would silently disable the guard.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Why can a one-line edit exceed the budget?</summary><p>The guard prices the full file a downstream tool will read. A one-line change in a 3 MiB file still produces a 3 MiB input.</p></details><details><summary>Does the guard limit the size of the Git push?</summary><p>No. Git can compress objects and transfer deltas. This policy counts uncompressed destination bytes per path for local processing.</p></details><details><summary>Can a rename trigger the guard twice?</summary><p>It uses two path slots because rename detection is disabled. Only the destination contributes bytes. A large move may therefore hit the path limit before the byte limit.</p></details></section>
+<section id="references"><h2>Primary references</h2><ul><li><a href="https://git-scm.com/docs/git-diff">Git · Cached diffs and raw record layout</a></li><li><a href="https://git-scm.com/docs/git-cat-file">Git · Batch object metadata</a></li><li><a href="https://git-scm.com/docs/githooks">Git · Hook execution and exit status</a></li><li><a href="https://pre-commit.com/">pre-commit · Hook configuration</a></li></ul></section>
+<section id="tools"><h2>Tools and downloads</h2><p>Explore the free browser tools or browse the four separate kits on Gumroad. All examples above run independently of these products.</p><div class="products"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-c_tools">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-c_mskxvc">Payment ledger &amp; billing kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-c_wahvap">CLAUDE.md &amp; agent memory kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-c_ayazln">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-c_xrsiz">FFmpeg export &amp; pacing kit<span aria-hidden="true">↗</span></a></div></section>
+</div></div></article></main>
+<footer class="wrap foot"><span class="stamp">StackCheck &nbsp;/&nbsp; Engineering guides</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const button of document.querySelectorAll('button[aria-controls]')) {
+  const label = button.querySelector('span');
+  const code = document.getElementById(button.getAttribute('aria-controls'));
+  let timer;
+  button.addEventListener('click', async () => {
+    clearTimeout(timer);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+    button.classList.toggle('done', copied);
+    timer = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.classList.remove('done');
+    }, 2200);
+  });
+}
+</script>
+</body></html>

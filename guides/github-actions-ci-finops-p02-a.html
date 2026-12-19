@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How many test shards does your GitHub Actions matrix need?</title>
+<meta name="description" content="Find the smallest shard count that meets a test deadline. Replay eight suite timings, account for repeated setup and check the plan against real workflow runs.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-a.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "How many test shards does your GitHub Actions matrix need?", "description": "Find the smallest shard count that meets a test deadline. Replay eight suite timings, account for repeated setup and check the plan against real workflow runs.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-a.html", "inLanguage": "en", "articleSection": "GitHub Actions CI FinOps", "proficiencyLevel": "Expert", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "keywords": ["GitHub Actions", "CI FinOps", "Matrix sizing"]}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Why not put all eight suites in one job?", "acceptedAnswer": {"@type": "Answer", "text": "A single job consumes only 440 runner seconds, but it finishes in 440 seconds. That misses the 136-second deadline by 304 seconds."}}, {"@type": "Question", "name": "Can I reuse this plan for another operating system?", "acceptedAnswer": {"@type": "Answer", "text": "Measure it separately. A filesystem-heavy suite can change rank on a different runner, and setup costs may change as well."}}, {"@type": "Question", "name": "What if the longest suite gets slower?", "acceptedAnswer": {"@type": "Answer", "text": "If suite A grows to 110 seconds, its job alone takes 150 seconds. Split that suite into independently runnable units or revise the deadline before adding more shards."}}]}</script>
+<style>
+:root{color-scheme:dark;--bg:#0d151f;--line:#2a394b;--muted:#a2b3c7;--soft:#c4d0de;--ink:#f4f8ff;--accent:#6de1c1;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:26px}
+body{margin:0;background:var(--bg);color:var(--soft);font:17px/1.72 system-ui,-apple-system,sans-serif;overflow-wrap:anywhere}
+a{color:var(--accent);text-underline-offset:.25em;text-decoration-thickness:1px}
+a:hover{color:white}
+:focus-visible{outline:3px solid #ffd58a;outline-offset:4px}
+.wrap{width:min(1152px,90%);margin:auto}
+.skip{position:absolute;top:-100px;background:#152235;padding:8px}
+.skip:focus{top:8px;left:8px;z-index:3}
+header{border-bottom:1px solid var(--line)}
+.top,.brand,.switcher,figcaption,button,.bar,.foot{display:flex;align-items:center}
+.top,.foot,figcaption{justify-content:space-between;gap:16px}
+.top{min-height:76px}
+.brand{gap:11px;font-weight:750;color:var(--ink);letter-spacing:-.04em;font-size:21px;text-decoration:none}
+.brand svg{color:var(--accent)}
+.switcher{gap:24px}
+.switcher a{padding:24px 0 21px;border-bottom:3px solid transparent;color:var(--muted);text-decoration:none;font-size:14px;font-weight:550}
+.switcher [aria-current],.switcher a:hover{border-color:var(--accent);color:var(--ink)}
+.hero{display:grid;grid-template-columns:1fr 305px;gap:7%;align-items:center;padding:65px 0 55px;border-bottom:1px solid var(--line)}
+.eyebrow,.small,.stamp,figcaption,.bar,.toc a:before{font:600 12px/1.5 var(--mono);letter-spacing:.09em;text-transform:uppercase}
+.eyebrow{color:var(--accent);display:flex;align-items:center;gap:11px;flex-wrap:wrap}
+.eyebrow:before{content:"";background:var(--accent);width:22px;height:2px}
+h1,h2,h3,strong,summary,th{color:var(--ink)}
+h1{font-size:clamp(36px,4.6vw,60px);line-height:1.08;letter-spacing:-.051em;margin:18px 0 22px;text-wrap:balance}
+.lead{font-size:clamp(18px,1.6vw,21px);line-height:1.55;margin:0;max-width:64ch}
+figure{margin:0}
+.plot{background:linear-gradient(135deg,#19293a,#121e2c);border:1px solid #34475c;border-radius:14px;padding:24px}
+.plot strong{display:block;font-size:40px;line-height:1.15;letter-spacing:-.045em;font-variant-numeric:tabular-nums}
+.unit{font-size:15px;color:var(--muted);margin:3px 0 22px}
+.bar{gap:10px;letter-spacing:0;text-transform:none;margin:12px 0;font-size:13px}
+.bar span{width:64px}
+.track{flex:1;height:9px;border-radius:2px;background:#26374a}
+.track i{display:block;height:100%;border-radius:2px;background:#8da6c5}
+.bar+.bar i{background:var(--accent)}
+.plot figcaption{font:12px/1.5 system-ui;color:#b4c4d6;letter-spacing:0;text-transform:none;border-top:1px solid #34475c;padding-top:14px;margin-top:20px}
+.layout{display:grid;grid-template-columns:235px minmax(0,775px);gap:7%;align-items:start;padding:48px 0 85px}
+.toc{position:sticky;top:32px}
+.small,.stamp{color:var(--muted)}
+.toc a{display:flex;align-items:baseline;gap:12px;font-size:14px;line-height:1.5;color:var(--soft);padding:9px 0;text-decoration:none}
+.toc a:before{content:attr(data-index);color:var(--accent);font-size:11px}
+.toc .small{margin-bottom:12px}
+.toc a:hover{color:var(--accent)}
+section{padding:38px 0 22px;border-top:1px solid var(--line)}
+section:first-child{padding-top:0;border:0}
+h2{font-size:clamp(26px,2.5vw,34px);line-height:1.22;letter-spacing:-.035em;margin:0 0 20px;text-wrap:balance}
+p{margin:0 0 20px}
+li{padding-left:6px;margin:0 0 14px}
+ol,ul{padding-left:23px}
+li::marker{color:var(--accent);font-weight:650}
+code{font: .9em/1.6 var(--mono);color:#b7e6ff;background:#1b2b3d;padding:2px 5px;border-radius:4px}
+.note{border-left:3px solid var(--accent);padding:16px 22px;background:#11272c;font-size:16px;margin:24px 0 12px}
+.note strong{display:block;color:var(--accent);margin-bottom:4px}
+.scroll,.snippet{margin:26px 0;overflow:auto;border-radius:10px;border:1px solid #324256}
+table{width:100%;border-collapse:collapse;text-align:left;font-size:15px;line-height:1.55}
+th,td{padding:14px 16px;vertical-align:top}
+td{border-top:1px solid var(--line)}
+td:first-child{color:#e5edf7;font-weight:550}
+th,figcaption{background:#192738}
+.snippet{background:#090f18}
+.snippet figcaption{padding:10px 14px 10px 20px;color:#d1dfec;letter-spacing:.05em}
+figcaption b{color:var(--accent);margin:0 5px}
+button{font:600 13px system-ui;color:var(--ink);gap:7px;background:#24364a;cursor:pointer;padding:7px 11px;border:1px solid #43576d;border-radius:6px}
+button:hover,button.done{border-color:var(--accent);color:var(--accent)}
+pre{overflow:auto;margin:0;padding:20px;tab-size:4}
+pre code{font:14px/1.7 var(--mono);padding:0;background:none;color:#d1e6f7;white-space:pre}
+details{border-bottom:1px solid var(--line)}
+details:last-child{border:0}
+summary{padding:15px 0;font-weight:600;cursor:pointer}
+summary::marker{color:var(--accent)}
+.products{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.products a{padding:14px;border:1px solid var(--line);border-radius:8px;display:flex;justify-content:space-between;gap:8px;text-decoration:none;font-size:15px;color:#d7e3ef}
+.products a:hover{border-color:var(--accent)}
+.products a:first-child{grid-column:1/-1;background:var(--accent);color:#0b2024;font-weight:700}
+.foot{border-top:1px solid var(--line);padding:24px 0 40px;font-size:14px}
+@media(max-width:960px){.layout{grid-template-columns:minmax(0,1fr);gap:28px}.toc{position:static;display:grid;grid-template-columns:1fr 1fr;gap:0 16px}.toc .small{grid-column:1/-1}.hero{gap:5%;grid-template-columns:1fr 265px}.plot{padding:18px}.wrap{max-width:790px}}
+@media(max-width:740px){.hero{grid-template-columns:minmax(0,1fr);padding:36px 0 28px;gap:26px}.top{flex-wrap:wrap;gap:6px;padding-top:15px}.switcher{width:100%;gap:8px;justify-content:space-between}.switcher a{font-size:12px;padding:8px 0 11px}.plot strong{font-size:32px}.plot{max-width:460px}.layout{padding:28px 0 40px}.toc,.products{grid-template-columns:minmax(0,1fr)}.toc a{padding:5px 0}.snippet figcaption{font-size:11px;padding:9px 10px}body{font-size:16px}th,td{padding:10px 8px;font-size:14px;overflow-wrap:normal}pre{padding:15px}pre code{font-size:13px}.stamp{font-size:10px}.eyebrow{font-size:11px}button{min-height:40px}.foot{align-items:baseline}}
+@media print{body{background:white;color:black}.toc,.switcher,button,.products,.skip{display:none}*{color:black!important;background:white!important}.hero,.layout{display:block}pre,pre code{white-space:pre-wrap}.plot{display:none}details>*{display:block}}
+.plot figcaption{background:transparent}
+.bar{display:grid;grid-template-columns:62px minmax(0,1fr) 5ch;text-align:right}
+.bar span{text-align:left}
+.wide .bar{grid-template-columns:58px minmax(0,1fr) 9ch}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#content">Skip to article</a>
+<header><div class="top wrap"><a class="brand" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-a_brand"><svg aria-hidden="true" viewBox="0 0 32 32" width="32" height="32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M2 9 16 2l14 7-14 7zM2 16l14 7 14-7M2 23l14 7 14-7"/></svg>StackCheck</a><nav class="switcher" aria-label="Guides in this series"><a href="github-actions-ci-finops-p02-a.html" aria-current="page">Matrix sizing</a><a href="github-actions-ci-finops-p02-b.html">Layer caching</a><a href="github-actions-ci-finops-p02-c.html">Pre-commit guards</a></nav></div></header>
+<main class="wrap" id="content"><article>
+<div class="hero"><div><div class="eyebrow">GitHub Actions &nbsp;/&nbsp; CI FinOps &nbsp;/&nbsp; 02A</div>
+<h1>How many test shards does your GitHub Actions matrix need?</h1><p class="lead">Eight runners finish in 136 seconds. Five can finish in the same time. The longest suite sets the floor, and three extra jobs repeat setup without moving that floor.</p></div>
+<figure class="plot"><strong>120 s</strong><div class="unit">less runner time</div><div class="bar"><span>8 shards</span><div class="track"><i style="width:100.000000%"></i></div>720</div><div class="bar"><span>5 shards</span><div class="track"><i style="width:83.333333%"></i></div>600</div><figcaption>Modeled runner seconds · 136 s tail</figcaption></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><div class="small">On this page</div><a href="#diagnosis" data-index="01">Is setup eating the savings?</a><a href="#plan" data-index="02">Find the smallest feasible split</a><a href="#rollout" data-index="03">Change the shard axis safely</a><a href="#limits" data-index="04">Test the result under contention</a><a href="#faq" data-index="05">Frequently asked questions</a><a href="#references" data-index="06">Primary references</a><a href="#tools" data-index="07">Tools and downloads</a></nav>
+<div><section id="diagnosis"><h2>Is setup eating the savings?</h2><p>Start with one required operating system and runtime pair. In this example, eight independent suites run once each. They take 400 seconds in total, but every job also spends 40 seconds checking out the project, preparing services and publishing its result. The shortest suite takes only 22 seconds. Its setup costs almost twice as much as its tests.</p><p>Collect job and step start and finish times for one successful attempt from the GitHub Actions jobs API. Match the suite IDs to the test report. Subtract the test interval from each job duration to estimate overhead. Inspect long teardown steps before assuming that overhead is constant. Keep retries, cancelled attempts and waiting for an available runner in separate columns.</p><figure class="snippet"><figcaption><span>SQL <b>/</b> Baseline in SQLite</span><button type="button" aria-controls="a1" aria-live="polite"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="a1" class="language-sql">WITH jobs(shard, setup_s, tests_s) AS (
+  VALUES (&#x27;A&#x27;,40,96), (&#x27;B&#x27;,40,74), (&#x27;C&#x27;,40,56), (&#x27;D&#x27;,40,50),
+         (&#x27;E&#x27;,40,38), (&#x27;F&#x27;,40,34), (&#x27;G&#x27;,40,30), (&#x27;H&#x27;,40,22)
+)
+SELECT count(*) AS jobs, sum(tests_s) AS useful_s,
+       sum(setup_s) AS setup_s, sum(setup_s + tests_s) AS runner_s,
+       max(setup_s + tests_s) AS parallel_s,
+       round(100.0 * sum(setup_s) / sum(setup_s + tests_s), 1)
+         AS setup_pct
+FROM jobs;</code></pre></figure><p>The result reads <code>8|400|320|720|136|44.4</code>. The final value is the percentage of runner time spent outside tests. Summing the eight durations gives 720 runner seconds. Taking their maximum gives 136 seconds only if all eight start together.</p><aside class="note"><strong>What this measures</strong>Runner seconds describe occupied capacity. Use your actual runner classes and billing records to calculate charges. The 16.7% reduction calculated below is specific to this capacity model.</aside></section>
+<section id="plan"><h2>Find the smallest feasible split</h2><p>Suite A needs 96 seconds by itself. Adding 40 seconds of setup makes 136 seconds the best possible completion time while A stays indivisible. To match it, each shard can hold at most 96 seconds of tests. Four shards can hold only 384 of the required 400 seconds, so every four-shard assignment misses the deadline.</p><p>Try the longest suite first and put each subsequent suite on the least loaded shard. The columns below are shard count, theoretical lower bound, predicted finish and total runner seconds. Run the example as a Python 3 script. Times are whole seconds and every suite has a distinct ID.</p><figure class="snippet"><figcaption><span>Python <b>/</b> Shard planner</span><button type="button" aria-controls="a2" aria-live="polite"><svg aria-hidden="true" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="5" y="5" width="9" height="9" rx="1.5"/><path d="M3 11H2V2h9v1"/></svg><span>Copy</span></button></figcaption><pre tabindex="0"><code id="a2" class="language-python">from collections import Counter
+from math import ceil
+
+times = dict(zip(&quot;ABCDEFGH&quot;, [96, 74, 56, 50, 38, 34, 30, 22]))
+setup, limit = 40, 136
+for k in range(1, len(times) + 1):
+    bins = [[] for _ in range(k)]
+    loads = [0] * k
+    for name in sorted(times, key=lambda x: (-times[x], x)):
+        i = loads.index(min(loads))
+        bins[i].append(name)
+        loads[i] += times[name]
+    assigned = Counter(x for group in bins for x in group)
+    if assigned != Counter(times.keys()):
+        raise ValueError(&quot;missing or repeated suite&quot;)
+    lower = setup + max(max(times.values()), ceil(sum(times.values()) / k))
+    tail = setup + max(loads)
+    print(k, lower, tail, sum(loads) + k * setup)
+    if tail &lt;= limit:
+        print(&quot; / &quot;.join(&quot;+&quot;.join(group) for group in bins))
+        break
+else:
+    raise SystemExit(&quot;no plan meets the deadline&quot;)</code></pre></figure><div class="scroll"><table><thead><tr><th scope="col">Plan</th><th scope="col">Test loads (s)</th><th scope="col">Finish</th><th scope="col">Runner time</th></tr></thead><tbody><tr><td>8 original</td><td>96, 74, 56, 50, 38, 34, 30, 22</td><td>136 s</td><td>720 s</td></tr><tr><td>4 greedy</td><td>96, 104, 90, 110</td><td>150 s</td><td>560 s</td></tr><tr><td>5 greedy</td><td>96, 74, 78, 80, 72</td><td>136 s</td><td>600 s</td></tr></tbody></table></div><p>The first feasible output is <code>A / B / C+H / D+G / E+F</code>. Shards three through five absorb the short suites. The 120 seconds saved equal exactly three setup intervals. Greedy placement can miss a feasible packing on other inputs. Here the four-shard capacity proof and a working five-shard assignment establish the minimum.</p></section>
+<section id="rollout"><h2>Change the shard axis safely</h2><ol><li><strong>Keep compatibility checks intact.</strong> Leave each required OS and runtime combination in place. Change only the shard dimension within the measured pair. In the planning job, write five records with stable shard IDs and suite arrays to a JSON output. Consume that output through <code>fromJSON</code> in the downstream matrix, using <code>include</code> for the explicit records.</li><li><strong>Verify discovery twice.</strong> Before scheduling, compare the flattened plan against fresh test discovery. After execution, merge reports keyed by environment, suite and test ID. Reject missing reports, duplicate IDs or a change in skip counts. A planner that drops a newly added suite can still pass its internal counter check.</li><li><strong>Preserve the merge rule.</strong> If branch protection requires individual shard names, migrate it to a stable aggregate check before removing names. Make that check evaluate failed, skipped and cancelled dependencies explicitly. During the comparison, disable matrix fail-fast so one failure cannot hide a slow shard.</li></ol><p>Grouping suites changes their process lifetime. If C leaves a database dirty, H may fail only in the combined job. Give each suite a clean namespace or restart the fixture between them. Add that reset time back to the model. In this plan C+H has 18 seconds of slack, D+G has 16 and E+F has 24.</p></section>
+<section id="limits"><h2>Test the result under contention</h2><p>A concurrency cap changes the answer. With three runners, even a perfect schedule for 600 runner seconds takes at least 200 seconds. Reducing <code>max-parallel</code> on the eight-job plan still schedules eight setups. Inspect queue intervals before attributing a slow merge to the partitioner.</p><div class="scroll"><table><thead><tr><th scope="col">Observed signal</th><th scope="col">Next action</th></tr></thead><tbody><tr><td>Tail grows while runner time falls</td><td>Compare actual start offsets and the longest combined suite. Replan with the available runner count.</td></tr><tr><td>New tests appear without timing history</td><td>Put them in a measured fallback group and flag the plan for review. Never assign them zero cost.</td></tr><tr><td>Fewer tests or new order-dependent failures</td><td>Restore the previous matrix immediately. Compare test IDs and reproduce the failing suite pair in both orders.</td></tr></tbody></table></div><p>For a trial, replay both plans on the same revisions and runner class. Alternate their order. Track the median sum of job seconds and the 95th percentile of time from workflow submission to the required check. A reasonable local release rule is unchanged coverage, lower median capacity use and no more than 5% tail regression. Keep the old shard manifest for rollback.</p></section>
+<section id="faq"><h2>Frequently asked questions</h2><details><summary>Why not put all eight suites in one job?</summary><p>A single job consumes only 440 runner seconds, but it finishes in 440 seconds. That misses the 136-second deadline by 304 seconds.</p></details><details><summary>Can I reuse this plan for another operating system?</summary><p>Measure it separately. A filesystem-heavy suite can change rank on a different runner, and setup costs may change as well.</p></details><details><summary>What if the longest suite gets slower?</summary><p>If suite A grows to 110 seconds, its job alone takes 150 seconds. Split that suite into independently runnable units or revise the deadline before adding more shards.</p></details></section>
+<section id="references"><h2>Primary references</h2><ul><li><a href="https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/run-job-variations">GitHub · Matrix outputs, failure handling and concurrency</a></li><li><a href="https://docs.github.com/en/rest/actions/workflow-jobs">GitHub · Job and step timestamps</a></li></ul></section>
+<section id="tools"><h2>Tools and downloads</h2><p>Explore the free browser tools or browse the four separate kits on Gumroad. All examples above run independently of these products.</p><div class="products"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-a_tools">Open StackCheck browser tools<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-a_mskxvc">Payment ledger &amp; billing kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-a_wahvap">CLAUDE.md &amp; agent memory kit<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-a_ayazln">ShortForge video QA CLI<span aria-hidden="true">↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=github_actions_ci_finops_p02&amp;utm_content=github-actions-ci-finops-p02-a_xrsiz">FFmpeg export &amp; pacing kit<span aria-hidden="true">↗</span></a></div></section>
+</div></div></article></main>
+<footer class="wrap foot"><span class="stamp">StackCheck &nbsp;/&nbsp; Engineering guides</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const button of document.querySelectorAll('button[aria-controls]')) {
+  const label = button.querySelector('span');
+  const code = document.getElementById(button.getAttribute('aria-controls'));
+  let timer;
+  button.addEventListener('click', async () => {
+    clearTimeout(timer);
+    let copied = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      copied = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { copied = document.execCommand('copy'); } catch {}
+      if (copied) selection.removeAllRanges();
+    }
+    label.textContent = copied ? 'Copied' : 'Select & copy';
+    button.classList.toggle('done', copied);
+    timer = setTimeout(() => {
+      label.textContent = 'Copy';
+      button.classList.remove('done');
+    }, 2200);
+  });
+}
+</script>
+</body></html>
