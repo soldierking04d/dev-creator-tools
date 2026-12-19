@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Supabase RLS lets an editor move a row between tenants</title>
+<meta name="description" content="Reproduce a cross-workspace update for a dual member, isolate the missing column restriction, and keep ordinary title edits working.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-a.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Why Supabase RLS lets an editor move a row between tenants",
+  "description": "Reproduce a cross-workspace update for a dual member, isolate the missing column restriction, and keep ordinary title edits working.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-a.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-a.html",
+  "author": {
+    "@type": "Organization",
+    "name": "Dev & Creator Tools",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "articleSection": "Row-level security",
+  "citation": [
+    "https://www.postgresql.org/docs/current/sql-createpolicy.html",
+    "https://supabase.com/docs/guides/database/postgres/column-level-security",
+    "https://supabase.com/docs/guides/database/postgres/row-level-security"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Why did a test with two tenants pass?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A user who belongs only to A fails the proposed-row check for B. Include a dual member to distinguish membership from permission to transfer."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Can I solve this by adding WITH CHECK?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "A membership check rules out unauthorized destinations. It still accepts another authorized workspace. Restrict which columns the editor may update or enforce immutability in a reviewed database trigger."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the same workspace ID rejected?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Column privileges apply to columns targeted by the statement. A form that sends the whole record can request a protected column even when the value is unchanged."
+      }
+    }
+  ]
+}</script>
+<style>
+:root{--accent:#62e2bf}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1521;--line:#293849;--dim:#a4b6c9;--ink:#ecf3fb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body{margin:0;background:var(--bg);font:17px/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#c4d1e0}
+.wrap{width:min(1136px,91%);margin:auto}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;top:-90px;background:#101e2a;padding:8px;z-index:1}
+.skip:focus{top:0}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.tabs,.eyebrow,figcaption,button,.ref{display:flex;align-items:center}
+.bar,figcaption,.ref{justify-content:space-between}
+.bar{min-height:74px;gap:16px}
+.brand{gap:12px;font-size:16px;font-weight:650;letter-spacing:-.3px;color:var(--ink);text-decoration:none}
+.brand svg{width:33px;height:33px;color:var(--accent)}
+.tabs{gap:7px}
+.tabs a,.tabs span{padding:6px 12px;font:13px/1.6 var(--mono);color:var(--dim);text-decoration:none;border-radius:6px}
+.tabs span,.tabs a:hover{background:#1a2a3b;color:var(--accent)}
+.hero{padding:58px 0 46px;display:grid;grid-template-columns:1fr 330px;gap:54px;align-items:center;border-bottom:1px solid var(--line)}
+.eyebrow,small,.kicker{font:600 12px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
+.eyebrow{gap:12px;flex-wrap:wrap}
+.eyebrow span{color:var(--dim);border-right:1px solid #435365;padding-right:12px}
+h1,h2,strong,summary{color:var(--ink)}
+h1,h2{margin:0;line-height:1.14;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,4vw,52px);margin:19px 0}
+.hero p{margin:0;font-size:19px;line-height:1.55;color:#b6c7d9;max-width:65ch}
+.schema{background:#111e2c;border:1px solid #334658;border-radius:13px;overflow:hidden}
+.schema svg{display:block;width:100%;font:13px var(--mono);fill:#dae6f1}
+.schema div{padding:12px 18px;border-top:1px solid var(--line);color:var(--accent);font:600 13px/1.55 var(--mono)}
+.layout{display:grid;grid-template-columns:224px minmax(0,775px);gap:clamp(38px,6vw,86px);padding:44px 0 64px}
+aside nav{position:sticky;top:30px}
+aside a{display:flex;gap:12px;align-items:baseline;padding:9px 0;text-decoration:none;color:var(--dim);font-size:14px;line-height:1.45}
+aside a[aria-current]{color:var(--accent)}
+aside i,h2 i{font:13px var(--mono);color:var(--accent);font-style:normal}
+aside small{display:block;color:#e0eaf5;margin:0 0 12px}
+.meta{border-top:1px solid var(--line);margin-top:18px;padding-top:18px;font:12px/1.85 var(--mono);color:var(--dim)}
+.lead{font-size:20px;color:var(--ink);padding:0 0 0 18px;border-left:3px solid var(--accent);line-height:1.45;margin:0 0 36px}
+section{scroll-margin-top:24px}
+section+section{border-top:1px solid var(--line);padding-top:38px;margin-top:42px}
+h2{font-size:clamp(25px,2.6vw,32px);line-height:1.24;margin:0 0 19px}
+h2 i{display:block;margin:0 0 10px;letter-spacing:1px}
+p,li{overflow-wrap:anywhere}
+ol{padding-left:23px}li{padding-left:5px;margin:16px 0}li::marker{font:600 14px var(--mono);color:var(--accent)}
+.note{margin:24px 0;background:#152434;border-radius:7px;padding:17px 21px;font-size:16px}
+.note strong{color:var(--accent)}
+.table,.lab{margin:24px 0;border:1px solid #304257;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55}
+th,td{padding:13px 16px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,figcaption{background:#182636;color:#e1ebf7}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:600;color:#e0eaf5}
+.lab{background:#080f18}
+figcaption{font:13px/1.5 var(--mono);padding:10px 14px 10px 20px;gap:8px}
+figcaption b{color:var(--accent);margin:0 3px}
+button{background:#101b28;border:1px solid #43576c;padding:8px 12px;color:var(--ink);border-radius:6px;gap:7px;cursor:pointer;font:inherit}
+button svg{fill:none;stroke:currentColor;stroke-width:1.6}
+button:hover,button.ok{color:var(--accent);border-color:currentColor}
+pre,samp{margin:0;display:block;overflow-x:auto;font:14px/1.65 var(--mono);tab-size:2}
+pre{padding:20px;color:#dbe9fb}code{font:inherit}
+.result{border-top:1px solid var(--line);padding:14px 20px 18px;background:#101d2b}
+samp{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:#d4e1ed}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+summary::marker{color:var(--accent)}
+.ref{font-size:16px;padding:9px 0;gap:8px}
+footer{border-top:1px solid var(--line);background:#0a121d;padding:40px 0}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.links a{font-size:14px;border:1px solid #36475a;border-radius:7px;padding:10px 14px;text-decoration:none;color:#dbe7f4}
+.links a:first-child{background:var(--accent);color:#0b1521;font-weight:650}
+.links a:hover{border-color:var(--accent)}
+@media(max-width:930px){.hero{grid-template-columns:1fr 275px;gap:30px}.layout{grid-template-columns:175px minmax(0,1fr);gap:34px}.tabs a,.tabs span{padding:6px;font-size:12px}}
+@media(max-width:760px){body{font-size:16px}.bar{display:block;padding:18px 0 12px}.tabs{margin:13px 0 0;gap:3px;flex-wrap:wrap}.tabs a,.tabs span{font-size:11px;padding:5px 6px}.hero,.layout{display:block}.hero{padding:32px 0 24px}.hero p{font-size:17px}.schema{max-width:360px;margin:24px auto 0}.layout{padding-top:24px}aside nav{position:static;display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:26px}aside small,.meta{display:none}aside a{font-size:13px;gap:6px;padding:5px 0}.lead{font-size:18px}th,td{font-size:13px;padding:10px 8px}table{table-layout:fixed}pre,samp{font-size:13px}pre,.result,figcaption{padding:13px}.eyebrow{font-size:11px;gap:8px}figcaption{font-size:12px}button{min-height:42px}.links{display:grid}.ref{font-size:15px}h1{font-size:clamp(30px,8vw,38px)}}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><a class="brand" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-a&amp;utm_content=toolbox"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 11l7 7-7 7m10-1h8" stroke="currentColor" fill="none" stroke-width="2.6"/></svg>Dev &amp; Creator Tools</a><nav aria-label="Security guides" class="tabs"><span aria-current="page">Tenant isolation</span><a href="nextjs-supabase-rls-security-p03-b.html">Payload inspection</a><a href="nextjs-supabase-rls-security-p03-c.html">Retry timing</a></nav></div></header>
+<main id="guide" class="wrap">
+<article><div class="hero"><div><div class="eyebrow"><span>Security / 03.A</span>Row-level security</div><h1>Why Supabase RLS lets an editor move a row between tenants</h1><p>Reproduce a cross-workspace update for a dual member, isolate the missing column restriction, and keep ordinary title edits working.</p></div><div class="schema"><svg viewBox="0 0 330 172" role="img" aria-label="Both workspace checks can pass even when the workspace changes."><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="13" height="13"><circle cx="1" cy="1" r=".8" fill="#2a3d50"/></pattern></defs><rect width="330" height="172" fill="url(#dots)"/><g text-anchor="middle"><text x="81" y="34">Original row</text><text x="249" y="34">Proposed row</text>
+<g fill="#122b31" stroke="#40786f"><rect x="18" y="53" width="126" height="51" rx="7"/><rect x="186" y="53" width="126" height="51" rx="7"/></g>
+<path d="M144 78H184m-8-6 8 6-8 6" stroke="#f5be79" fill="none" stroke-width="2"/>
+<text x="81" y="83">Workspace A</text><text x="249" y="83">Workspace B</text><g fill="#62e2bf"><text x="81" y="137">Member ✓</text><text x="249" y="137">Member ✓</text></g></g></svg><div>Transfer should fail</div></div></div>
+<div class="layout"><aside><nav aria-label="On this page"><small>On this page</small><a href="#symptom"><i>01</i>Symptoms</a><a href="#model"><i>02</i>Policy logic</a><a href="#repair"><i>03</i>Write restrictions</a><a href="#proof"><i>04</i>Regression tests</a><a href="#faq"><i>05</i>FAQ</a><a href="#sources"><i>06</i>References</a><div class="meta">19 Dec 2026<br>02 tested examples<br>SQLite 3 · Node.js 24</div></nav></aside><div><p class="lead">Both workspace checks can pass even when the workspace changes.</p><section id="symptom"><h2><i>01 /</i>Start with the editor who belongs to both teams</h2><p>A document disappears from workspace A after a rename. Its primary key still exists, its title is correct, and it now belongs to workspace B. The Next.js edit form submitted the entire document, including a stale workspace selection. A generated Route Handler forwarded the parsed object directly to Supabase.</p><p>Assume the product lets editors rename documents in any workspace they belong to. Only a separate transfer workflow may move one. The missing test is a person who can edit in <em>both</em> workspaces. A test with two unrelated users will exercise a different rule.</p><div class="table"><table><thead><tr><th scope="col">Observed result</th><th scope="col">What to inspect first</th></tr></thead><tbody><tr><td>No rows changed</td><td>Confirm the ID, the signed-in identity, the SELECT policy and visibility of the original row.</td></tr><tr><td>New row rejected</td><td>Check the proposed workspace against the effective update check and any other applicable policies.</td></tr><tr><td>One row moved</td><td>Compare membership in both workspaces and the role’s effective UPDATE privileges on the workspace column.</td></tr></tbody></table></div><p>Record only the synthetic document ID, field names, effective role and affected row count in a disposable test project. Re-read the row from each permitted workspace after the transaction. A list filtered to A cannot distinguish a transfer from deletion.</p></section>
+<section id="model"><h2><i>02 /</i>Compare the two membership checks</h2><p>PostgreSQL evaluates USING against the original row and WITH CHECK against the proposed row. If an UPDATE policy omits its check, its USING predicate can supply that check. Repeating the same membership expression still leaves two different allowed values. A matching SELECT policy also matters for ordinary filtered updates.</p><p>Run this read-only statement in a fresh SQLite session. It models a member of A and B. The last column encodes the business rule for an edit, assuming a non-null workspace ID. SQLite evaluates the truth table only.</p><figure class="lab"><figcaption><span>SQLite <b>/</b> Membership matrix</span><button type="button" aria-label="Copy Membership matrix" data-copy="a1"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0"><code class="language-sql" id="a1">WITH memberships(space) AS (VALUES ('A'), ('B')),
+edits(test, before_id, after_id) AS (
+  VALUES ('rename', 'A', 'A'),
+         ('transfer', 'A', 'B'),
+         ('outside', 'A', 'C'),
+         ('hidden', 'C', 'A')
+),
+checks AS (
+  SELECT test, before_id, after_id,
+         before_id IN (SELECT space FROM memberships) AS old_ok,
+         after_id  IN (SELECT space FROM memberships) AS new_ok
+  FROM edits
+)
+SELECT test, old_ok, new_ok,
+       old_ok AND new_ok AS member_only,
+       old_ok AND new_ok AND before_id = after_id AS intended
+FROM checks ORDER BY test;</code></pre><div class="result"><small>Expected output</small><samp>hidden|0|1|0|0
+outside|1|0|0|0
+rename|1|1|1|1
+transfer|1|1|1|0</samp></div></figure><p>Read the last line from left to right. The old row is visible, the proposed row belongs to an allowed workspace, and their conjunction permits the transfer. Equality is false. The hidden case fails at the first check. The outside case fails at the second.</p><div class="note"><strong>Important distinction.</strong> Comparing old and new values here describes the invariant. A policy check on the proposed row has no trigger-style OLD record to compare against.</div></section>
+<section id="repair"><h2><i>03 /</i>Restrict the database role and the request body</h2><ol><li><strong>Inventory every grant.</strong> Inspect table and column privileges for the authenticated role, inherited roles and PUBLIC. Check applicable permissive policies together because one can widen another. Use a normal user session for the regression test. Table owners and bypass roles can give misleading results.</li><li><strong>Remove broad write access.</strong> In one reviewed migration, revoke table-wide UPDATE from the relevant grant paths, clear any existing grants on protected columns and grant column UPDATE only for the editable fields. Retain required SELECT access and row policies. Revoking a single column while table UPDATE remains effective leaves the column writable.</li><li><strong>Make the handler narrow.</strong> Take the document ID from the validated route, bind the Supabase client to the verified caller, and pass only the newly constructed patch to the update. Map malformed bodies to a client error. Treat zero updated rows as an unresolved edit. Never retry with elevated credentials.</li></ol><p>The following Node.js test exercises the boundary for a JSON body after parsing. It rejects even an unchanged workspace field because naming a restricted target column can fail before PostgreSQL compares values.</p><figure class="lab"><figcaption><span>Node.js <b>/</b> Title-only patch</span><button type="button" aria-label="Copy Title-only patch" data-copy="a2"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0"><code class="language-javascript" id="a2">const assert = require('node:assert/strict')
+
+function titlePatch(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body))
+    throw new TypeError('Expected a JSON object')
+  const keys = Object.keys(body)
+  if (keys.length !== 1 || keys[0] !== 'title' ||
+      typeof body.title !== 'string' || !body.title.trim())
+    throw new TypeError('Expected only a nonblank title')
+  return { title: body.title.trim() }
+}
+
+assert.deepEqual(titlePatch({ title: ' Draft ' }), { title: 'Draft' })
+const invalid = [
+  null, [], {}, { title: '  ' }, { title: 2 },
+  { title: 'Draft', workspace_id: 'A' },
+  { title: 'Draft', workspace_id: 'B' },
+  { title: 'Draft', owner_id: 'other' }
+]
+for (const body of invalid)
+  assert.throws(() =&gt; titlePatch(body), TypeError)
+console.log('accepted=1 rejected=' + invalid.length)</code></pre><div class="result"><small>Expected output</small><samp>accepted=1 rejected=8</samp></div></figure><p>Keep the database restriction even if the form has no workspace selector. Other authorized clients can use a separate write path. If transfers are required, give that operation an explicit permission check for both scopes, an audit record and a transaction that also handles dependent records.</p></section>
+<section id="proof"><h2><i>04 /</i>Verify a rename and a forbidden transfer</h2><p>In a local PGlite PostgreSQL fixture, a non-owner editor could see A and B. Both update predicates allowed those workspaces. We changed only the UPDATE grant between runs, restored the original workspace and repeated the edits.</p><div class="table"><table><thead><tr><th scope="col">Operation</th><th scope="col">Broad grant</th><th scope="col">Title only</th></tr></thead><tbody><tr><td>Rename in A</td><td>1 row</td><td>1 row</td></tr><tr><td>Change A to B</td><td>1 row</td><td>42501</td></tr><tr><td>Include A unchanged with title</td><td>Not measured</td><td>42501</td></tr></tbody></table></div><p>The same broad-grant fixture produced zero rows for a hidden document in C and SQLSTATE 42501 for a move from A to C. That code can also indicate missing privileges. Interpret it with the statement’s target columns and the policy context.</p><p>Repeat the matrix on staging through the actual Route Handler and the user-scoped data client. Verify the protected fields after each failed request. If legitimate edits break, inspect the serialized keys first. Roll back the wide form payload or pause editing while preserving the database restriction.</p><div class="note"><strong>Scope of evidence.</strong> The local database test used fixed membership predicates. It does not exercise hosted authentication, your membership lookup, triggers or security-definer functions.</div></section>
+<section id="faq"><h2><i>05 /</i>Frequently asked questions</h2><details><summary>Why did a test with two tenants pass?</summary><p>A user who belongs only to A fails the proposed-row check for B. Include a dual member to distinguish membership from permission to transfer.</p></details><details><summary>Can I solve this by adding WITH CHECK?</summary><p>A membership check rules out unauthorized destinations. It still accepts another authorized workspace. Restrict which columns the editor may update or enforce immutability in a reviewed database trigger.</p></details><details><summary>Why is the same workspace ID rejected?</summary><p>Column privileges apply to columns targeted by the statement. A form that sends the whole record can request a protected column even when the value is unchanged.</p></details></section>
+<section id="sources"><h2><i>06 /</i>Primary references</h2><a class="ref" href="https://www.postgresql.org/docs/current/sql-createpolicy.html">PostgreSQL · CREATE POLICY<span aria-hidden="true">↗</span></a><a class="ref" href="https://supabase.com/docs/guides/database/postgres/column-level-security">Supabase · Column privileges<span aria-hidden="true">↗</span></a><a class="ref" href="https://supabase.com/docs/guides/database/postgres/row-level-security">Supabase · Row-level security<span aria-hidden="true">↗</span></a></section></div></div>
+</article></main>
+<footer><div class="wrap"><small>Tools &amp; optional downloads</small><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-a&amp;utm_content=toolbox">Open developer tools ↗</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-a&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-a&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-a&amp;utm_content=ayazln">ShortForge QA ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-a&amp;utm_content=mskxvc">Payment ledger kit ↗</a></div></div></footer>
+<script>
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy)
+    const data = code.textContent
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(data)
+      copied = true
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try { copied = document.execCommand('copy') } catch {}
+      if (copied) selection.removeAllRanges()
+    }
+    clearTimeout(timer)
+    button.querySelector('span').textContent = copied ? 'Copied' : 'Selected'
+    button.classList.toggle('ok', copied)
+    timer = setTimeout(() => {
+      button.querySelector('span').textContent = 'Copy'
+      button.classList.remove('ok')
+    }, 2200)
+  })
+}
+const links = Array.from(document.querySelectorAll('aside a'))
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 95).pop() || links[0]
+  for (const a of links) {
+    if (a === current) a.setAttribute('aria-current', 'location')
+    else a.removeAttribute('aria-current')
+  }
+}
+addEventListener('scroll', markSection, { passive: true })
+markSection()
+</script>
+</body></html>

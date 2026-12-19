@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why an edge API returns 429 again after Retry-After</title>
+<meta name="description" content="Reconcile member and workspace limits on a Next.js route, round retry delays correctly, and separate genuine quota denials from rate-limit store failures.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-c.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Why an edge API returns 429 again after Retry-After",
+  "description": "Reconcile member and workspace limits on a Next.js route, round retry delays correctly, and separate genuine quota denials from rate-limit store failures.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-c.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-c.html",
+  "author": {
+    "@type": "Organization",
+    "name": "Dev & Creator Tools",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "articleSection": "Edge rate limiting",
+  "citation": [
+    "https://www.rfc-editor.org/rfc/rfc6585.html#section-4",
+    "https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3",
+    "https://redis.io/docs/latest/develop/programmability/",
+    "https://nextjs.org/docs/app/api-reference/edge"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Should I add the two delays?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. The windows count down concurrently. When every scope must admit the request, take the largest remaining delay across blocking scopes."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Does Retry-After reserve a slot?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "No. It describes a wait before another attempt. Re-evaluate the quotas when the request arrives because another client may already have used the capacity."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why use 503 for an empty snapshot?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "The adapter expects a denial with at least one active blocker. An empty denial contradicts that contract. This export route pauses work until it can get a reliable decision."
+      }
+    }
+  ]
+}</script>
+<style>
+:root{--accent:#f5be79}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1521;--line:#293849;--dim:#a4b6c9;--ink:#ecf3fb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body{margin:0;background:var(--bg);font:17px/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#c4d1e0}
+.wrap{width:min(1136px,91%);margin:auto}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;top:-90px;background:#101e2a;padding:8px;z-index:1}
+.skip:focus{top:0}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.tabs,.eyebrow,figcaption,button,.ref{display:flex;align-items:center}
+.bar,figcaption,.ref{justify-content:space-between}
+.bar{min-height:74px;gap:16px}
+.brand{gap:12px;font-size:16px;font-weight:650;letter-spacing:-.3px;color:var(--ink);text-decoration:none}
+.brand svg{width:33px;height:33px;color:var(--accent)}
+.tabs{gap:7px}
+.tabs a,.tabs span{padding:6px 12px;font:13px/1.6 var(--mono);color:var(--dim);text-decoration:none;border-radius:6px}
+.tabs span,.tabs a:hover{background:#1a2a3b;color:var(--accent)}
+.hero{padding:58px 0 46px;display:grid;grid-template-columns:1fr 330px;gap:54px;align-items:center;border-bottom:1px solid var(--line)}
+.eyebrow,small,.kicker{font:600 12px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
+.eyebrow{gap:12px;flex-wrap:wrap}
+.eyebrow span{color:var(--dim);border-right:1px solid #435365;padding-right:12px}
+h1,h2,strong,summary{color:var(--ink)}
+h1,h2{margin:0;line-height:1.14;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,4vw,52px);margin:19px 0}
+.hero p{margin:0;font-size:19px;line-height:1.55;color:#b6c7d9;max-width:65ch}
+.schema{background:#111e2c;border:1px solid #334658;border-radius:13px;overflow:hidden}
+.schema svg{display:block;width:100%;font:13px var(--mono);fill:#dae6f1}
+.schema div{padding:12px 18px;border-top:1px solid var(--line);color:var(--accent);font:600 13px/1.55 var(--mono)}
+.layout{display:grid;grid-template-columns:224px minmax(0,775px);gap:clamp(38px,6vw,86px);padding:44px 0 64px}
+aside nav{position:sticky;top:30px}
+aside a{display:flex;gap:12px;align-items:baseline;padding:9px 0;text-decoration:none;color:var(--dim);font-size:14px;line-height:1.45}
+aside a[aria-current]{color:var(--accent)}
+aside i,h2 i{font:13px var(--mono);color:var(--accent);font-style:normal}
+aside small{display:block;color:#e0eaf5;margin:0 0 12px}
+.meta{border-top:1px solid var(--line);margin-top:18px;padding-top:18px;font:12px/1.85 var(--mono);color:var(--dim)}
+.lead{font-size:20px;color:var(--ink);padding:0 0 0 18px;border-left:3px solid var(--accent);line-height:1.45;margin:0 0 36px}
+section{scroll-margin-top:24px}
+section+section{border-top:1px solid var(--line);padding-top:38px;margin-top:42px}
+h2{font-size:clamp(25px,2.6vw,32px);line-height:1.24;margin:0 0 19px}
+h2 i{display:block;margin:0 0 10px;letter-spacing:1px}
+p,li{overflow-wrap:anywhere}
+ol{padding-left:23px}li{padding-left:5px;margin:16px 0}li::marker{font:600 14px var(--mono);color:var(--accent)}
+.note{margin:24px 0;background:#152434;border-radius:7px;padding:17px 21px;font-size:16px}
+.note strong{color:var(--accent)}
+.table,.lab{margin:24px 0;border:1px solid #304257;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55}
+th,td{padding:13px 16px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,figcaption{background:#182636;color:#e1ebf7}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:600;color:#e0eaf5}
+.lab{background:#080f18}
+figcaption{font:13px/1.5 var(--mono);padding:10px 14px 10px 20px;gap:8px}
+figcaption b{color:var(--accent);margin:0 3px}
+button{background:#101b28;border:1px solid #43576c;padding:8px 12px;color:var(--ink);border-radius:6px;gap:7px;cursor:pointer;font:inherit}
+button svg{fill:none;stroke:currentColor;stroke-width:1.6}
+button:hover,button.ok{color:var(--accent);border-color:currentColor}
+pre,samp{margin:0;display:block;overflow-x:auto;font:14px/1.65 var(--mono);tab-size:2}
+pre{padding:20px;color:#dbe9fb}code{font:inherit}
+.result{border-top:1px solid var(--line);padding:14px 20px 18px;background:#101d2b}
+samp{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:#d4e1ed}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+summary::marker{color:var(--accent)}
+.ref{font-size:16px;padding:9px 0;gap:8px}
+footer{border-top:1px solid var(--line);background:#0a121d;padding:40px 0}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.links a{font-size:14px;border:1px solid #36475a;border-radius:7px;padding:10px 14px;text-decoration:none;color:#dbe7f4}
+.links a:first-child{background:var(--accent);color:#0b1521;font-weight:650}
+.links a:hover{border-color:var(--accent)}
+@media(max-width:930px){.hero{grid-template-columns:1fr 275px;gap:30px}.layout{grid-template-columns:175px minmax(0,1fr);gap:34px}.tabs a,.tabs span{padding:6px;font-size:12px}}
+@media(max-width:760px){body{font-size:16px}.bar{display:block;padding:18px 0 12px}.tabs{margin:13px 0 0;gap:3px;flex-wrap:wrap}.tabs a,.tabs span{font-size:11px;padding:5px 6px}.hero,.layout{display:block}.hero{padding:32px 0 24px}.hero p{font-size:17px}.schema{max-width:360px;margin:24px auto 0}.layout{padding-top:24px}aside nav{position:static;display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:26px}aside small,.meta{display:none}aside a{font-size:13px;gap:6px;padding:5px 0}.lead{font-size:18px}th,td{font-size:13px;padding:10px 8px}table{table-layout:fixed}pre,samp{font-size:13px}pre,.result,figcaption{padding:13px}.eyebrow{font-size:11px;gap:8px}figcaption{font-size:12px}button{min-height:42px}.links{display:grid}.ref{font-size:15px}h1{font-size:clamp(30px,8vw,38px)}}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><a class="brand" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-c&amp;utm_content=toolbox"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 11l7 7-7 7m10-1h8" stroke="currentColor" fill="none" stroke-width="2.6"/></svg>Dev &amp; Creator Tools</a><nav aria-label="Security guides" class="tabs"><a href="nextjs-supabase-rls-security-p03-a.html">Tenant isolation</a><a href="nextjs-supabase-rls-security-p03-b.html">Payload inspection</a><span aria-current="page">Retry timing</span></nav></div></header>
+<main id="guide" class="wrap">
+<article><div class="hero"><div><div class="eyebrow"><span>Security / 03.C</span>Edge rate limiting</div><h1>Why an edge API returns 429 again after Retry-After</h1><p>Reconcile member and workspace limits on a Next.js route, round retry delays correctly, and separate genuine quota denials from rate-limit store failures.</p></div><div class="schema"><svg viewBox="0 0 330 172" role="img" aria-label="A request needs both budgets. The later reset controls the wait."><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="13" height="13"><circle cx="1" cy="1" r=".8" fill="#2a3d50"/></pattern></defs><rect width="330" height="172" fill="url(#dots)"/><path d="M30 74H300M30 142H300" stroke="#354557" stroke-width="9"/>
+<path d="M30 74H119M30 142H270" stroke="#f5be79" stroke-linecap="round" stroke-width="8"/>
+<path d="M119 38V165M270 38V165" stroke="#7f96ad" stroke-dasharray="3 4"/>
+<text x="25" y="25">Member</text><text x="25" y="117">Workspace</text><text x="119" y="55" text-anchor="middle">60 s</text><text x="270" y="125" text-anchor="middle">65 s</text>
+<text x="305" y="25" text-anchor="end" fill="#f5be79">+1 s</text><text x="305" y="99" text-anchor="end" fill="#f5be79">+6 s</text></svg><div>Retry after 6 seconds</div></div></div>
+<div class="layout"><aside><nav aria-label="On this page"><small>On this page</small><a href="#symptom"><i>01</i>Symptoms</a><a href="#model"><i>02</i>Reset math</a><a href="#response"><i>03</i>HTTP response</a><a href="#proof"><i>04</i>Staging checks</a><a href="#faq"><i>05</i>FAQ</a><a href="#sources"><i>06</i>References</a><div class="meta">19 Dec 2026<br>02 tested examples<br>SQLite 3 · Node.js 24</div></nav></aside><div><p class="lead">A request needs both budgets. The later reset controls the wait.</p><section id="symptom"><h2><i>01 /</i>Reconstruct one rejected request</h2><p>A Next.js export route checks two fixed-window budgets. One protects a member’s share of requests. The other caps work across the workspace. At 59.001 seconds, both are full. The response suggests waiting one second. A careful client follows that advice and gets another 429.</p><p>The member window reopens at 60 seconds. The workspace window reopens at 65 seconds. Returning the first failure’s delay depends on check order. The request needs permission from both, so the earliest possible retry is the later opening time. Even then, a competing request may consume the newly available capacity.</p><div class="table"><table><thead><tr><th scope="col">Symptom</th><th scope="col">Likely cause</th><th scope="col">Evidence to collect</th></tr></thead><tbody><tr><td>Fast second 429</td><td>Earlier reset chosen</td><td>Every blocking scope and its remaining delay</td></tr><tr><td>Zero-second retry</td><td>Truncated milliseconds</td><td>Raw delay for the last 999 ms</td></tr><tr><td>Other members see the same 429</td><td>Shared budget or cached response</td><td>Decision scope, cache status and request ID</td></tr><tr><td>429 during a store incident</td><td>Failure mapped to exhaustion</td><td>Store timeout count and decision status</td></tr></tbody></table></div><p>Log a correlation ID, the route class, the decision time and per-scope delays. Avoid logging authorization headers or raw member identifiers. Check whether the response originated at the provider gateway or in your own route before changing application code.</p></section>
+<section id="model"><h2><i>02 /</i>Compute the first possible retry</h2><p>Use a single clock for the decision and the opening instants. At the exact boundary a window has reopened. For the remaining blockers, subtract the decision time from the latest opening, then round the positive delay up to whole seconds. The HTTP delay form uses integer seconds.</p><p>This SQLite replay uses integer milliseconds from a common origin. The two-argument maximum clamps expired delays at zero. Adding 999 before integer division implements ceiling for nonnegative millisecond values.</p><figure class="lab"><figcaption><span>SQLite <b>/</b> Window replay</span><button type="button" aria-label="Copy Window replay" data-copy="c1"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0"><code class="language-sql" id="c1">WITH attempts(ms) AS (VALUES (59001), (59999), (60000), (65000)),
+blocked(scope, opens_ms) AS (
+  VALUES ('member', 60000), ('workspace', 65000)
+)
+SELECT ms,
+       count(CASE WHEN opens_ms &gt; ms THEN 1 END) AS blockers,
+       (max(0, max(opens_ms) - ms) + 999) / 1000 AS wait_seconds
+FROM attempts CROSS JOIN blocked
+GROUP BY ms ORDER BY ms;</code></pre><div class="result"><small>Expected output</small><samp>59001|2|6
+59999|2|6
+60000|1|5
+65000|0|0</samp></div></figure><p>At 59,001 ms the waits are 999 and 5,999 ms. Their maximum yields six seconds. At 60,000 ms only the workspace blocks. At 65,000 ms the recorded blockers are gone. The final zero is an instruction to make a fresh admission decision, never a reason to send a stale 429.</p><div class="note"><strong>Model boundary.</strong> These fixed opening times assume no intervening traffic. For token buckets or rolling windows, ask the limiter for each next eligible time at the requested cost. A cache key’s expiry can mean something else entirely.</div></section>
+<section id="response"><h2><i>03 /</i>Translate denials into HTTP responses</h2><p>Call this adapter only for a known denial or an unavailable decision. The store must return one snapshot containing its own current time and only the still-blocking reset instants. A successful admission goes straight to the protected operation. A malformed or stale denial cannot authorize work.</p><p>This example chooses a conservative 503 response for an expensive export when the decision is unavailable. The function uses the Web Response API. The Node.js assertions are local test code and stay outside the edge bundle.</p><figure class="lab"><figcaption><span>Node.js <b>/</b> Denial response</span><button type="button" aria-label="Copy Denial response" data-copy="c2"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0"><code class="language-javascript" id="c2">const assert = require('node:assert/strict')
+
+function denial(snapshot) {
+  const headers = { 'Cache-Control': 'no-store' }
+  const unavailable = () =&gt; new Response('Try later', {
+    status: 503, headers
+  })
+  if (!snapshot) return unavailable()
+  const { nowMs, blockedUntilMs: ends } = snapshot
+  if (!Number.isSafeInteger(nowMs) || nowMs &lt; 0 ||
+      !Array.isArray(ends) || ends.length === 0)
+    return unavailable()
+
+  let wait = 0
+  for (const end of ends) {
+    if (!Number.isSafeInteger(end) || end &lt;= nowMs)
+      return unavailable()
+    wait = Math.max(wait, end - nowMs)
+  }
+  headers['Retry-After'] = String(Math.ceil(wait / 1000))
+  return new Response('Too many requests', { status: 429, headers })
+}
+
+for (const [nowMs, blockedUntilMs, expected] of [
+  [59001, [60000, 65000], '6'],
+  [59999, [65000, 60000], '6'],
+  [60000, [65000], '5'],
+  [64999, [65000], '1']
+]) {
+  const r = denial({ nowMs, blockedUntilMs })
+  assert.equal(r.status, 429)
+  assert.equal(r.headers.get('retry-after'), expected)
+  assert.equal(r.headers.get('cache-control'), 'no-store')
+}
+for (const state of [null, [], [10], [NaN], [11, 9]]) {
+  const r = denial(state &amp;&amp; { nowMs: 10, blockedUntilMs: state })
+  assert.equal(r.status, 503)
+  assert.equal(r.headers.get('retry-after'), null)
+}
+console.log('429=4 unavailable=5')</code></pre><div class="result"><small>Expected output</small><samp>429=4 unavailable=5</samp></div></figure><p>The input order changes between the first two cases. A one-millisecond remainder still gives one second. The invalid snapshots never claim quota exhaustion. Do not cache a 429. Keep the response body generic so a member cannot infer another member’s request volume.</p><p>For a write, retry only when replay is safe. Reuse the same operation identifier for a retry of the same logical job, respect the entire delay, add a small positive jitter and stop after a bounded number of attempts. A 503 should follow a separate outage policy.</p></section>
+<section id="proof"><h2><i>04 /</i>Check the shared counter under contention</h2><ol><li><strong>Choose the enforcement point.</strong> Enforce the quota before starting the export. Derive the member from a verified session and the workspace from an authorized lookup. Use a stable operation name across route aliases. Keep a separate coarse limit for requests that have no authenticated identity.</li><li><strong>Make one decision.</strong> For a policy that charges only admitted work, read both counters and their resets, validate inputs and check both costs before mutating either counter. Use a short atomic operation in a shared store. All participating keys must be reachable in the same atomic operation. An in-memory counter in each edge instance cannot provide a global budget.</li><li><strong>Test the last slot.</strong> In a disposable staging workspace, leave one shared admission and enough member capacity. Release two distinct test jobs from different instances together. Expect one admitted job, one denial and one shared debit. Confirm that the rejected member lost no personal capacity.</li><li><strong>Test failure recovery.</strong> Simulate an unavailable store in a fixture. Verify a 503, zero job starts and no fabricated retry delay. After recovery, reconcile ambiguous timeouts against the operation record before attempting a new debit.</li></ol><p>If two jobs start, investigate split counters or a non-atomic read followed by a write. If one starts but both members lose capacity, inspect the order of mutations. If counters agree but clients still retry early, compare the final response at the edge with the decision snapshot.</p><div class="note"><strong>Evidence boundary.</strong> The examples verify deterministic timing and HTTP construction locally. The two-instance test is a staging acceptance procedure. Atomicity, clock agreement and failover depend on the deployed store.</div></section>
+<section id="faq"><h2><i>05 /</i>Frequently asked questions</h2><details><summary>Should I add the two delays?</summary><p>No. The windows count down concurrently. When every scope must admit the request, take the largest remaining delay across blocking scopes.</p></details><details><summary>Does Retry-After reserve a slot?</summary><p>No. It describes a wait before another attempt. Re-evaluate the quotas when the request arrives because another client may already have used the capacity.</p></details><details><summary>Why use 503 for an empty snapshot?</summary><p>The adapter expects a denial with at least one active blocker. An empty denial contradicts that contract. This export route pauses work until it can get a reliable decision.</p></details></section>
+<section id="sources"><h2><i>06 /</i>Primary references</h2><a class="ref" href="https://www.rfc-editor.org/rfc/rfc6585.html#section-4">RFC 6585 §4 · 429 Too Many Requests<span aria-hidden="true">↗</span></a><a class="ref" href="https://www.rfc-editor.org/rfc/rfc9110.html#section-10.2.3">RFC 9110 §10.2.3 · Retry-After<span aria-hidden="true">↗</span></a><a class="ref" href="https://redis.io/docs/latest/develop/programmability/">Redis · Atomic script execution<span aria-hidden="true">↗</span></a><a class="ref" href="https://nextjs.org/docs/app/api-reference/edge">Next.js · Edge Runtime APIs<span aria-hidden="true">↗</span></a></section></div></div>
+</article></main>
+<footer><div class="wrap"><small>Tools &amp; optional downloads</small><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-c&amp;utm_content=toolbox">Open developer tools ↗</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-c&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-c&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-c&amp;utm_content=ayazln">ShortForge QA ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-c&amp;utm_content=mskxvc">Payment ledger kit ↗</a></div></div></footer>
+<script>
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy)
+    const data = code.textContent
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(data)
+      copied = true
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try { copied = document.execCommand('copy') } catch {}
+      if (copied) selection.removeAllRanges()
+    }
+    clearTimeout(timer)
+    button.querySelector('span').textContent = copied ? 'Copied' : 'Selected'
+    button.classList.toggle('ok', copied)
+    timer = setTimeout(() => {
+      button.querySelector('span').textContent = 'Copy'
+      button.classList.remove('ok')
+    }, 2200)
+  })
+}
+const links = Array.from(document.querySelectorAll('aside a'))
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 95).pop() || links[0]
+  for (const a of links) {
+    if (a === current) a.setAttribute('aria-current', 'location')
+    else a.removeAttribute('aria-current')
+  }
+}
+addEventListener('scroll', markSection, { passive: true })
+markSection()
+</script>
+</body></html>

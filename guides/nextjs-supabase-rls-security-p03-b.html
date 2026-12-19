@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a Next.js secret can appear in HTML but skip the JS bundle</title>
+<meta name="description" content="Trace a server environment value through Client Component props, test a narrow projection, and check HTML and React Server Component payloads with a synthetic marker.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-b.html">
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "TechArticle",
+  "headline": "Why a Next.js secret can appear in HTML but skip the JS bundle",
+  "description": "Trace a server environment value through Client Component props, test a narrow projection, and check HTML and React Server Component payloads with a synthetic marker.",
+  "url": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-b.html",
+  "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-b.html",
+  "author": {
+    "@type": "Organization",
+    "name": "Dev & Creator Tools",
+    "url": "https://soldierking04d.github.io/dev-creator-tools/"
+  },
+  "inLanguage": "en",
+  "datePublished": "2026-12-19",
+  "articleSection": "Environment audit",
+  "citation": [
+    "https://nextjs.org/docs/app/getting-started/server-and-client-components",
+    "https://nextjs.org/docs/app/guides/data-security",
+    "https://nextjs.org/docs/app/guides/environment-variables"
+  ]
+}</script>
+<script type="application/ld+json">{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "Is removing NEXT_PUBLIC_ enough?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "It changes how a variable can be bundled. A server component can still read the value and pass it to the client as data. Review both paths."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "Why is the control visible in RSC if the page looks safe?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "React needs serialized props to reconcile the client tree. The component can ignore a prop while the payload still carries it."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "What if no separate RSC request appears?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "Prefetching or a cached route can satisfy navigation. Start a fresh session and inspect the route transition, including prefetch responses. Mark a missing capture incomplete."
+      }
+    }
+  ]
+}</script>
+<style>
+:root{--accent:#8ac5ff}
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#0d1521;--line:#293849;--dim:#a4b6c9;--ink:#ecf3fb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
+body{margin:0;background:var(--bg);font:17px/1.73 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;color:#c4d1e0}
+.wrap{width:min(1136px,91%);margin:auto}
+a{color:var(--accent);text-decoration-thickness:1px;text-underline-offset:4px}
+a:hover{color:white}
+a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.skip{position:absolute;top:-90px;background:#101e2a;padding:8px;z-index:1}
+.skip:focus{top:0}
+header{border-bottom:1px solid var(--line)}
+.bar,.brand,.tabs,.eyebrow,figcaption,button,.ref{display:flex;align-items:center}
+.bar,figcaption,.ref{justify-content:space-between}
+.bar{min-height:74px;gap:16px}
+.brand{gap:12px;font-size:16px;font-weight:650;letter-spacing:-.3px;color:var(--ink);text-decoration:none}
+.brand svg{width:33px;height:33px;color:var(--accent)}
+.tabs{gap:7px}
+.tabs a,.tabs span{padding:6px 12px;font:13px/1.6 var(--mono);color:var(--dim);text-decoration:none;border-radius:6px}
+.tabs span,.tabs a:hover{background:#1a2a3b;color:var(--accent)}
+.hero{padding:58px 0 46px;display:grid;grid-template-columns:1fr 330px;gap:54px;align-items:center;border-bottom:1px solid var(--line)}
+.eyebrow,small,.kicker{font:600 12px/1.5 var(--mono);letter-spacing:1.2px;text-transform:uppercase;color:var(--accent)}
+.eyebrow{gap:12px;flex-wrap:wrap}
+.eyebrow span{color:var(--dim);border-right:1px solid #435365;padding-right:12px}
+h1,h2,strong,summary{color:var(--ink)}
+h1,h2{margin:0;line-height:1.14;letter-spacing:-.035em;text-wrap:balance}
+h1{font-size:clamp(36px,4vw,52px);margin:19px 0}
+.hero p{margin:0;font-size:19px;line-height:1.55;color:#b6c7d9;max-width:65ch}
+.schema{background:#111e2c;border:1px solid #334658;border-radius:13px;overflow:hidden}
+.schema svg{display:block;width:100%;font:13px var(--mono);fill:#dae6f1}
+.schema div{padding:12px 18px;border-top:1px solid var(--line);color:var(--accent);font:600 13px/1.55 var(--mono)}
+.layout{display:grid;grid-template-columns:224px minmax(0,775px);gap:clamp(38px,6vw,86px);padding:44px 0 64px}
+aside nav{position:sticky;top:30px}
+aside a{display:flex;gap:12px;align-items:baseline;padding:9px 0;text-decoration:none;color:var(--dim);font-size:14px;line-height:1.45}
+aside a[aria-current]{color:var(--accent)}
+aside i,h2 i{font:13px var(--mono);color:var(--accent);font-style:normal}
+aside small{display:block;color:#e0eaf5;margin:0 0 12px}
+.meta{border-top:1px solid var(--line);margin-top:18px;padding-top:18px;font:12px/1.85 var(--mono);color:var(--dim)}
+.lead{font-size:20px;color:var(--ink);padding:0 0 0 18px;border-left:3px solid var(--accent);line-height:1.45;margin:0 0 36px}
+section{scroll-margin-top:24px}
+section+section{border-top:1px solid var(--line);padding-top:38px;margin-top:42px}
+h2{font-size:clamp(25px,2.6vw,32px);line-height:1.24;margin:0 0 19px}
+h2 i{display:block;margin:0 0 10px;letter-spacing:1px}
+p,li{overflow-wrap:anywhere}
+ol{padding-left:23px}li{padding-left:5px;margin:16px 0}li::marker{font:600 14px var(--mono);color:var(--accent)}
+.note{margin:24px 0;background:#152434;border-radius:7px;padding:17px 21px;font-size:16px}
+.note strong{color:var(--accent)}
+.table,.lab{margin:24px 0;border:1px solid #304257;border-radius:10px;overflow:hidden}
+table{width:100%;border-collapse:collapse;font-size:15px;line-height:1.55}
+th,td{padding:13px 16px;text-align:left;vertical-align:top;overflow-wrap:anywhere}
+th,figcaption{background:#182636;color:#e1ebf7}
+td{border-top:1px solid var(--line)}
+td:first-child{font-weight:600;color:#e0eaf5}
+.lab{background:#080f18}
+figcaption{font:13px/1.5 var(--mono);padding:10px 14px 10px 20px;gap:8px}
+figcaption b{color:var(--accent);margin:0 3px}
+button{background:#101b28;border:1px solid #43576c;padding:8px 12px;color:var(--ink);border-radius:6px;gap:7px;cursor:pointer;font:inherit}
+button svg{fill:none;stroke:currentColor;stroke-width:1.6}
+button:hover,button.ok{color:var(--accent);border-color:currentColor}
+pre,samp{margin:0;display:block;overflow-x:auto;font:14px/1.65 var(--mono);tab-size:2}
+pre{padding:20px;color:#dbe9fb}code{font:inherit}
+.result{border-top:1px solid var(--line);padding:14px 20px 18px;background:#101d2b}
+samp{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:6px;color:#d4e1ed}
+details{border-bottom:1px solid var(--line);padding:14px 0}
+summary{cursor:pointer;font-weight:600}
+summary::marker{color:var(--accent)}
+.ref{font-size:16px;padding:9px 0;gap:8px}
+footer{border-top:1px solid var(--line);background:#0a121d;padding:40px 0}
+.links{display:flex;flex-wrap:wrap;gap:12px;margin-top:16px}
+.links a{font-size:14px;border:1px solid #36475a;border-radius:7px;padding:10px 14px;text-decoration:none;color:#dbe7f4}
+.links a:first-child{background:var(--accent);color:#0b1521;font-weight:650}
+.links a:hover{border-color:var(--accent)}
+@media(max-width:930px){.hero{grid-template-columns:1fr 275px;gap:30px}.layout{grid-template-columns:175px minmax(0,1fr);gap:34px}.tabs a,.tabs span{padding:6px;font-size:12px}}
+@media(max-width:760px){body{font-size:16px}.bar{display:block;padding:18px 0 12px}.tabs{margin:13px 0 0;gap:3px;flex-wrap:wrap}.tabs a,.tabs span{font-size:11px;padding:5px 6px}.hero,.layout{display:block}.hero{padding:32px 0 24px}.hero p{font-size:17px}.schema{max-width:360px;margin:24px auto 0}.layout{padding-top:24px}aside nav{position:static;display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:26px}aside small,.meta{display:none}aside a{font-size:13px;gap:6px;padding:5px 0}.lead{font-size:18px}th,td{font-size:13px;padding:10px 8px}table{table-layout:fixed}pre,samp{font-size:13px}pre,.result,figcaption{padding:13px}.eyebrow{font-size:11px;gap:8px}figcaption{font-size:12px}button{min-height:42px}.links{display:grid}.ref{font-size:15px}h1{font-size:clamp(30px,8vw,38px)}}
+</style>
+</head>
+<body>
+<a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap bar"><a class="brand" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-b&amp;utm_content=toolbox"><svg viewBox="0 0 36 36" aria-hidden="true"><rect x="1" y="1" width="34" height="34" rx="8" fill="none" stroke="currentColor" stroke-width="2"/><path d="M9 11l7 7-7 7m10-1h8" stroke="currentColor" fill="none" stroke-width="2.6"/></svg>Dev &amp; Creator Tools</a><nav aria-label="Security guides" class="tabs"><a href="nextjs-supabase-rls-security-p03-a.html">Tenant isolation</a><span aria-current="page">Payload inspection</span><a href="nextjs-supabase-rls-security-p03-c.html">Retry timing</a></nav></div></header>
+<main id="guide" class="wrap">
+<article><div class="hero"><div><div class="eyebrow"><span>Security / 03.B</span>Environment audit</div><h1>Why a Next.js secret can appear in HTML but skip the JS bundle</h1><p>Trace a server environment value through Client Component props, test a narrow projection, and check HTML and React Server Component payloads with a synthetic marker.</p></div><div class="schema"><svg viewBox="0 0 330 172" role="img" aria-label="An unused prop can reach the browser without appearing on screen."><defs><pattern id="dots" patternUnits="userSpaceOnUse" width="13" height="13"><circle cx="1" cy="1" r=".8" fill="#2a3d50"/></pattern></defs><rect width="330" height="172" fill="url(#dots)"/><g stroke="#48657d" fill="#122337"><rect x="16" y="46" width="123" height="106" rx="8"/><rect x="190" y="46" width="123" height="106" rx="8"/></g>
+<path d="M139 77H190M139 122H190" stroke="#8ac5ff" stroke-width="2" stroke-dasharray="4 4"/><path d="M180 72l8 5-8 5M180 117l8 5-8 5" fill="none" stroke="#8ac5ff" stroke-width="2"/>
+<g text-anchor="middle"><text x="77" y="28">Server config</text><text x="251" y="28">Client props</text><text x="77" y="81">label</text><text x="251" y="81">Visible text</text><g fill="#f5be79"><text x="77" y="127">internal</text><text x="251" y="127">In payload</text></g></g></svg><div>Check HTML + RSC</div></div></div>
+<div class="layout"><aside><nav aria-label="On this page"><small>On this page</small><a href="#symptom"><i>01</i>Symptoms</a><a href="#boundary"><i>02</i>Prop contract</a><a href="#capture"><i>03</i>Capture audit</a><a href="#proof"><i>04</i>Build evidence</a><a href="#faq"><i>05</i>FAQ</a><a href="#sources"><i>06</i>References</a><div class="meta">19 Dec 2026<br>02 tested examples<br>Node.js 24 · Python 3.12</div></nav></aside><div><p class="lead">An unused prop can reach the browser without appearing on screen.</p><section id="symptom"><h2><i>01 /</i>Follow the data a browser actually receives</h2><p>A build audit finds no private value in the JavaScript chunks. Yet an internal configuration field appears in the first document response. In this App Router example a Server Component reads a server environment variable, assembles a settings object and hands it to a Client Component that renders just the label.</p><p>There are two routes to investigate. Direct references to public environment variables can be inlined into client JavaScript at build time. Separately, Next.js serializes props that cross from a Server Component to a Client Component into the React Server Component (RSC) payload. The first page load can include that data in the HTML. Later navigation can deliver it separately.</p><div class="table"><table><thead><tr><th scope="col">Where the marker appears</th><th scope="col">Likely path</th><th scope="col">First check</th></tr></thead><tbody><tr><td>Client chunk</td><td>Build substitution</td><td>Public variables and build configuration</td></tr><tr><td>HTML and RSC only</td><td>Serialized props</td><td>Object passed across the client boundary</td></tr><tr><td>Server files only</td><td>Server evaluation</td><td>Which files are actually served?</td></tr></tbody></table></div><div class="note"><strong>If a real credential was served,</strong> start containment immediately. Revoke or rotate it at the issuer, restrict affected deployments and review access records. Use synthetic markers for the investigation.</div></section>
+<section id="boundary"><h2><i>02 /</i>Define exactly what the component needs</h2><p>Draw the boundary at the call to the Client Component. A server-only module can prevent an accidental client import, but its caller can still pass returned data as props. Destructuring a single field inside the browser happens too late.</p><p>Build a fresh object at the server boundary. Allow only a field whose value is intended for display. Validate its type so a nested object cannot be substituted. The synthetic control below tests how a newly added field behaves on both paths.</p><figure class="lab"><figcaption><span>Node.js <b>/</b> Projection contract</span><button type="button" aria-label="Copy Projection contract" data-copy="b1"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0"><code class="language-javascript" id="b1">const assert = require('node:assert/strict')
+const config = {
+  label: 'PUBLIC_CONTROL_47',
+  provider: { internal: 'SERVER_CANARY_47' },
+  tracing: 'added-later'
+}
+
+function publicCard(source) {
+  if (typeof source.label !== 'string')
+    throw new TypeError('Invalid label')
+  return { label: source.label }
+}
+
+const wide = JSON.stringify({ ...config })
+const narrow = JSON.stringify(publicCard(config))
+assert.ok(wide.includes('SERVER_CANARY_47'))
+assert.deepEqual(JSON.parse(narrow), { label: 'PUBLIC_CONTROL_47' })
+assert.throws(() =&gt; publicCard({ label: config.provider }), TypeError)
+console.log('wide=exposed narrow=label-only nested-label=rejected')</code></pre><div class="result"><small>Expected output</small><samp>wide=exposed narrow=label-only nested-label=rejected</samp></div></figure><p>The equality assertion checks the entire public shape. A test that only searches for one forbidden key would miss a newly added tracing field. This is a JSON contract test. The React wire format is different, so verify the rendered artifacts as well.</p><p>Keep provider calls and sensitive configuration inside the server data-access layer. Validate the source of the public label too. A string type check cannot tell whether the string itself contains sensitive information.</p></section>
+<section id="capture"><h2><i>03 /</i>Run a canary audit with a positive control</h2><ol><li>In an isolated build with synthetic data, use PUBLIC_CONTROL_47 as the visible label and SERVER_CANARY_47 as the value of a server environment variable. Use the same route, build settings and user state for both passes.</li><li>Capture the decoded initial document and the corresponding RSC response from a fresh navigation. Save them as index.html and index.rsc in a new folder per route and variant. Include the client chunks for that route. Exclude headers, cookies, server bundles and unrelated responses.</li><li>Save the Python example as a script. With no arguments it runs a temporary fixture. Supply a capture directory as its only argument for the audit. A missing control or a marker hit returns a nonzero status. Use small, trusted local captures with neutral filenames.</li></ol><figure class="lab"><figcaption><span>Python <b>/</b> Capture audit</span><button type="button" aria-label="Copy Capture audit" data-copy="b2"><svg viewBox="0 0 20 20" width="15" height="15" aria-hidden="true"><rect x="7" y="7" width="10" height="11" rx="2"/><path d="M4 13H3V2h10v2"/></svg><span aria-live="polite">Copy</span></button></figcaption><pre tabindex="0"><code class="language-python" id="b2">from pathlib import Path
+import sys
+import tempfile
+
+def audit(root):
+    root = Path(root)
+    if not root.is_dir():
+        raise ValueError("Missing capture directory")
+    hits, seen = [], set()
+    for path in sorted(root.rglob("*")):
+        if path.is_symlink():
+            raise ValueError("Unexpected link")
+        if not path.is_file():
+            continue
+        data = path.read_bytes()
+        if b"PUBLIC_CONTROL_47" in data:
+            seen.add(path.suffix)
+        if b"SERVER_CANARY_47" in data:
+            hits.append(path.relative_to(root).as_posix())
+    if hits:
+        return "BLOCK " + ", ".join(hits)
+    if not {".html", ".rsc"} &lt;= seen:
+        return "INCOMPLETE"
+    return "PASS"
+
+if len(sys.argv) == 2:
+    status = audit(sys.argv[1])
+    print(status)
+    sys.exit(0 if status == "PASS" else 1)
+if len(sys.argv) != 1:
+    sys.exit("Expected one directory or no arguments")
+with tempfile.TemporaryDirectory() as folder:
+    root = Path(folder)
+    (root / "chunk.js").write_bytes(b"client code")
+    assert audit(root) == "INCOMPLETE"
+    for name in ("index.html", "index.rsc"):
+        (root / name).write_bytes(b"PUBLIC_CONTROL_47 SERVER_CANARY_47")
+    print(audit(root))
+    for name in ("index.html", "index.rsc"):
+        (root / name).write_bytes(b"PUBLIC_CONTROL_47")
+    print(audit(root))</code></pre><div class="result"><small>Expected output</small><samp>BLOCK index.html, index.rsc
+PASS</samp></div></figure><p>The positive control must appear in both response types. A cached redirect, guessed filename or incomplete capture cannot earn a pass just because the server marker is absent. A hit takes precedence over an incomplete control. The scanner reports only relative filenames.</p><p>This check looks for literal bytes. Decompress responses first. Transformed values, split strings, other encodings, unvisited routes and data fetched after hydration require separate coverage. Use one folder per case so a good capture cannot supply another case’s control.</p></section>
+<section id="proof"><h2><i>04 /</i>Compare two production builds</h2><p>We built a static App Router page twice with Next.js 16.5.3 and webpack. Both builds rendered the same label. The first passed the full configuration to a Client Component. The second passed a fresh object containing only the label. We scanned generated HTML, RSC output and static assets with the script above.</p><div class="table"><table><thead><tr><th scope="col">Synthetic server marker</th><th scope="col">Whole object</th><th scope="col">Label only</th></tr></thead><tbody><tr><td>Static chunks</td><td>Absent</td><td>Absent</td></tr><tr><td>Initial HTML</td><td>Present</td><td>Absent</td></tr><tr><td>RSC output</td><td>Present</td><td>Absent</td></tr><tr><td>Audit decision</td><td>BLOCK</td><td>PASS</td></tr></tbody></table></div><p>Both builds retained the public control in both document formats. This isolates the change in the prop shape. The fixture measured build artifacts. It did not measure a CDN, authenticated streaming responses or a production cache.</p><p>Before releasing, repeat the capture with a cold page load and a client navigation in staging. Check anonymous and signed-in variants separately. Remove old artifacts from serving paths, invalidate affected caches and verify the replacement deployment by build ID. A clean rebuild cannot invalidate a credential already copied by a browser.</p></section>
+<section id="faq"><h2><i>05 /</i>Frequently asked questions</h2><details><summary>Is removing NEXT_PUBLIC_ enough?</summary><p>It changes how a variable can be bundled. A server component can still read the value and pass it to the client as data. Review both paths.</p></details><details><summary>Why is the control visible in RSC if the page looks safe?</summary><p>React needs serialized props to reconcile the client tree. The component can ignore a prop while the payload still carries it.</p></details><details><summary>What if no separate RSC request appears?</summary><p>Prefetching or a cached route can satisfy navigation. Start a fresh session and inspect the route transition, including prefetch responses. Mark a missing capture incomplete.</p></details></section>
+<section id="sources"><h2><i>06 /</i>Primary references</h2><a class="ref" href="https://nextjs.org/docs/app/getting-started/server-and-client-components">Next.js · RSC payload and rendering<span aria-hidden="true">↗</span></a><a class="ref" href="https://nextjs.org/docs/app/guides/data-security">Next.js · Data security<span aria-hidden="true">↗</span></a><a class="ref" href="https://nextjs.org/docs/app/guides/environment-variables">Next.js · Environment variables<span aria-hidden="true">↗</span></a></section></div></div>
+</article></main>
+<footer><div class="wrap"><small>Tools &amp; optional downloads</small><div class="links"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-b&amp;utm_content=toolbox">Open developer tools ↗</a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-b&amp;utm_content=wahvap">Agent memory kit ↗</a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-b&amp;utm_content=xrsiz">Video export kit ↗</a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-b&amp;utm_content=ayazln">ShortForge QA ↗</a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=nextjs-supabase-rls-security-p03-b&amp;utm_content=mskxvc">Payment ledger kit ↗</a></div></div></footer>
+<script>
+for (const button of document.querySelectorAll('[data-copy]')) {
+  let timer
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy)
+    const data = code.textContent
+    let copied = false
+    try {
+      await navigator.clipboard.writeText(data)
+      copied = true
+    } catch {
+      const range = document.createRange()
+      range.selectNodeContents(code)
+      const selection = window.getSelection()
+      selection.removeAllRanges()
+      selection.addRange(range)
+      try { copied = document.execCommand('copy') } catch {}
+      if (copied) selection.removeAllRanges()
+    }
+    clearTimeout(timer)
+    button.querySelector('span').textContent = copied ? 'Copied' : 'Selected'
+    button.classList.toggle('ok', copied)
+    timer = setTimeout(() => {
+      button.querySelector('span').textContent = 'Copy'
+      button.classList.remove('ok')
+    }, 2200)
+  })
+}
+const links = Array.from(document.querySelectorAll('aside a'))
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top <= 95).pop() || links[0]
+  for (const a of links) {
+    if (a === current) a.setAttribute('aria-current', 'location')
+    else a.removeAttribute('aria-current')
+  }
+}
+addEventListener('scroll', markSection, { passive: true })
+markSection()
+</script>
+</body></html>
