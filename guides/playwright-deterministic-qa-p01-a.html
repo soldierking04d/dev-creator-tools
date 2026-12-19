@@ -1,0 +1,168 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why Playwright passes before stale results appear</title>
+<meta name="description" content="Force two searches to finish in reverse order, catch a stale render after a passing assertion, then test all 24 ways four requests can finish.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-a.html">
+<link rel="icon" href="data:,">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why Playwright passes before stale results appear", "description": "Force two searches to finish in reverse order, catch a stale render after a passing assertion, then test all 24 ways four requests can finish.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-a.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-a.html", "inLanguage": "en", "articleSection": "Async UI races", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-a.html#faq", "mainEntity": [{"@type": "Question", "name": "Why can a retrying assertion miss the regression?", "acceptedAnswer": {"@type": "Answer", "text": "It stops at the first match. If an older operation can still update the region, a later render can undo that match. Check settlement before the final assertion."}}, {"@type": "Question", "name": "Is cancelling the previous fetch enough?", "acceptedAnswer": {"@type": "Answer", "text": "Cancellation reduces wasted work. A callback that already has the response can still finish parsing or run cleanup. Check ownership at the point where state changes."}}, {"@type": "Question", "name": "What if both searches have the same text?", "acceptedAnswer": {"@type": "Answer", "text": "Distinguish the dispatches with unique sequence IDs. Include a result revision or other observable difference in the fixture so a stale result cannot masquerade as the current one."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0d1521;--panel:#121e2e;--ink:#f2f6fd;--copy:#c5d1e1;--muted:#9cacc1;--mint:#63e5c2;--line:#2b3a4e;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--copy);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}a:hover{color:white}a:focus-visible,summary:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid #f4c67a;outline-offset:4px}
+.wrap{width:min(1130px,90%);margin:auto}.top{border-bottom:1px solid var(--line);background:#0a121d}.bar,.brand,.tabs,.meta,.codehead,.copy,footer .wrap{display:flex;align-items:center}.bar,footer .wrap,.codehead{justify-content:space-between}
+.bar{min-height:76px;gap:20px}.brand{gap:11px;font-size:20px;letter-spacing:-.6px;font-weight:710;color:var(--ink)}.brand span{border-left:1px solid #405068;padding-left:15px;margin-left:5px;font-size:14px;font-weight:450;color:var(--muted);letter-spacing:0}
+.tabs{gap:8px}.tabs a{color:var(--copy);font-size:14px;padding:7px 13px;border-radius:7px;text-decoration:none}.tabs span{font:12px var(--mono);margin-right:8px;color:var(--muted)}.tabs a[aria-current],.tabs a:hover{background:#13322f;color:var(--mint)}.tabs a[aria-current] span{color:inherit}
+.hero{display:grid;grid-template-columns:1.36fr 1fr;gap:6%;align-items:center;padding:64px 0 54px;border-bottom:1px solid var(--line)}
+.eyebrow,.label,.count,.caption,.flag{font:600 12px/1.5 var(--mono);letter-spacing:1.45px;text-transform:uppercase;color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:11px}.eyebrow:before{content:"";width:24px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary{color:var(--ink)}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(38px,4.05vw,57px);line-height:1.08;letter-spacing:-.032em;margin:18px 0 20px;text-wrap:balance}h2{font-size:32px;letter-spacing:-1px;line-height:1.22;margin:8px 0 20px;text-wrap:balance}
+.deck{font-size:19px;line-height:1.55;color:#becde0;max-width:57ch}.meta{gap:10px;flex-wrap:wrap;color:var(--muted);font:13px/1.55 var(--mono);margin-top:25px}.meta i{width:4px;height:4px;background:#61738d;border-radius:50%}.meta svg{color:var(--mint)}
+.diagram{background:var(--panel);border:1px solid #32455b;border-radius:13px;overflow:hidden}.diagram .caption{color:#c8d8e9;padding:17px 21px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);letter-spacing:1px}.caption span{color:var(--mint)}
+.plot{background-color:#0e1928;background-image:radial-gradient(#233246 .8px,transparent .8px);background-size:14px 14px;padding:10px 10px 5px}.plot svg{display:block;width:100%;height:auto;font:14px var(--mono);fill:#d9e4f4}.diagram figcaption{padding:14px 20px;font-size:14px;border-top:1px solid var(--line);line-height:1.5;color:#c2cede}
+.layout{display:grid;grid-template-columns:232px minmax(0,780px);gap:7.5%;align-items:start;padding:50px 0 80px}.toc{position:sticky;top:34px}.toc .label{color:var(--muted);margin-bottom:15px}.toc a{display:flex;gap:12px;padding:8px 12px;border-left:2px solid var(--line);text-decoration:none;color:#bac9dc;font-size:14px;line-height:1.5}.toc a span{font:12px/1.8 var(--mono);color:#91a4be}.toc a:hover,.toc a[aria-current]{color:var(--mint);border-color:var(--mint);background:linear-gradient(90deg,#13312e,transparent)}.toc a[aria-current] span{color:inherit}
+.lead{font-size:21px;line-height:1.6;color:#dbe5f3;letter-spacing:-.22px;border-left:3px solid var(--mint);padding:0 0 0 22px;margin-bottom:40px}article{min-width:0}article p,article ol{margin:0 0 18px}article section+section{margin-top:42px;padding-top:38px;border-top:1px solid var(--line)}ol{padding-left:25px}li{padding-left:5px;margin:12px 0}li::marker{color:var(--mint);font-weight:600}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;table-layout:fixed;border:1px solid var(--line);border-radius:9px;font-size:15px;line-height:1.53;margin:25px 0 0}th,td{text-align:left;padding:15px 16px;vertical-align:top;overflow-wrap:anywhere}thead th{font-weight:600;background:#192638;color:#e1ebf9}thead th:first-child{width:30%}thead th:last-child{width:40%}tbody th,td{border-top:1px solid var(--line);background:#111c2b}tbody th{color:#ecf1fa;font-weight:560}
+aside{padding:19px 22px;border-radius:6px;border-left:3px solid #f6bf77;background:#24232a;color:#e2dacf;font-size:16px}aside strong{display:block;color:#ffd391;margin-bottom:4px}
+.example{margin:25px 0;border:1px solid #304057;border-radius:10px;background:#09111c;overflow:hidden}.codehead{padding:11px 15px 11px 19px;background:#172435;border-bottom:1px solid var(--line);font:14px var(--mono);gap:8px}.codehead b{color:var(--mint);font-weight:500}.copy{border:1px solid #52657e;border-radius:6px;padding:7px 12px;gap:8px;font-weight:600;line-height:1.4;font-family:inherit;font-size:13px;color:#edf5ff;background:#203249;cursor:pointer}.copy:hover{border-color:var(--mint);color:var(--mint)}.copy svg{width:15px;height:15px}
+pre{overflow:auto;padding:21px;margin:0;tab-size:4;max-height:39rem;scrollbar-color:#53687f #101c2b}pre,code,samp{font:14px/1.68 var(--mono);color:#d5e4f5}code .k{color:#c2adff}code .s{color:#a1e8c3}code .n{color:#8fcdff}code .m{color:#ffcd92}.result{background:#0d2126;padding:15px 19px 17px;border-top:1px solid #29474e}.flag{display:block;font-size:11px;margin-bottom:7px}samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#caf5ed}
+details{border-bottom:1px solid var(--line)}summary{font-weight:580;padding:17px 0;cursor:pointer;line-height:1.5}summary::marker{color:var(--mint)}details p{font-size:16px}.refs a{display:block;margin:7px 0;font-size:16px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tools a{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid #304054;border-radius:8px;text-decoration:none;color:#e0eafa;padding:15px 17px;font-size:15px;gap:12px;line-height:1.5}.tools a:first-child{grid-column:1/-1;background:#102927;border-color:#25564f}.tools a:hover{border-color:var(--mint)}.tools span{font:12px var(--mono);color:var(--mint);white-space:nowrap}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:14px}footer .wrap{gap:16px;flex-wrap:wrap}.skip{position:absolute;left:14px;top:-200px}.skip:focus{top:10px;background:#0b1521;padding:10px}
+@media(max-width:980px){.hero{gap:4%;grid-template-columns:1.15fr 1fr}.layout{grid-template-columns:205px minmax(0,1fr);gap:5%}.brand span{display:none}.tools{grid-template-columns:1fr}.diagram .caption{font-size:11px}.deck{font-size:17px}.meta{font-size:12px}}
+@media(max-width:800px){.hero{grid-template-columns:1fr;padding:35px 0;gap:27px}.diagram{width:min(100%,470px)}.layout{display:block;padding:25px 0 50px}.toc{position:static;display:grid;grid-template-columns:1fr 1fr;margin-bottom:33px}.toc .label{grid-column:1/-1}.toc a{font-size:13px;gap:7px;padding:7px 9px}.bar{flex-wrap:wrap;gap:10px;padding:15px 0}.tabs a{font-size:13px;padding:7px}.tabs span{margin-right:5px}.tabs{gap:4px}.lead{font-size:19px}.brand{font-size:18px}.brand span{display:inline}.meta{margin-top:18px}.deck{max-width:none}h1{font-size:clamp(35px,7vw,46px)}}
+@media(max-width:570px){body{font-size:16px}.wrap{width:91%}.tabs{width:100%;justify-content:space-between}.tabs a{font-size:12px;padding:6px 4px}.tabs span{font-size:11px}.eyebrow{font-size:11px;letter-spacing:.9px}.diagram .caption{padding:13px}.diagram figcaption{font-size:13px;padding:12px 14px}.plot{padding:5px}.toc a{padding-left:6px}.lead{padding-left:15px}h2{font-size:27px}table,tbody,tr,td,tbody th{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}td,tbody th{padding:5px 14px;border:0}tbody th{padding-top:15px;color:var(--mint)}td:last-child{padding-bottom:14px}tr+tr{border-top:1px solid var(--line)}td:before{content:attr(data-label) " · ";font-weight:600;color:#e4efff}pre,code,samp{font-size:13px}pre{padding:15px;max-height:66vh}.codehead{padding:10px 12px;font-size:13px}.copy{padding:8px}.tools a{padding:13px;font-size:14px}.meta{gap:7px}.example{border-radius:7px}}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header class="top"><div class="wrap bar"><div class="brand"><svg width="31" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#63e5c2"/><path d="m2 15 14 7 14-7M2 22l14 7 14-7" fill="none" stroke="#63e5c2" stroke-width="2.8" stroke-linejoin="round"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav aria-label="Batch 1 guides" class="tabs"><a href="playwright-deterministic-qa-p01-a.html" aria-current="page"><span>01</span>Timing</a><a href="playwright-deterministic-qa-p01-b.html"><span>02</span>Contrast</a><a href="playwright-deterministic-qa-p01-c.html"><span>03</span>Persistence</a></nav></div></header>
+<main class="wrap" id="guide">
+<div class="hero"><div><div class="eyebrow">Playwright / Async UI races</div>
+<h1>Why Playwright passes before stale results appear</h1><p class="deck">Force two searches to finish in reverse order, catch a stale render after a passing assertion, then test all 24 ways four requests can finish.</p>
+<div class="meta"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m4.5 8 2.3 2.3 4.5-4.6"/></svg>Chrome tested<i></i>Python 3.12<i></i>2 examples</div></div>
+<figure class="diagram"><div class="caption">Search completion order<span>Fig. 01</span></div><div class="plot"><svg viewBox="0 0 412 184" role="img" aria-label="The last click should win, even when its response arrives first."><g stroke="#42536a" stroke-dasharray="3 5"><path d="M100 24V151M165 24V151M260 24V151M362 24V151"/></g>
+<text x="14" y="57">Oslo</text><text x="14" y="116">Lima</text>
+<g fill="none" stroke-linecap="round" stroke-width="3"><path stroke="#f4b378" d="M100 52H362"/><path stroke="#63e5c2" d="M165 111H260"/></g>
+<g fill="#f4b378"><circle cx="100" cy="52" r="5"/><circle cx="362" cy="52" r="5"/><text x="362" y="36" text-anchor="end">Late result</text></g>
+<g fill="#63e5c2"><circle cx="165" cy="111" r="5"/><circle cx="260" cy="111" r="5"/><text x="260" y="95" text-anchor="middle">Ready</text></g>
+<path d="M14 152H392l-6 -5m6 5 -6 5" stroke="#7e92ab" fill="none"/>
+<g fill="#aebed2" font-size="13"><text x="14" y="173">Dispatch</text><text x="392" y="173" text-anchor="end">Completion</text></g></svg></div><figcaption>The last click should win, even when its response arrives first.</figcaption></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><div class="label">On this page</div><a href="#diagnosis"><span>01</span>Read the failure trace</a><a href="#reproduce"><span>02</span>Force the late result</a><a href="#verify"><span>03</span>Check every order</a><a href="#repair"><span>04</span>Apply the fix in CI</a><a href="#faq"><span>05</span>Common questions</a><a href="#references"><span>06</span>References</a><a href="#tools"><span>07</span>Tools and kits</a></nav>
+<article aria-label="Why Playwright passes before stale results appear"><p class="lead">A user selects Oslo, then Lima. The forecast switches to Lima. Playwright sees the right city and passes. A moment later, Oslo takes its place. The most useful evidence is the frame <em>after</em> the passing assertion.</p>
+<section id="diagnosis"><div class="count">01 / 07</div><h2>Read the failure trace</h2><p>Start with the first failing attempt. Line up four facts for each search in the trace or in a redacted application log. Record the user action, the request ID assigned at dispatch, the time the data became available and the ID that wrote the visible result. Give the ID to the operation when it starts. Assigning it when a response arrives would reverse the meaning of “latest.”</p>
+<p>Playwright checks that a button can receive the click. Its retrying text assertion then succeeds as soon as it observes the expected text. Neither check makes a promise about the next update. Use the following observations to decide which part to repair.</p><table><thead><tr><th scope="col">Trace observation</th><th scope="col">Likely cause</th><th scope="col">Next check</th></tr></thead><tbody><tr><th scope="row">Two buttons match before dispatch</th><td data-label="Likely cause">Ambiguous target</td><td data-label="Next check">Scope the role locator to the active search region. Assert there is one match.</td></tr><tr><th scope="row">Lima was clicked but never sent</th><td data-label="Likely cause">Hydration or debounce</td><td data-label="Next check">Check handler readiness and whether the second input cancelled a pending timer.</td></tr><tr><th scope="row">Lima rendered, then Oslo wrote</th><td data-label="Likely cause">Out-of-order completion</td><td data-label="Next check">Compare the generation on the late write with the active generation.</td></tr><tr><th scope="row">Both settled, Lima data looks wrong</th><td data-label="Likely cause">Wrong payload or cache key</td><td data-label="Next check">Pair the request parameters with the response body before changing any waits.</td></tr></tbody></table></section>
+<section id="reproduce"><div class="count">02 / 07</div><h2>Force the late result</h2><p>Make the bad order reproducible. This browser fixture gives each city a pending promise and lets the test release it on demand. There is no network variability. The first run deliberately accepts every completion so the test can demonstrate the defect. The second changes only the commit rule.</p>
+<p>Save this block as a Python file and run it with Playwright for Python and desktop Chrome installed. The browser starts with an isolated page for each pass. The output element exposes the status role.</p><figure class="example"><figcaption class="codehead"><span><b>Python</b> · race.py</span><button class="copy" type="button" data-copy="race" aria-label="Copy race.py"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="6" width="11" height="12" rx="2"/><path d="M13 4V2H2V13H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="race.py source"><code id="race" class="language-python"><span class="k">from</span> playwright.sync_api <span class="k">import</span> expect, sync_playwright
+
+fixture = <span class="s">&quot;&quot;&quot;</span><span class="s">
+</span><span class="s">&lt;button&gt;Oslo&lt;/button&gt;&lt;button&gt;Lima&lt;/button&gt;</span><span class="s">
+</span><span class="s">&lt;output aria-label=</span><span class="s">&quot;</span><span class="s">Forecast</span><span class="s">&quot;</span><span class="s">&gt;Idle&lt;/output&gt;</span><span class="s">
+</span><span class="s">&lt;script&gt;</span><span class="s">
+</span><span class="s">  const result = document.querySelector(</span><span class="s">&#x27;</span><span class="s">output</span><span class="s">&#x27;</span><span class="s">);</span><span class="s">
+</span><span class="s">  const pending = new Map();</span><span class="s">
+</span><span class="s">  let latest = 0;</span><span class="s">
+</span><span class="s">  document.querySelectorAll(</span><span class="s">&#x27;</span><span class="s">button</span><span class="s">&#x27;</span><span class="s">).forEach(button =&gt; </span><span class="s">{</span><span class="s">
+</span><span class="s">    button.onclick = async () =&gt; </span><span class="s">{</span><span class="s">
+</span><span class="s">      const city = button.textContent;</span><span class="s">
+</span><span class="s">      const ticket = ++latest;</span><span class="s">
+</span><span class="s">      result.textContent = </span><span class="s">&#x27;</span><span class="s">Loading </span><span class="s">&#x27;</span><span class="s"> + city;</span><span class="s">
+</span><span class="s">      await new Promise(resolve =&gt; pending.set(city, resolve));</span><span class="s">
+</span><span class="s">      if (!window.guard || ticket === latest)</span><span class="s">
+</span><span class="s">        result.textContent = </span><span class="s">&#x27;</span><span class="s">Ready </span><span class="s">&#x27;</span><span class="s"> + city;</span><span class="s">
+</span><span class="s">      pending.delete(city);</span><span class="s">
+</span><span class="s">    };</span><span class="s">
+</span><span class="s">  });</span><span class="s">
+</span><span class="s">  window.finish = city =&gt; pending.get(city)();</span><span class="s">
+</span><span class="s">&lt;/script&gt;</span><span class="s">
+</span><span class="s">&quot;&quot;&quot;</span>
+
+<span class="k">with</span> sync_playwright() <span class="k">as</span> pw:
+    browser = pw.chromium.launch(channel=<span class="s">&quot;</span><span class="s">chrome</span><span class="s">&quot;</span>)
+    <span class="k">for</span> guard in (<span class="k">False</span>, <span class="k">True</span>):
+        page = browser.new_page()
+        page.set_content(fixture)
+        page.evaluate(<span class="s">&quot;</span><span class="s">v =&gt; window.guard = v</span><span class="s">&quot;</span>, guard)
+        status = page.get_by_role(<span class="s">&quot;</span><span class="s">status</span><span class="s">&quot;</span>, name=<span class="s">&quot;</span><span class="s">Forecast</span><span class="s">&quot;</span>)
+        <span class="k">for</span> city in (<span class="s">&quot;</span><span class="s">Oslo</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">Lima</span><span class="s">&quot;</span>):
+            page.get_by_role(<span class="s">&quot;</span><span class="s">button</span><span class="s">&quot;</span>, name=city).click()
+            expect(status).to_have_text(<span class="s">&quot;</span><span class="s">Loading </span><span class="s">&quot;</span> + city)
+        page.evaluate(<span class="s">&quot;</span><span class="s">finish(</span><span class="s">&#x27;</span><span class="s">Lima</span><span class="s">&#x27;</span><span class="s">)</span><span class="s">&quot;</span>)
+        expect(status).to_have_text(<span class="s">&quot;</span><span class="s">Ready Lima</span><span class="s">&quot;</span>)
+        page.evaluate(<span class="s">&quot;</span><span class="s">finish(</span><span class="s">&#x27;</span><span class="s">Oslo</span><span class="s">&#x27;</span><span class="s">)</span><span class="s">&quot;</span>)
+        page.wait_for_function(<span class="s">&quot;</span><span class="s">pending.size === 0</span><span class="s">&quot;</span>, timeout=<span class="m">3000</span>)
+        final = <span class="s">&quot;</span><span class="s">Ready Lima</span><span class="s">&quot;</span> <span class="k">if</span> guard <span class="k">else</span> <span class="s">&quot;</span><span class="s">Ready Oslo</span><span class="s">&quot;</span>
+        expect(status).to_have_text(final)
+        <span class="n">print</span>(<span class="s">&quot;</span><span class="s">guard</span><span class="s">&quot;</span> <span class="k">if</span> guard <span class="k">else</span> <span class="s">&quot;</span><span class="s">control</span><span class="s">&quot;</span>, status.inner_text())
+        page.close()
+    browser.close()</code></pre>
+<div class="result"><span class="flag">Observed output</span><samp>control Ready Oslo
+guard Ready Lima</samp></div></figure><p>Both runs pass the <strong>first</strong> check for Lima. Only the control changes back to Oslo. The pending map drains after the handler decides whether to paint, giving this test an observable end. Remove the guard in the second run and the final assertion fails. If the control never paints Oslo, the experiment no longer exercises the failure.</p>
+<aside><strong>Fixture boundary</strong> The map uses city names because these two inputs are distinct. Real searches can repeat the same query. Use a distinct operation ID for every dispatch, including a second search for Oslo.</aside></section>
+<section id="verify"><div class="count">03 / 07</div><h2>Check every order</h2><p>A green final frame can also hide a flash of stale content. This independent Python model starts four requests before allowing any completion. It counts both a wrong final value and <em>any</em> obsolete paint after the fourth dispatch. Each request settles exactly once. All 24 permutations get equal weight for coverage.</p><figure class="example"><figcaption class="codehead"><span><b>Python</b> · orders.py</span><button class="copy" type="button" data-copy="orders" aria-label="Copy orders.py"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="6" width="11" height="12" rx="2"/><path d="M13 4V2H2V13H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="orders.py source"><code id="orders" class="language-python"><span class="k">from</span> itertools <span class="k">import</span> permutations
+
+tickets = (<span class="m">1</span>, <span class="m">2</span>, <span class="m">3</span>, <span class="m">4</span>)
+latest = <span class="n">max</span>(tickets)
+wrong_end = stale_paint = guarded_error = <span class="m">0</span>
+<span class="k">for</span> order in permutations(tickets):
+    painted = []
+    guarded = []
+    <span class="k">for</span> ticket in order:
+        painted.append(ticket)
+        <span class="k">if</span> ticket == latest:
+            guarded.append(ticket)
+    wrong_end += painted[-<span class="m">1</span>] != latest
+    stale_paint += <span class="n">any</span>(t != latest <span class="k">for</span> t in painted)
+    guarded_error += guarded != [latest]
+
+<span class="k">assert</span> (wrong_end, stale_paint, guarded_error) == (<span class="m">18</span>, <span class="m">24</span>, <span class="m">0</span>)
+<span class="n">print</span>(<span class="s">&quot;</span><span class="s">wrong final</span><span class="s">&quot;</span>, wrong_end, <span class="s">&quot;</span><span class="s">stale paint</span><span class="s">&quot;</span>, stale_paint,
+      <span class="s">&quot;</span><span class="s">guard errors</span><span class="s">&quot;</span>, guarded_error)</code></pre>
+<div class="result"><span class="flag">Observed output</span><samp>wrong final 18 stale paint 24 guard errors 0</samp></div></figure><p>Six schedules end with ticket 4, since the other three tickets can complete in any of six orders. The other 18 end on an older ticket. Every unguarded schedule paints an old ticket at least once. These are counts in a bounded model. They cannot estimate a production flake rate, which depends on the timing of dispatches, cancellations and completions.</p></section>
+<section id="repair"><div class="count">04 / 07</div><h2>Apply the fix in CI</h2><ol><li><strong>Scope the generation to the view.</strong> Increment it on a new intent, including clearing the query. Keep independent search panels separate. An unrelated autocomplete must never cancel this panel’s results.</li>
+<li><strong>Guard every write after asynchronous work.</strong> Recheck after decoding or transforming the payload. Apply the same rule to an error banner and to clearing the spinner in cleanup. An aborted request can still reach its cleanup path.</li>
+<li><strong>Observe the real application.</strong> Arm the response listener before clicking. Match method, endpoint and operation ID. Then assert the current query, matching result and settled state on the same region. A settled flag must cover every writer capable of changing that region.</li>
+<li><strong>Keep the first failure.</strong> Save a trace with snapshots and a sanitized operation timeline. Repeat the reversed schedule with an older error and a newer success. Verify the error stays hidden. A retry that happens to reorder the requests is weak evidence.</li></ol>
+<p>Use a timeout to bound a missing event. A fixed delay after Lima merely moves the last observation. If the application has no reliable settlement signal, add one at the state owner or test the reducer with controlled completions and label the browser check as a point-in-time observation.</p></section>
+<section id="faq"><div class="count">05 / 07</div><h2>Common questions</h2><details><summary>Why can a retrying assertion miss the regression?</summary><p>It stops at the first match. If an older operation can still update the region, a later render can undo that match. Check settlement before the final assertion.</p></details><details><summary>Is cancelling the previous fetch enough?</summary><p>Cancellation reduces wasted work. A callback that already has the response can still finish parsing or run cleanup. Check ownership at the point where state changes.</p></details><details><summary>What if both searches have the same text?</summary><p>Distinguish the dispatches with unique sequence IDs. Include a result revision or other observable difference in the fixture so a stale result cannot masquerade as the current one.</p></details></section>
+<section id="references"><div class="count">06 / 07</div><h2>References</h2><div class="refs"><a href="https://playwright.dev/python/docs/actionability">Playwright · Actionability checks ↗</a><a href="https://playwright.dev/python/docs/test-assertions">Playwright · Retrying assertions ↗</a><a href="https://playwright.dev/python/docs/trace-viewer">Playwright · Trace viewer ↗</a></div></section>
+<section id="tools"><div class="count">07 / 07</div><h2>Tools and kits</h2><p>These optional resources are separate from the examples. No purchase is required to run the checks.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-a_tools">Explore StackCheck developer tools<span>Tools ↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-a_wahvap">Agent memory &amp; CLAUDE.md kit<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-a_xrsiz">Short-video export &amp; pacing kit<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-a_ayazln">ShortForge video QA CLI<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-a_mskxvc">Payment ledger &amp; AI billing kit<span>Gumroad ↗</span></a></div></section></article></div>
+</main>
+<footer><div class="wrap"><span>StackCheck · Playwright verification · Batch 01</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('.copy')) {
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      done = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { done = document.execCommand('copy'); } catch {}
+      if (done) selection.removeAllRanges();
+    }
+    label.textContent = done ? 'Copied' : 'Selected · Ctrl/Cmd+C';
+    clearTimeout(button.reset);
+    button.reset = setTimeout(() => { label.textContent = 'Copy'; }, 2300);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 130).pop() || links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+markSection();
+addEventListener('scroll', markSection, {passive:true});
+</script>
+</body></html>

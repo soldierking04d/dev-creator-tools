@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why a 4.50:1 contrast ratio can still fail</title>
+<meta name="description" content="Measure an Export button in Chrome at rest and on hover. Catch a rounded WCAG AA failure, then find the first passing gray on a dark slate surface.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-b.html">
+<link rel="icon" href="data:,">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why a 4.50:1 contrast ratio can still fail", "description": "Measure an Export button in Chrome at rest and on hover. Catch a rounded WCAG AA failure, then find the first passing gray on a dark slate surface.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-b.html", "inLanguage": "en", "articleSection": "Visual contrast gates", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-b.html#faq", "mainEntity": [{"@type": "Question", "name": "Can a displayed 4.50:1 be a failure?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. A raw 4.4990795 rounds to 4.50 for display but remains below the 4.5 threshold. Compare before formatting."}}, {"@type": "Question", "name": "Why not measure a screenshot with an eyedropper?", "acceptedAnswer": {"@type": "Answer", "text": "Edge pixels mix text and background through anti-aliasing. For opaque flat colors use the intended colors. For variable backgrounds, inspect the surfaces directly behind the text."}}, {"@type": "Question", "name": "Does this check cover a disabled button?", "acceptedAnswer": {"@type": "Answer", "text": "The example tests an enabled button. Text in an inactive control is exempt under SC 1.4.3. Confirm behavior and semantics before applying the exemption."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0d1521;--panel:#121e2e;--ink:#f2f6fd;--copy:#c5d1e1;--muted:#9cacc1;--mint:#63e5c2;--line:#2b3a4e;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--copy);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}a:hover{color:white}a:focus-visible,summary:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid #f4c67a;outline-offset:4px}
+.wrap{width:min(1130px,90%);margin:auto}.top{border-bottom:1px solid var(--line);background:#0a121d}.bar,.brand,.tabs,.meta,.codehead,.copy,footer .wrap{display:flex;align-items:center}.bar,footer .wrap,.codehead{justify-content:space-between}
+.bar{min-height:76px;gap:20px}.brand{gap:11px;font-size:20px;letter-spacing:-.6px;font-weight:710;color:var(--ink)}.brand span{border-left:1px solid #405068;padding-left:15px;margin-left:5px;font-size:14px;font-weight:450;color:var(--muted);letter-spacing:0}
+.tabs{gap:8px}.tabs a{color:var(--copy);font-size:14px;padding:7px 13px;border-radius:7px;text-decoration:none}.tabs span{font:12px var(--mono);margin-right:8px;color:var(--muted)}.tabs a[aria-current],.tabs a:hover{background:#13322f;color:var(--mint)}.tabs a[aria-current] span{color:inherit}
+.hero{display:grid;grid-template-columns:1.36fr 1fr;gap:6%;align-items:center;padding:64px 0 54px;border-bottom:1px solid var(--line)}
+.eyebrow,.label,.count,.caption,.flag{font:600 12px/1.5 var(--mono);letter-spacing:1.45px;text-transform:uppercase;color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:11px}.eyebrow:before{content:"";width:24px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary{color:var(--ink)}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(38px,4.05vw,57px);line-height:1.08;letter-spacing:-.032em;margin:18px 0 20px;text-wrap:balance}h2{font-size:32px;letter-spacing:-1px;line-height:1.22;margin:8px 0 20px;text-wrap:balance}
+.deck{font-size:19px;line-height:1.55;color:#becde0;max-width:57ch}.meta{gap:10px;flex-wrap:wrap;color:var(--muted);font:13px/1.55 var(--mono);margin-top:25px}.meta i{width:4px;height:4px;background:#61738d;border-radius:50%}.meta svg{color:var(--mint)}
+.diagram{background:var(--panel);border:1px solid #32455b;border-radius:13px;overflow:hidden}.diagram .caption{color:#c8d8e9;padding:17px 21px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);letter-spacing:1px}.caption span{color:var(--mint)}
+.plot{background-color:#0e1928;background-image:radial-gradient(#233246 .8px,transparent .8px);background-size:14px 14px;padding:10px 10px 5px}.plot svg{display:block;width:100%;height:auto;font:14px var(--mono);fill:#d9e4f4}.diagram figcaption{padding:14px 20px;font-size:14px;border-top:1px solid var(--line);line-height:1.5;color:#c2cede}
+.layout{display:grid;grid-template-columns:232px minmax(0,780px);gap:7.5%;align-items:start;padding:50px 0 80px}.toc{position:sticky;top:34px}.toc .label{color:var(--muted);margin-bottom:15px}.toc a{display:flex;gap:12px;padding:8px 12px;border-left:2px solid var(--line);text-decoration:none;color:#bac9dc;font-size:14px;line-height:1.5}.toc a span{font:12px/1.8 var(--mono);color:#91a4be}.toc a:hover,.toc a[aria-current]{color:var(--mint);border-color:var(--mint);background:linear-gradient(90deg,#13312e,transparent)}.toc a[aria-current] span{color:inherit}
+.lead{font-size:21px;line-height:1.6;color:#dbe5f3;letter-spacing:-.22px;border-left:3px solid var(--mint);padding:0 0 0 22px;margin-bottom:40px}article{min-width:0}article p,article ol{margin:0 0 18px}article section+section{margin-top:42px;padding-top:38px;border-top:1px solid var(--line)}ol{padding-left:25px}li{padding-left:5px;margin:12px 0}li::marker{color:var(--mint);font-weight:600}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;table-layout:fixed;border:1px solid var(--line);border-radius:9px;font-size:15px;line-height:1.53;margin:25px 0 0}th,td{text-align:left;padding:15px 16px;vertical-align:top;overflow-wrap:anywhere}thead th{font-weight:600;background:#192638;color:#e1ebf9}thead th:first-child{width:30%}thead th:last-child{width:40%}tbody th,td{border-top:1px solid var(--line);background:#111c2b}tbody th{color:#ecf1fa;font-weight:560}
+aside{padding:19px 22px;border-radius:6px;border-left:3px solid #f6bf77;background:#24232a;color:#e2dacf;font-size:16px}aside strong{display:block;color:#ffd391;margin-bottom:4px}
+.example{margin:25px 0;border:1px solid #304057;border-radius:10px;background:#09111c;overflow:hidden}.codehead{padding:11px 15px 11px 19px;background:#172435;border-bottom:1px solid var(--line);font:14px var(--mono);gap:8px}.codehead b{color:var(--mint);font-weight:500}.copy{border:1px solid #52657e;border-radius:6px;padding:7px 12px;gap:8px;font-weight:600;line-height:1.4;font-family:inherit;font-size:13px;color:#edf5ff;background:#203249;cursor:pointer}.copy:hover{border-color:var(--mint);color:var(--mint)}.copy svg{width:15px;height:15px}
+pre{overflow:auto;padding:21px;margin:0;tab-size:4;max-height:39rem;scrollbar-color:#53687f #101c2b}pre,code,samp{font:14px/1.68 var(--mono);color:#d5e4f5}code .k{color:#c2adff}code .s{color:#a1e8c3}code .n{color:#8fcdff}code .m{color:#ffcd92}.result{background:#0d2126;padding:15px 19px 17px;border-top:1px solid #29474e}.flag{display:block;font-size:11px;margin-bottom:7px}samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#caf5ed}
+details{border-bottom:1px solid var(--line)}summary{font-weight:580;padding:17px 0;cursor:pointer;line-height:1.5}summary::marker{color:var(--mint)}details p{font-size:16px}.refs a{display:block;margin:7px 0;font-size:16px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tools a{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid #304054;border-radius:8px;text-decoration:none;color:#e0eafa;padding:15px 17px;font-size:15px;gap:12px;line-height:1.5}.tools a:first-child{grid-column:1/-1;background:#102927;border-color:#25564f}.tools a:hover{border-color:var(--mint)}.tools span{font:12px var(--mono);color:var(--mint);white-space:nowrap}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:14px}footer .wrap{gap:16px;flex-wrap:wrap}.skip{position:absolute;left:14px;top:-200px}.skip:focus{top:10px;background:#0b1521;padding:10px}
+@media(max-width:980px){.hero{gap:4%;grid-template-columns:1.15fr 1fr}.layout{grid-template-columns:205px minmax(0,1fr);gap:5%}.brand span{display:none}.tools{grid-template-columns:1fr}.diagram .caption{font-size:11px}.deck{font-size:17px}.meta{font-size:12px}}
+@media(max-width:800px){.hero{grid-template-columns:1fr;padding:35px 0;gap:27px}.diagram{width:min(100%,470px)}.layout{display:block;padding:25px 0 50px}.toc{position:static;display:grid;grid-template-columns:1fr 1fr;margin-bottom:33px}.toc .label{grid-column:1/-1}.toc a{font-size:13px;gap:7px;padding:7px 9px}.bar{flex-wrap:wrap;gap:10px;padding:15px 0}.tabs a{font-size:13px;padding:7px}.tabs span{margin-right:5px}.tabs{gap:4px}.lead{font-size:19px}.brand{font-size:18px}.brand span{display:inline}.meta{margin-top:18px}.deck{max-width:none}h1{font-size:clamp(35px,7vw,46px)}}
+@media(max-width:570px){body{font-size:16px}.wrap{width:91%}.tabs{width:100%;justify-content:space-between}.tabs a{font-size:12px;padding:6px 4px}.tabs span{font-size:11px}.eyebrow{font-size:11px;letter-spacing:.9px}.diagram .caption{padding:13px}.diagram figcaption{font-size:13px;padding:12px 14px}.plot{padding:5px}.toc a{padding-left:6px}.lead{padding-left:15px}h2{font-size:27px}table,tbody,tr,td,tbody th{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}td,tbody th{padding:5px 14px;border:0}tbody th{padding-top:15px;color:var(--mint)}td:last-child{padding-bottom:14px}tr+tr{border-top:1px solid var(--line)}td:before{content:attr(data-label) " · ";font-weight:600;color:#e4efff}pre,code,samp{font-size:13px}pre{padding:15px;max-height:66vh}.codehead{padding:10px 12px;font-size:13px}.copy{padding:8px}.tools a{padding:13px;font-size:14px}.meta{gap:7px}.example{border-radius:7px}}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header class="top"><div class="wrap bar"><div class="brand"><svg width="31" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#63e5c2"/><path d="m2 15 14 7 14-7M2 22l14 7 14-7" fill="none" stroke="#63e5c2" stroke-width="2.8" stroke-linejoin="round"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav aria-label="Batch 1 guides" class="tabs"><a href="playwright-deterministic-qa-p01-a.html"><span>01</span>Timing</a><a href="playwright-deterministic-qa-p01-b.html" aria-current="page"><span>02</span>Contrast</a><a href="playwright-deterministic-qa-p01-c.html"><span>03</span>Persistence</a></nav></div></header>
+<main class="wrap" id="guide">
+<div class="hero"><div><div class="eyebrow">Playwright / Visual contrast gates</div>
+<h1>Why a 4.50:1 contrast ratio can still fail</h1><p class="deck">Measure an Export button in Chrome at rest and on hover. Catch a rounded WCAG AA failure, then find the first passing gray on a dark slate surface.</p>
+<div class="meta"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m4.5 8 2.3 2.3 4.5-4.6"/></svg>Chrome tested<i></i>Python 3.12<i></i>2 examples</div></div>
+<figure class="diagram"><div class="caption">Text contrast by state<span>Fig. 02</span></div><div class="plot"><svg viewBox="0 0 412 184" role="img" aria-label="The hover color falls just below the 4.5:1 threshold."><g fill="#25374c"><rect x="78" y="36" width="240" height="13" rx="3"/><rect x="78" y="88" width="240" height="13" rx="3"/><rect x="78" y="140" width="240" height="13" rx="3"/></g>
+<g fill="#63e5c2"><rect x="78" y="36" width="209" height="13" rx="3"/><rect x="78" y="140" width="209" height="13" rx="3"/></g>
+<rect x="78" y="88" width="134.97" height="13" rx="3" fill="#f4b378"/><path d="M213 23V168" stroke="#f4f7ff" stroke-dasharray="3 3"/>
+<text x="213" y="16" text-anchor="middle" font-size="13">AA 4.5</text>
+<text x="14" y="48">Rest</text><text x="14" y="100">Hover</text><text x="14" y="152">Fixed</text>
+<text x="336" y="48">6.9627</text><text x="336" y="100" fill="#ffc58a">4.4991</text><text x="336" y="152">6.9627</text></svg></div><figcaption>The hover color falls just below the 4.5:1 threshold.</figcaption></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><div class="label">On this page</div><a href="#diagnosis"><span>01</span>Choose the threshold</a><a href="#reproduce"><span>02</span>Measure the hover state</a><a href="#verify"><span>03</span>Find the boundary</a><a href="#repair"><span>04</span>Handle complex surfaces</a><a href="#faq"><span>05</span>Common questions</a><a href="#references"><span>06</span>References</a><a href="#tools"><span>07</span>Tools and kits</a></nav>
+<article aria-label="Why a 4.50:1 contrast ratio can still fail"><p class="lead">The screenshot baseline is clean. A designer hovers over Export and the label fades. The audit report says 4.50:1. Inspect the unrounded value and the same pair measures <strong>4.4990795:1</strong>. That tiny difference changes the verdict for normal text.</p>
+<section id="diagnosis"><div class="count">01 / 07</div><h2>Choose the threshold</h2><p>For the enabled 16 CSS pixel, regular-weight label in this example, WCAG 2.2 success criterion 1.4.3 at level AA requires a contrast ratio of at least 4.5:1. The W3C guidance treats that value as a threshold. Compare the full result first and round only the number shown to the reader.</p>
+<p>Choose the rule before collecting colors. The size of the button does not make the type large. Text, control outlines and decorative artwork have different scopes.</p><table><thead><tr><th scope="col">What is being checked</th><th scope="col">AA minimum</th><th scope="col">How to classify it</th></tr></thead><tbody><tr><th scope="row">Normal text</th><td data-label="AA minimum">4.5:1</td><td data-label="How to classify it">Includes the enabled button label in this lab, in its resting and hovered states.</td></tr><tr><th scope="row">Large-scale text</th><td data-label="AA minimum">3:1</td><td data-label="How to classify it">At least 18 pt regular or 14 pt bold, about 24 or 18.67 CSS px respectively.</td></tr><tr><th scope="row">Required non-text visual cues</th><td data-label="AA minimum">3:1</td><td data-label="How to classify it">Apply SC 1.4.11 to information needed to identify a control or state against adjacent colors.</td></tr><tr><th scope="row">Inactive control</th><td data-label="AA minimum">Exempt here</td><td data-label="How to classify it">Confirm that it is actually inactive. A muted but usable control still needs review.</td></tr></tbody></table></section>
+<section id="reproduce"><div class="count">02 / 07</div><h2>Measure the hover state</h2><p>The lab uses two opaque sRGB colors with a flat background on the same element. Its ancestors have no transparency, filters or blending. Save the Python file and run it with Playwright and desktop Chrome. The pointer starts away from the button. Playwright then hovers over it and changes the CSS class while the pointer stays in place.</p>
+<p>Each byte is divided by 255 and linearized using the sRGB transfer function. Relative luminance weights red, green and blue by 0.2126, 0.7152 and 0.0722. Add 0.05 to each luminance and divide the lighter result by the darker one. Doing the weighted sum on the original bytes gives the wrong answer.</p><figure class="example"><figcaption class="codehead"><span><b>Python</b> · contrast.py</span><button class="copy" type="button" data-copy="contrast" aria-label="Copy contrast.py"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="6" width="11" height="12" rx="2"/><path d="M13 4V2H2V13H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="contrast.py source"><code id="contrast" class="language-python"><span class="k">import</span> re
+<span class="k">from</span> playwright.sync_api <span class="k">import</span> sync_playwright
+
+<span class="k">def</span> <span class="n">luminance</span>(css):
+    match = re.fullmatch(<span class="s">r</span><span class="s">&quot;</span><span class="s">rgb</span><span class="s">\</span><span class="s">((</span><span class="s">\</span><span class="s">d+), (</span><span class="s">\</span><span class="s">d+), (</span><span class="s">\</span><span class="s">d+)</span><span class="s">\</span><span class="s">)</span><span class="s">&quot;</span>, css)
+    <span class="k">if</span> not match:
+        <span class="k">raise</span> ValueError(<span class="s">&quot;</span><span class="s">Review non-opaque or non-sRGB color</span><span class="s">&quot;</span>)
+    channels = [<span class="n">int</span>(s) / <span class="m">255</span> <span class="k">for</span> s in match.groups()]
+    linear = [v / <span class="m">12.92</span> <span class="k">if</span> v &lt;= <span class="m">0.04045</span> <span class="k">else</span>
+              ((v + <span class="m">0.055</span>) / <span class="m">1.055</span>) ** <span class="m">2.4</span> <span class="k">for</span> v in channels]
+    <span class="k">return</span> <span class="n">sum</span>(w * v <span class="k">for</span> w, v in <span class="n">zip</span>((<span class="m">0.2126</span>, <span class="m">0.7152</span>, <span class="m">0.0722</span>), linear))
+
+<span class="k">def</span> <span class="n">measure</span>(label):
+    fg, bg, opacity, image = label.evaluate(<span class="s">&quot;&quot;&quot;</span><span class="s">el =&gt; </span><span class="s">{</span><span class="s">
+</span><span class="s">      const s = getComputedStyle(el);</span><span class="s">
+</span><span class="s">      return [s.color, s.backgroundColor, s.opacity, s.backgroundImage];</span><span class="s">
+</span><span class="s">    }</span><span class="s">&quot;&quot;&quot;</span>)
+    <span class="k">if</span> opacity != <span class="s">&quot;</span><span class="s">1</span><span class="s">&quot;</span> or image != <span class="s">&quot;</span><span class="s">none</span><span class="s">&quot;</span>:
+        <span class="k">raise</span> ValueError(<span class="s">&quot;</span><span class="s">Review compositing</span><span class="s">&quot;</span>)
+    low, high = <span class="n">sorted</span>(<span class="n">map</span>(luminance, (fg, bg)))
+    <span class="k">return</span> (high + <span class="m">0.05</span>) / (low + <span class="m">0.05</span>)
+
+<span class="k">with</span> sync_playwright() <span class="k">as</span> pw:
+    browser = pw.chromium.launch(channel=<span class="s">&quot;</span><span class="s">chrome</span><span class="s">&quot;</span>)
+    page = browser.new_page()
+    page.set_content(<span class="s">&quot;&quot;&quot;</span><span class="s">
+</span><span class="s">      &lt;style&gt;</span><span class="s">
+</span><span class="s">        button </span><span class="s">{</span><span class="s"> background:#0f172a; color:#94a3b8; font:16px Arial }</span><span class="s">
+</span><span class="s">        button:hover </span><span class="s">{</span><span class="s"> color:#678492 }</span><span class="s">
+</span><span class="s">        button.fixed:hover </span><span class="s">{</span><span class="s"> color:#94a3b8 }</span><span class="s">
+</span><span class="s">      &lt;/style&gt;</span><span class="s">
+</span><span class="s">      &lt;button&gt;Export&lt;/button&gt;</span><span class="s">&quot;&quot;&quot;</span>)
+    label = page.get_by_role(<span class="s">&quot;</span><span class="s">button</span><span class="s">&quot;</span>, name=<span class="s">&quot;</span><span class="s">Export</span><span class="s">&quot;</span>)
+    page.mouse.move(<span class="m">400</span>, <span class="m">300</span>)
+    ratios = [measure(label)]
+    label.hover()
+    ratios.append(measure(label))
+    label.evaluate(<span class="s">&quot;</span><span class="s">el =&gt; el.classList.add(</span><span class="s">&#x27;</span><span class="s">fixed</span><span class="s">&#x27;</span><span class="s">)</span><span class="s">&quot;</span>)
+    ratios.append(measure(label))
+    <span class="k">for</span> state, value in <span class="n">zip</span>((<span class="s">&quot;</span><span class="s">rest</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">hover</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">fixed</span><span class="s">&quot;</span>), ratios):
+        <span class="n">print</span>(state, <span class="s">f</span><span class="s">&quot;</span><span class="s">{</span>value<span class="s">:</span><span class="s">.4f</span><span class="s">}</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">PASS</span><span class="s">&quot;</span> <span class="k">if</span> value &gt;= <span class="m">4.5</span> <span class="k">else</span> <span class="s">&quot;</span><span class="s">FAIL</span><span class="s">&quot;</span>)
+    <span class="k">assert</span> [r &gt;= <span class="m">4.5</span> <span class="k">for</span> r in ratios] == [<span class="k">True</span>, <span class="k">False</span>, <span class="k">True</span>]
+    browser.close()</code></pre>
+<div class="result"><span class="flag">Observed output</span><samp>rest 6.9627 PASS
+hover 4.4991 FAIL
+fixed 6.9627 PASS</samp></div></figure><p>The deliberately failing hover uses <strong>#678492</strong> against <strong>#0f172a</strong>. Formatting to two decimal places would produce 4.50. Reusing the resting label color, <strong>#94a3b8</strong>, restores a margin of over two ratio points. In a real design, keep a distinct hover cue such as an underline or a change to the outline.</p>
+<aside><strong>Use the right assertion.</strong> This regression lab expects one known failure to prove sensitivity. A release gate should require every in-scope state to pass and send unsupported surfaces to review. Silently skipping a failed measurement makes the report misleading.</aside></section>
+<section id="verify"><div class="count">03 / 07</div><h2>Find the boundary</h2><p>To check the cutoff independently, restrict the search to opaque neutral grays lighter than this exact surface. Solve the ratio inequality for the minimum foreground luminance. A gray’s three channels are equal and the weights sum to one, so its linear channel value is also its luminance. This standalone Python calculation checks adjacent 8-bit choices.</p><figure class="example"><figcaption class="codehead"><span><b>Python</b> · boundary.py</span><button class="copy" type="button" data-copy="boundary" aria-label="Copy boundary.py"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="6" width="11" height="12" rx="2"/><path d="M13 4V2H2V13H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="boundary.py source"><code id="boundary" class="language-python"><span class="k">def</span> <span class="n">linear</span>(byte):
+    v = byte / <span class="m">255</span>
+    <span class="k">if</span> v &lt;= <span class="m">0.04045</span>:
+        <span class="k">return</span> v / <span class="m">12.92</span>
+    <span class="k">return</span> ((v + <span class="m">0.055</span>) / <span class="m">1.055</span>) ** <span class="m">2.4</span>
+
+r, g, b = <span class="n">map</span>(linear, <span class="n">bytes</span>.fromhex(<span class="s">&quot;</span><span class="s">0f172a</span><span class="s">&quot;</span>))
+surface = <span class="m">0.2126</span> * r + <span class="m">0.7152</span> * g + <span class="m">0.0722</span> * b
+target = <span class="m">4.5</span> * (surface + <span class="m">0.05</span>) - <span class="m">0.05</span>
+first = <span class="n">next</span>(i <span class="k">for</span> i in <span class="n">range</span>(<span class="m">256</span>) <span class="k">if</span> linear(i) &gt;= target)
+<span class="k">assert</span> first == <span class="m">128</span>
+<span class="k">for</span> i in (first - <span class="m">1</span>, first):
+    ratio = (linear(i) + <span class="m">0.05</span>) / (surface + <span class="m">0.05</span>)
+    <span class="n">print</span>(<span class="s">&quot;</span><span class="s">#</span><span class="s">&quot;</span> + <span class="s">f</span><span class="s">&quot;</span><span class="s">{</span>i<span class="s">:</span><span class="s">02x</span><span class="s">}</span><span class="s">&quot;</span> * <span class="m">3</span>, <span class="s">f</span><span class="s">&quot;</span><span class="s">{</span>ratio<span class="s">:</span><span class="s">.4f</span><span class="s">}</span><span class="s">&quot;</span>, ratio &gt;= <span class="m">4.5</span>)</code></pre>
+<div class="result"><span class="flag">Observed output</span><samp>#7f7f7f 4.4586 False
+#808080 4.5203 True</samp></div></figure><p>The one-step change from 127 to 128 crosses the threshold. That is useful for a boundary test. For a real theme, choose a token with headroom and remeasure it on each surface. A passing neutral gray says nothing about a blue link with the same red channel.</p></section>
+<section id="repair"><div class="count">04 / 07</div><h2>Handle complex surfaces</h2><p>The browser probe rejects several unsupported values on the target. It cannot discover every layer behind a glyph. Before reusing it, inspect the paint stack and classify the result as pass, fail or needs review.</p>
+<ol><li><strong>Transparent backgrounds.</strong> Resolve the actual backing surface, including ancestor opacity, overlays and pseudo-elements. A transparent computed background does not imply a white canvas. For simple alpha in a known compositing space, composite the layers in paint order before converting the resulting sRGB colors to luminance.</li>
+<li><strong>Gradients and images.</strong> Identify the least favorable background under the text at each breakpoint. Use a controlled capture with the text hidden but layout unchanged to inspect the background. Avoid sampling anti-aliased glyph edges as the text color.</li>
+<li><strong>Transitions and keyboard use.</strong> Reproduce focus with keyboard navigation and check the focused element. Measure the intended stable state after fonts and transitions settle. Separately review transient loss of visibility and the focus indicator itself.</li>
+<li><strong>CI evidence.</strong> Record theme, locator, state, viewport, color pair, raw ratio and threshold. Attach the cropped screenshot and browser version. Compare snapshots in a pinned environment to catch geometry changes that arithmetic cannot detect.</li></ol>
+<p>A pixel diff can stay empty when both images contain the same inaccessible colors. Keep the numeric check independent of baseline approvals. A single passing pair cannot establish whole-page WCAG conformance.</p></section>
+<section id="faq"><div class="count">05 / 07</div><h2>Common questions</h2><details><summary>Can a displayed 4.50:1 be a failure?</summary><p>Yes. A raw 4.4990795 rounds to 4.50 for display but remains below the 4.5 threshold. Compare before formatting.</p></details><details><summary>Why not measure a screenshot with an eyedropper?</summary><p>Edge pixels mix text and background through anti-aliasing. For opaque flat colors use the intended colors. For variable backgrounds, inspect the surfaces directly behind the text.</p></details><details><summary>Does this check cover a disabled button?</summary><p>The example tests an enabled button. Text in an inactive control is exempt under SC 1.4.3. Confirm behavior and semantics before applying the exemption.</p></details></section>
+<section id="references"><div class="count">06 / 07</div><h2>References</h2><div class="refs"><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">W3C · Contrast minimum and rounding ↗</a><a href="https://www.w3.org/TR/WCAG22/#dfn-relative-luminance">W3C · Relative luminance ↗</a><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">W3C · Non-text contrast ↗</a></div></section>
+<section id="tools"><div class="count">07 / 07</div><h2>Tools and kits</h2><p>These optional resources are separate from the examples. No purchase is required to run the checks.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-b_tools">Explore StackCheck developer tools<span>Tools ↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-b_wahvap">Agent memory &amp; CLAUDE.md kit<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-b_xrsiz">Short-video export &amp; pacing kit<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-b_ayazln">ShortForge video QA CLI<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-b_mskxvc">Payment ledger &amp; AI billing kit<span>Gumroad ↗</span></a></div></section></article></div>
+</main>
+<footer><div class="wrap"><span>StackCheck · Playwright verification · Batch 01</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('.copy')) {
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      done = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { done = document.execCommand('copy'); } catch {}
+      if (done) selection.removeAllRanges();
+    }
+    label.textContent = done ? 'Copied' : 'Selected · Ctrl/Cmd+C';
+    clearTimeout(button.reset);
+    button.reset = setTimeout(() => { label.textContent = 'Copy'; }, 2300);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 130).pop() || links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+markSection();
+addEventListener('scroll', markSection, {passive:true});
+</script>
+</body></html>

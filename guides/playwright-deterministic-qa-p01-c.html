@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Did the Save button actually write a row?</title>
+<meta name="description" content="Trace a real browser submission through HTTP and SQLite. Replay the same request, read from a separate connection, then reopen the receipt in a fresh browser context.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-c.html">
+<link rel="icon" href="data:,">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Did the Save button actually write a row?", "description": "Trace a real browser submission through HTTP and SQLite. Replay the same request, read from a separate connection, then reopen the receipt in a fresh browser context.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-c.html", "inLanguage": "en", "articleSection": "Zero-mock E2E testing", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}}</script>
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "@id": "https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-c.html#faq", "mainEntity": [{"@type": "Question", "name": "Does a fresh browser context also reset SQLite?", "acceptedAnswer": {"@type": "Answer", "text": "No. It isolates browser storage. The server and database live outside the browser, which is exactly why the receipt should remain readable."}}, {"@type": "Question", "name": "Why use a temporary file instead of an in-memory database?", "acceptedAnswer": {"@type": "Answer", "text": "Separate ordinary in-memory SQLite connections have independent databases. A named temporary file lets the writer and the independent reader open the same storage without sharing a connection."}}, {"@type": "Question", "name": "What should happen when the same key carries a different order?", "acceptedAnswer": {"@type": "Answer", "text": "Reject the conflict according to the API contract and preserve the original effect. The lab accepts only an ID. A business endpoint should compare the original payload as well."}}]}</script>
+<style>:root{color-scheme:dark;--bg:#0d1521;--panel:#121e2e;--ink:#f2f6fd;--copy:#c5d1e1;--muted:#9cacc1;--mint:#63e5c2;--line:#2b3a4e;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace}
+*{box-sizing:border-box}html{scroll-padding-top:24px}body{margin:0;background:var(--bg);color:var(--copy);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif}
+a{color:var(--mint);text-decoration-thickness:1px;text-underline-offset:4px}a:hover{color:white}a:focus-visible,summary:focus-visible,button:focus-visible,[tabindex]:focus-visible{outline:3px solid #f4c67a;outline-offset:4px}
+.wrap{width:min(1130px,90%);margin:auto}.top{border-bottom:1px solid var(--line);background:#0a121d}.bar,.brand,.tabs,.meta,.codehead,.copy,footer .wrap{display:flex;align-items:center}.bar,footer .wrap,.codehead{justify-content:space-between}
+.bar{min-height:76px;gap:20px}.brand{gap:11px;font-size:20px;letter-spacing:-.6px;font-weight:710;color:var(--ink)}.brand span{border-left:1px solid #405068;padding-left:15px;margin-left:5px;font-size:14px;font-weight:450;color:var(--muted);letter-spacing:0}
+.tabs{gap:8px}.tabs a{color:var(--copy);font-size:14px;padding:7px 13px;border-radius:7px;text-decoration:none}.tabs span{font:12px var(--mono);margin-right:8px;color:var(--muted)}.tabs a[aria-current],.tabs a:hover{background:#13322f;color:var(--mint)}.tabs a[aria-current] span{color:inherit}
+.hero{display:grid;grid-template-columns:1.36fr 1fr;gap:6%;align-items:center;padding:64px 0 54px;border-bottom:1px solid var(--line)}
+.eyebrow,.label,.count,.caption,.flag{font:600 12px/1.5 var(--mono);letter-spacing:1.45px;text-transform:uppercase;color:var(--mint)}.eyebrow{display:flex;align-items:center;gap:11px}.eyebrow:before{content:"";width:24px;height:2px;background:currentColor}
+h1,h2,h3,strong,summary{color:var(--ink)}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(38px,4.05vw,57px);line-height:1.08;letter-spacing:-.032em;margin:18px 0 20px;text-wrap:balance}h2{font-size:32px;letter-spacing:-1px;line-height:1.22;margin:8px 0 20px;text-wrap:balance}
+.deck{font-size:19px;line-height:1.55;color:#becde0;max-width:57ch}.meta{gap:10px;flex-wrap:wrap;color:var(--muted);font:13px/1.55 var(--mono);margin-top:25px}.meta i{width:4px;height:4px;background:#61738d;border-radius:50%}.meta svg{color:var(--mint)}
+.diagram{background:var(--panel);border:1px solid #32455b;border-radius:13px;overflow:hidden}.diagram .caption{color:#c8d8e9;padding:17px 21px;display:flex;justify-content:space-between;border-bottom:1px solid var(--line);letter-spacing:1px}.caption span{color:var(--mint)}
+.plot{background-color:#0e1928;background-image:radial-gradient(#233246 .8px,transparent .8px);background-size:14px 14px;padding:10px 10px 5px}.plot svg{display:block;width:100%;height:auto;font:14px var(--mono);fill:#d9e4f4}.diagram figcaption{padding:14px 20px;font-size:14px;border-top:1px solid var(--line);line-height:1.5;color:#c2cede}
+.layout{display:grid;grid-template-columns:232px minmax(0,780px);gap:7.5%;align-items:start;padding:50px 0 80px}.toc{position:sticky;top:34px}.toc .label{color:var(--muted);margin-bottom:15px}.toc a{display:flex;gap:12px;padding:8px 12px;border-left:2px solid var(--line);text-decoration:none;color:#bac9dc;font-size:14px;line-height:1.5}.toc a span{font:12px/1.8 var(--mono);color:#91a4be}.toc a:hover,.toc a[aria-current]{color:var(--mint);border-color:var(--mint);background:linear-gradient(90deg,#13312e,transparent)}.toc a[aria-current] span{color:inherit}
+.lead{font-size:21px;line-height:1.6;color:#dbe5f3;letter-spacing:-.22px;border-left:3px solid var(--mint);padding:0 0 0 22px;margin-bottom:40px}article{min-width:0}article p,article ol{margin:0 0 18px}article section+section{margin-top:42px;padding-top:38px;border-top:1px solid var(--line)}ol{padding-left:25px}li{padding-left:5px;margin:12px 0}li::marker{color:var(--mint);font-weight:600}
+table{width:100%;border-collapse:separate;border-spacing:0;overflow:hidden;table-layout:fixed;border:1px solid var(--line);border-radius:9px;font-size:15px;line-height:1.53;margin:25px 0 0}th,td{text-align:left;padding:15px 16px;vertical-align:top;overflow-wrap:anywhere}thead th{font-weight:600;background:#192638;color:#e1ebf9}thead th:first-child{width:30%}thead th:last-child{width:40%}tbody th,td{border-top:1px solid var(--line);background:#111c2b}tbody th{color:#ecf1fa;font-weight:560}
+aside{padding:19px 22px;border-radius:6px;border-left:3px solid #f6bf77;background:#24232a;color:#e2dacf;font-size:16px}aside strong{display:block;color:#ffd391;margin-bottom:4px}
+.example{margin:25px 0;border:1px solid #304057;border-radius:10px;background:#09111c;overflow:hidden}.codehead{padding:11px 15px 11px 19px;background:#172435;border-bottom:1px solid var(--line);font:14px var(--mono);gap:8px}.codehead b{color:var(--mint);font-weight:500}.copy{border:1px solid #52657e;border-radius:6px;padding:7px 12px;gap:8px;font-weight:600;line-height:1.4;font-family:inherit;font-size:13px;color:#edf5ff;background:#203249;cursor:pointer}.copy:hover{border-color:var(--mint);color:var(--mint)}.copy svg{width:15px;height:15px}
+pre{overflow:auto;padding:21px;margin:0;tab-size:4;max-height:39rem;scrollbar-color:#53687f #101c2b}pre,code,samp{font:14px/1.68 var(--mono);color:#d5e4f5}code .k{color:#c2adff}code .s{color:#a1e8c3}code .n{color:#8fcdff}code .m{color:#ffcd92}.result{background:#0d2126;padding:15px 19px 17px;border-top:1px solid #29474e}.flag{display:block;font-size:11px;margin-bottom:7px}samp{display:block;white-space:pre-wrap;overflow-wrap:anywhere;color:#caf5ed}
+details{border-bottom:1px solid var(--line)}summary{font-weight:580;padding:17px 0;cursor:pointer;line-height:1.5}summary::marker{color:var(--mint)}details p{font-size:16px}.refs a{display:block;margin:7px 0;font-size:16px}.tools{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tools a{display:flex;justify-content:space-between;align-items:center;background:var(--panel);border:1px solid #304054;border-radius:8px;text-decoration:none;color:#e0eafa;padding:15px 17px;font-size:15px;gap:12px;line-height:1.5}.tools a:first-child{grid-column:1/-1;background:#102927;border-color:#25564f}.tools a:hover{border-color:var(--mint)}.tools span{font:12px var(--mono);color:var(--mint);white-space:nowrap}
+footer{border-top:1px solid var(--line);padding:24px 0;color:var(--muted);font-size:14px}footer .wrap{gap:16px;flex-wrap:wrap}.skip{position:absolute;left:14px;top:-200px}.skip:focus{top:10px;background:#0b1521;padding:10px}
+@media(max-width:980px){.hero{gap:4%;grid-template-columns:1.15fr 1fr}.layout{grid-template-columns:205px minmax(0,1fr);gap:5%}.brand span{display:none}.tools{grid-template-columns:1fr}.diagram .caption{font-size:11px}.deck{font-size:17px}.meta{font-size:12px}}
+@media(max-width:800px){.hero{grid-template-columns:1fr;padding:35px 0;gap:27px}.diagram{width:min(100%,470px)}.layout{display:block;padding:25px 0 50px}.toc{position:static;display:grid;grid-template-columns:1fr 1fr;margin-bottom:33px}.toc .label{grid-column:1/-1}.toc a{font-size:13px;gap:7px;padding:7px 9px}.bar{flex-wrap:wrap;gap:10px;padding:15px 0}.tabs a{font-size:13px;padding:7px}.tabs span{margin-right:5px}.tabs{gap:4px}.lead{font-size:19px}.brand{font-size:18px}.brand span{display:inline}.meta{margin-top:18px}.deck{max-width:none}h1{font-size:clamp(35px,7vw,46px)}}
+@media(max-width:570px){body{font-size:16px}.wrap{width:91%}.tabs{width:100%;justify-content:space-between}.tabs a{font-size:12px;padding:6px 4px}.tabs span{font-size:11px}.eyebrow{font-size:11px;letter-spacing:.9px}.diagram .caption{padding:13px}.diagram figcaption{font-size:13px;padding:12px 14px}.plot{padding:5px}.toc a{padding-left:6px}.lead{padding-left:15px}h2{font-size:27px}table,tbody,tr,td,tbody th{display:block}thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}td,tbody th{padding:5px 14px;border:0}tbody th{padding-top:15px;color:var(--mint)}td:last-child{padding-bottom:14px}tr+tr{border-top:1px solid var(--line)}td:before{content:attr(data-label) " · ";font-weight:600;color:#e4efff}pre,code,samp{font-size:13px}pre{padding:15px;max-height:66vh}.codehead{padding:10px 12px;font-size:13px}.copy{padding:8px}.tools a{padding:13px;font-size:14px}.meta{gap:7px}.example{border-radius:7px}}
+</style>
+</head>
+<body id="top">
+<a class="skip" href="#guide">Skip to guide</a>
+<header class="top"><div class="wrap bar"><div class="brand"><svg width="31" height="32" viewBox="0 0 32 32" aria-hidden="true"><path d="M2 9 16 2 30 9 16 16Z" fill="#63e5c2"/><path d="m2 15 14 7 14-7M2 22l14 7 14-7" fill="none" stroke="#63e5c2" stroke-width="2.8" stroke-linejoin="round"/></svg>StackCheck<span>Engineering guides</span></div>
+<nav aria-label="Batch 1 guides" class="tabs"><a href="playwright-deterministic-qa-p01-a.html"><span>01</span>Timing</a><a href="playwright-deterministic-qa-p01-b.html"><span>02</span>Contrast</a><a href="playwright-deterministic-qa-p01-c.html" aria-current="page"><span>03</span>Persistence</a></nav></div></header>
+<main class="wrap" id="guide">
+<div class="hero"><div><div class="eyebrow">Playwright / Zero-mock E2E testing</div>
+<h1>Did the Save button actually write a row?</h1><p class="deck">Trace a real browser submission through HTTP and SQLite. Replay the same request, read from a separate connection, then reopen the receipt in a fresh browser context.</p>
+<div class="meta"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="m4.5 8 2.3 2.3 4.5-4.6"/></svg>Chrome tested<i></i>Python 3.12<i></i>SQLite</div></div>
+<figure class="diagram"><div class="caption">Evidence for one order<span>Fig. 03</span></div><div class="plot"><svg viewBox="0 0 412 184" role="img" aria-label="Two submissions share one key. Only one row should survive."><g stroke="#79cdb9" fill="none" stroke-width="2"><path d="M117 50H145Q162 50 162 68V116Q162 134 145 134H117M162 92H210l-6 -5m6 5 -6 5M296 92H335l-6 -5m6 5 -6 5"/></g>
+<g fill="#182b40" stroke="#4a637f"><rect x="14" y="29" width="103" height="42" rx="8"/><rect x="14" y="113" width="103" height="42" rx="8"/><rect x="214" y="71" width="82" height="42" rx="8"/></g>
+<g text-anchor="middle"><text x="66" y="55">POST 1</text><text x="66" y="139">POST 2</text><text x="255" y="97">Commit</text><text x="255" y="53" fill="#aebed2" font-size="13">Same key</text>
+<g fill="#183b38" stroke="#63e5c2" stroke-width="1.6"><path d="M340 74V110a29 9 0 0 0 58 0V74Z"/><ellipse cx="369" cy="74" rx="29" ry="9"/><path d="M340 91a29 9 0 0 0 58 0" fill="none"/></g>
+<text x="369" y="145" fill="#63e5c2">1 row</text></g></svg></div><figcaption>Two submissions share one key. Only one row should survive.</figcaption></figure></div>
+<div class="layout"><nav class="toc" aria-label="On this page"><div class="label">On this page</div><a href="#diagnosis"><span>01</span>Define the evidence</a><a href="#reproduce"><span>02</span>Submit and replay</a><a href="#verify"><span>03</span>Reconcile a full run</a><a href="#repair"><span>04</span>Diagnose a false pass</a><a href="#faq"><span>05</span>Common questions</a><a href="#references"><span>06</span>References</a><a href="#tools"><span>07</span>Tools and kits</a></nav>
+<article aria-label="Did the Save button actually write a row?"><p class="lead">The receipt says “Saved.” Support cannot find the order. A success toast can come from optimistic UI, a redirect can precede a failed write, and the original tab can redraw from memory. Test each boundary with the same operation key.</p>
+<section id="diagnosis"><div class="count">01 / 07</div><h2>Define the evidence</h2><p>For this synchronous create operation, agree on an observable contract. A new key starts absent. The form sends it to the application. The server commits before redirecting, a separate connection sees exactly one row, and a new browser session can read the receipt. A repeated submission with that key leaves the effect unchanged.</p>
+<p>Reserve a disposable database per worker. Bind only to loopback and let the operating system select a free port. This keeps tests isolated without clearing shared tables or relying on a particular execution order.</p><table><thead><tr><th scope="col">Evidence</th><th scope="col">What it proves</th><th scope="col">Remaining blind spot</th></tr></thead><tbody><tr><th scope="row">POST and 303</th><td data-label="What it proves">The handler returned a redirect for the submission.</td><td data-label="Remaining blind spot">An early redirect can hide a rolled-back transaction.</td></tr><tr><th scope="row">Independent SQL read</th><td data-label="What it proves">Another connection sees the committed key.</td><td data-label="Remaining blind spot">A receipt endpoint could still read stale data.</td></tr><tr><th scope="row">Fresh context GET</th><td data-label="What it proves">A new browser session renders the saved key.</td><td data-label="Remaining blind spot">The operation could have duplicated a downstream side effect.</td></tr><tr><th scope="row">Replay and row count</th><td data-label="What it proves">Two sequential attempts leave one row in this table.</td><td data-label="Remaining blind spot">Concurrent requests, billing and queue delivery need separate tests.</td></tr></tbody></table></section>
+<section id="reproduce"><div class="count">02 / 07</div><h2>Submit and replay</h2><p>This is a small working application and its browser test in one file. It uses a real HTTP listener, an HTML form, a disk-backed SQLite database and Chrome. No response interception, injected success state or fake repository participates in the write. Save the complete Python block and run it with desktop Chrome and Playwright for Python. Use normal Python mode so assertions run.</p>
+<p>The response listener is armed before each click and checks the POST itself. The final navigation is a GET with a different status. The connection context exits before the redirect, committing a successful insert. The outer closing context releases the handle.</p><figure class="example"><figcaption class="codehead"><span><b>Python</b> · receipt.py</span><button class="copy" type="button" data-copy="receipt" aria-label="Copy receipt.py"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="6" width="11" height="12" rx="2"/><path d="M13 4V2H2V13H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="receipt.py source"><code id="receipt" class="language-python"><span class="k">from</span> contextlib <span class="k">import</span> closing
+<span class="k">from</span> http.server <span class="k">import</span> BaseHTTPRequestHandler, HTTPServer
+<span class="k">from</span> pathlib <span class="k">import</span> Path
+<span class="k">import</span> sqlite3
+<span class="k">from</span> tempfile <span class="k">import</span> TemporaryDirectory
+<span class="k">from</span> threading <span class="k">import</span> Thread
+<span class="k">from</span> urllib.parse <span class="k">import</span> parse_qs
+<span class="k">from</span> uuid <span class="k">import</span> uuid4
+<span class="k">from</span> playwright.sync_api <span class="k">import</span> expect, sync_playwright
+
+<span class="k">class</span> <span class="n">App</span>(BaseHTTPRequestHandler):
+    <span class="k">def</span> <span class="n">log_message</span>(<span class="n">self</span>, *args):
+        <span class="k">pass</span>
+
+    <span class="k">def</span> <span class="n">do_GET</span>(<span class="n">self</span>):
+        <span class="k">if</span> <span class="n">self</span>.path not in (<span class="s">&quot;</span><span class="s">/</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">/receipt</span><span class="s">&quot;</span>):
+            <span class="k">return</span> <span class="n">self</span>.send_error(<span class="m">404</span>)
+        <span class="k">with</span> closing(sqlite3.connect(db)) <span class="k">as</span> conn:
+            row = conn.execute(<span class="s">&quot;</span><span class="s">SELECT id FROM orders WHERE id=?</span><span class="s">&quot;</span>,
+                               (key,)).fetchone()
+        status = <span class="s">&quot;</span><span class="s">Saved </span><span class="s">&quot;</span> + row[<span class="m">0</span>] <span class="k">if</span> row <span class="k">else</span> <span class="s">&quot;</span><span class="s">Empty</span><span class="s">&quot;</span>
+        html = <span class="s">f</span><span class="s">&quot;&quot;&quot;</span><span class="s">&lt;link rel=</span><span class="s">&quot;</span><span class="s">icon</span><span class="s">&quot;</span><span class="s"> href=</span><span class="s">&quot;</span><span class="s">data:,</span><span class="s">&quot;</span><span class="s">&gt;&lt;form method=</span><span class="s">&quot;</span><span class="s">post</span><span class="s">&quot;</span><span class="s"> action=</span><span class="s">&quot;</span><span class="s">/orders</span><span class="s">&quot;</span><span class="s">&gt;</span><span class="s">
+</span><span class="s">          &lt;input type=</span><span class="s">&quot;</span><span class="s">hidden</span><span class="s">&quot;</span><span class="s"> name=</span><span class="s">&quot;</span><span class="s">id</span><span class="s">&quot;</span><span class="s"> value=</span><span class="s">&quot;</span><span class="s">{</span>key<span class="s">}</span><span class="s">&quot;</span><span class="s">&gt;</span><span class="s">
+</span><span class="s">          &lt;button&gt;Save&lt;/button&gt;&lt;/form&gt;&lt;output&gt;</span><span class="s">{</span>status<span class="s">}</span><span class="s">&lt;/output&gt;</span><span class="s">&quot;&quot;&quot;</span>
+        <span class="n">self</span>.send_response(<span class="m">200</span>)
+        <span class="n">self</span>.send_header(<span class="s">&quot;</span><span class="s">Content-Type</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">text/html; charset=utf-8</span><span class="s">&quot;</span>)
+        <span class="n">self</span>.send_header(<span class="s">&quot;</span><span class="s">Cache-Control</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">no-store</span><span class="s">&quot;</span>)
+        <span class="n">self</span>.end_headers()
+        <span class="n">self</span>.wfile.write(html.encode())
+
+    <span class="k">def</span> <span class="n">do_POST</span>(<span class="n">self</span>):
+        <span class="k">if</span> <span class="n">self</span>.path != <span class="s">&quot;</span><span class="s">/orders</span><span class="s">&quot;</span>:
+            <span class="k">return</span> <span class="n">self</span>.send_error(<span class="m">404</span>)
+        body = <span class="n">self</span>.rfile.read(<span class="n">int</span>(<span class="n">self</span>.headers[<span class="s">&quot;</span><span class="s">Content-Length</span><span class="s">&quot;</span>]))
+        <span class="k">if</span> parse_qs(body.decode()) != {<span class="s">&quot;</span><span class="s">id</span><span class="s">&quot;</span>: [key]}:
+            <span class="k">return</span> <span class="n">self</span>.send_error(<span class="m">400</span>)
+        <span class="k">with</span> closing(sqlite3.connect(db)) <span class="k">as</span> conn, conn:
+            conn.execute(<span class="s">&quot;</span><span class="s">INSERT INTO orders VALUES (?) </span><span class="s">&quot;</span>
+                         <span class="s">&quot;</span><span class="s">ON CONFLICT(id) DO NOTHING</span><span class="s">&quot;</span>, (key,))
+        <span class="n">self</span>.send_response(<span class="m">303</span>)
+        <span class="n">self</span>.send_header(<span class="s">&quot;</span><span class="s">Location</span><span class="s">&quot;</span>, <span class="s">&quot;</span><span class="s">/receipt</span><span class="s">&quot;</span>)
+        <span class="n">self</span>.end_headers()
+
+<span class="k">with</span> TemporaryDirectory() <span class="k">as</span> folder, sync_playwright() <span class="k">as</span> pw:
+    db = Path(folder) / <span class="s">&quot;</span><span class="s">orders.db</span><span class="s">&quot;</span>
+    key = uuid4().hex
+    <span class="k">with</span> closing(sqlite3.connect(db)) <span class="k">as</span> conn, conn:
+        conn.execute(<span class="s">&quot;</span><span class="s">CREATE TABLE orders(id TEXT PRIMARY KEY NOT NULL)</span><span class="s">&quot;</span>)
+    <span class="k">with</span> HTTPServer((<span class="s">&quot;</span><span class="s">127.0.0.1</span><span class="s">&quot;</span>, <span class="m">0</span>), App) <span class="k">as</span> server:
+        base = <span class="s">f</span><span class="s">&quot;</span><span class="s">http://127.0.0.1:</span><span class="s">{</span>server.server_port<span class="s">}</span><span class="s">&quot;</span>
+        thread = Thread(target=server.serve_forever)
+        thread.start()
+        <span class="k">try</span>:
+            browser = pw.chromium.launch(channel=<span class="s">&quot;</span><span class="s">chrome</span><span class="s">&quot;</span>)
+            page = browser.new_page()
+            page.goto(base)
+            expect(page.get_by_role(<span class="s">&quot;</span><span class="s">status</span><span class="s">&quot;</span>)).to_have_text(<span class="s">&quot;</span><span class="s">Empty</span><span class="s">&quot;</span>)
+            <span class="k">for</span> attempt in (<span class="m">1</span>, <span class="m">2</span>):
+                <span class="k">with</span> page.expect_response(
+                    <span class="k">lambda</span> r: r.url == base + <span class="s">&quot;</span><span class="s">/orders</span><span class="s">&quot;</span>
+                    and r.request.method == <span class="s">&quot;</span><span class="s">POST</span><span class="s">&quot;</span>
+                ) <span class="k">as</span> event:
+                    page.get_by_role(<span class="s">&quot;</span><span class="s">button</span><span class="s">&quot;</span>, name=<span class="s">&quot;</span><span class="s">Save</span><span class="s">&quot;</span>).click()
+                <span class="k">assert</span> event.value.status == <span class="m">303</span>
+                expect(page).to_have_url(base + <span class="s">&quot;</span><span class="s">/receipt</span><span class="s">&quot;</span>)
+                expect(page.get_by_role(<span class="s">&quot;</span><span class="s">status</span><span class="s">&quot;</span>)).to_have_text(<span class="s">&quot;</span><span class="s">Saved </span><span class="s">&quot;</span> + key)
+                <span class="k">with</span> closing(sqlite3.connect(db)) <span class="k">as</span> reader:
+                    rows = reader.execute(<span class="s">&quot;</span><span class="s">SELECT id FROM orders</span><span class="s">&quot;</span>).fetchall()
+                <span class="k">assert</span> rows == [(key,)]
+                <span class="n">print</span>(<span class="s">&quot;</span><span class="s">attempt</span><span class="s">&quot;</span>, attempt, <span class="s">&quot;</span><span class="s">303 rows</span><span class="s">&quot;</span>, <span class="n">len</span>(rows))
+            page.close()
+            fresh = browser.new_page()
+            fresh.goto(base + <span class="s">&quot;</span><span class="s">/receipt</span><span class="s">&quot;</span>)
+            expect(fresh.get_by_role(<span class="s">&quot;</span><span class="s">status</span><span class="s">&quot;</span>)).to_have_text(<span class="s">&quot;</span><span class="s">Saved </span><span class="s">&quot;</span> + key)
+            <span class="n">print</span>(<span class="s">&quot;</span><span class="s">fresh context verified</span><span class="s">&quot;</span>)
+            browser.close()
+        <span class="k">finally</span>:
+            server.shutdown()
+            thread.join()</code></pre>
+<div class="result"><span class="flag">Observed output</span><samp>attempt 1 303 rows 1
+attempt 2 303 rows 1
+fresh context verified</samp></div></figure><p>The empty state establishes a precondition. After each click the reader opens a new connection and checks the entire contents of this isolated table. The second receipt could already be visible from attempt one, so the second response event and SQL read matter. Opening a new page directly on the browser creates a new context for the final read.</p>
+<aside><strong>Negative control</strong> Move the write into a transaction that rolls back and leave the redirect intact. The POST can still return 303. The database-backed receipt then reads Empty. If a real client renders optimistic success anyway, the independent reader must catch the missing row.</aside></section>
+<section id="verify"><div class="count">03 / 07</div><h2>Reconcile a full run</h2><p>For a larger run, checking only the number of writes can miss a missing order paired with a duplicate. Start from a ledger of intended keys recorded <em>before</em> dispatch. Compare it with an independent read of the committed effects. This standalone SQLite query includes one correct order and four defects. The input rows represent a separate audit example, so they can include duplicates the lab’s primary key prevents.</p><figure class="example"><figcaption class="codehead"><span><b>SQL</b> · audit.sql</span><button class="copy" type="button" data-copy="audit" aria-label="Copy audit.sql"><svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="6" y="6" width="11" height="12" rx="2"/><path d="M13 4V2H2V13H4"/></svg><span aria-live="polite">Copy</span></button></figcaption>
+<pre role="region" tabindex="0" aria-label="audit.sql source"><code id="audit" class="language-sql"><span class="k">WITH</span> expected(id, cents) <span class="k">AS</span> (
+  <span class="k">VALUES</span> (<span class="s">&#x27;A&#x27;</span>, <span class="m">900</span>), (<span class="s">&#x27;B&#x27;</span>, <span class="m">500</span>), (<span class="s">&#x27;C&#x27;</span>, <span class="m">700</span>), (<span class="s">&#x27;D&#x27;</span>, <span class="m">800</span>)
+), observed(row_id, id, cents) <span class="k">AS</span> (
+  <span class="k">VALUES</span> (<span class="m">1</span>, <span class="s">&#x27;A&#x27;</span>, <span class="m">900</span>), (<span class="m">2</span>, <span class="s">&#x27;C&#x27;</span>, <span class="m">700</span>),
+         (<span class="m">3</span>, <span class="s">&#x27;C&#x27;</span>, <span class="m">700</span>), (<span class="m">4</span>, <span class="s">&#x27;D&#x27;</span>, <span class="m">801</span>), (<span class="m">5</span>, <span class="s">&#x27;E&#x27;</span>, <span class="m">400</span>)
+), checks <span class="k">AS</span> (
+  <span class="k">SELECT</span> e.id, <span class="k">COUNT</span>(o.row_id) <span class="k">AS</span> copies,
+         <span class="k">CASE</span> <span class="k">WHEN</span> <span class="k">COUNT</span>(o.row_id) = <span class="m">0</span> <span class="k">THEN</span> <span class="s">&#x27;missing&#x27;</span>
+              <span class="k">WHEN</span> <span class="k">COUNT</span>(o.row_id) &gt; <span class="m">1</span> <span class="k">THEN</span> <span class="s">&#x27;duplicate&#x27;</span>
+              <span class="k">WHEN</span> <span class="k">MIN</span>(o.cents) <span class="k">IS</span> <span class="k">NOT</span> e.cents <span class="k">THEN</span> <span class="s">&#x27;wrong amount&#x27;</span>
+              <span class="k">ELSE</span> <span class="s">&#x27;ok&#x27;</span> <span class="k">END</span> <span class="k">AS</span> verdict
+  <span class="k">FROM</span> expected <span class="k">AS</span> e <span class="k">LEFT</span> <span class="k">JOIN</span> observed <span class="k">AS</span> o <span class="k">ON</span> o.id = e.id
+  <span class="k">GROUP</span> <span class="k">BY</span> e.id, e.cents
+  <span class="k">UNION</span> <span class="k">ALL</span>
+  <span class="k">SELECT</span> o.id, <span class="k">COUNT</span>(*), <span class="s">&#x27;unexpected&#x27;</span>
+  <span class="k">FROM</span> observed <span class="k">AS</span> o
+  <span class="k">WHERE</span> <span class="k">NOT</span> <span class="k">EXISTS</span> (<span class="k">SELECT</span> <span class="m">1</span> <span class="k">FROM</span> expected <span class="k">AS</span> e <span class="k">WHERE</span> e.id = o.id)
+  <span class="k">GROUP</span> <span class="k">BY</span> o.id
+)
+<span class="k">SELECT</span> id, copies, verdict <span class="k">FROM</span> checks <span class="k">WHERE</span> verdict &lt;&gt; <span class="s">&#x27;ok&#x27;</span> <span class="k">ORDER</span> <span class="k">BY</span> id;</code></pre>
+<div class="result"><span class="flag">Observed output</span><samp>B|0|missing
+C|2|duplicate
+D|1|wrong amount
+E|1|unexpected</samp></div></figure><p>Order A disappears from the exception list because it matches. Counting the non-null observed row ID preserves the zero for B. Counting the joined rows themselves would report one even for a missing order. The reverse lookup finds E. Restrict both inputs to the same tenant and run before doing this on shared storage. Enforce unique, non-null expected keys and reject a key reused with a different amount.</p></section>
+<section id="repair"><div class="count">04 / 07</div><h2>Diagnose a false pass</h2><ol><li><strong>POST appears, row absent.</strong> Verify database identity, transaction outcome and the exact key. Inspect the writer first. A replica may lag. An asynchronous API that promises only acceptance needs a bounded wait for the documented terminal state.</li>
+<li><strong>Row exists, receipt missing.</strong> Compare the fresh GET with the persisted key. Check authorization, read-model lag, tenant scope, service workers and intermediary caches. An independent context may need a new legitimate sign-in.</li>
+<li><strong>Two rows or two external effects.</strong> Put uniqueness at the durable boundary and bind the key to a payload digest or equivalent comparison. For a message or charge, reconcile the outbox and provider records separately. A unique order row alone cannot prove exactly-once delivery.</li>
+<li><strong>Only parallel workers fail.</strong> Verify per-worker paths and keys. This lab deliberately uses a single-threaded server. To test contention, use the real concurrent server and synchronize two clients at dispatch, then audit both responses and the final effect.</li></ol>
+<p>The lab stores a single test key and serves one receipt without authentication. Keep it local. A passing result covers normal commit visibility and sequential replay in this application. It makes no crash-recovery, production authorization or external payment guarantee.</p></section>
+<section id="faq"><div class="count">05 / 07</div><h2>Common questions</h2><details><summary>Does a fresh browser context also reset SQLite?</summary><p>No. It isolates browser storage. The server and database live outside the browser, which is exactly why the receipt should remain readable.</p></details><details><summary>Why use a temporary file instead of an in-memory database?</summary><p>Separate ordinary in-memory SQLite connections have independent databases. A named temporary file lets the writer and the independent reader open the same storage without sharing a connection.</p></details><details><summary>What should happen when the same key carries a different order?</summary><p>Reject the conflict according to the API contract and preserve the original effect. The lab accepts only an ID. A business endpoint should compare the original payload as well.</p></details></section>
+<section id="references"><div class="count">06 / 07</div><h2>References</h2><div class="refs"><a href="https://playwright.dev/python/docs/api/class-page#page-expect-response">Playwright · Response events ↗</a><a href="https://playwright.dev/python/docs/browser-contexts">Playwright · Browser context isolation ↗</a><a href="https://www.sqlite.org/lang_upsert.html">SQLite · UPSERT conflict handling ↗</a></div></section>
+<section id="tools"><div class="count">07 / 07</div><h2>Tools and kits</h2><p>These optional resources are separate from the examples. No purchase is required to run the checks.</p><div class="tools"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-c_tools">Explore StackCheck developer tools<span>Tools ↗</span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-c_wahvap">Agent memory &amp; CLAUDE.md kit<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-c_xrsiz">Short-video export &amp; pacing kit<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-c_ayazln">ShortForge video QA CLI<span>Gumroad ↗</span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_deterministic_qa_p01&amp;utm_content=playwright-deterministic-qa-p01-c_mskxvc">Payment ledger &amp; AI billing kit<span>Gumroad ↗</span></a></div></section></article></div>
+</main>
+<footer><div class="wrap"><span>StackCheck · Playwright verification · Batch 01</span><a href="#top">Back to top ↑</a></div></footer>
+<script>for (const button of document.querySelectorAll('.copy')) {
+  button.addEventListener('click', async () => {
+    const code = document.getElementById(button.dataset.copy);
+    const label = button.querySelector('span');
+    let done = false;
+    try {
+      await navigator.clipboard.writeText(code.textContent);
+      done = true;
+    } catch {
+      const selection = window.getSelection();
+      const range = document.createRange();
+      range.selectNodeContents(code);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try { done = document.execCommand('copy'); } catch {}
+      if (done) selection.removeAllRanges();
+    }
+    label.textContent = done ? 'Copied' : 'Selected · Ctrl/Cmd+C';
+    clearTimeout(button.reset);
+    button.reset = setTimeout(() => { label.textContent = 'Copy'; }, 2300);
+  });
+}
+const links = [...document.querySelectorAll('.toc a')];
+function markSection() {
+  const current = links.filter(a => document.querySelector(a.hash).getBoundingClientRect().top < 130).pop() || links[0];
+  for (const link of links) {
+    if (link === current) link.setAttribute('aria-current','location');
+    else link.removeAttribute('aria-current');
+  }
+}
+markSection();
+addEventListener('scroll', markSection, {passive:true});
+</script>
+</body></html>
