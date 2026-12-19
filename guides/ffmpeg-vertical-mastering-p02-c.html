@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BT.709 tags look right. Why are blacks crushed?</title><meta name="description" content="Separate a range-label error from a pixel conversion in FFmpeg. Compare five decoded luma values before and after full-to-limited BT.709 SDR mapping.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-c.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "BT.709 tags look right. Why are blacks crushed?", "description": "Separate a range-label error from a pixel conversion in FFmpeg. Compare five decoded luma values before and after full-to-limited BT.709 SDR mapping.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-c.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-c.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Color range", "proficiencyLevel": "Expert", "dependencies": "You need Python 3, ffprobe and FFmpeg with FFV1, libx264, geq and scale."}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "Does yuv420p guarantee limited range?", "acceptedAnswer": {"@type": "Answer", "text": "No. It describes planar 4:2:0 sampling and bit depth. Inspect the range field and compare decoded values with a known reference."}}, {"@type": "Question", "name": "Why does the file look washed out instead?", "acceptedAnswer": {"@type": "Answer", "text": "A player treating nominal 16–235 as full 0–255 can lift black and dim white. A second unintended range compression can look similar. Compare the stored patch values to separate those causes."}}, {"@type": "Question", "name": "Can I use the raw byte offsets for 10-bit material?", "acceptedAnswer": {"@type": "Answer", "text": "No. Ten-bit planar formats generally store samples in wider words. Nominal limited luma spans 64–940 at 10 bits. Check packing, endianness and plane layout before sampling."}}]}</script>
+<style>
+:root{color-scheme:dark;--bg:#0e1621;--ink:#f2f6fd;--text:#c1cfe0;--muted:#9bafc8;--line:#2a3a4e;--panel:#141f2f;--mint:#66e5c1;--gold:#ffbe75;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--mint);text-underline-offset:4px}
+a:hover{color:white}
+a:focus-visible,button:focus-visible,pre:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1160px,91%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#101a28}
+.top,.brand,header nav,.bar,footer,.links,.cta{display:flex;align-items:center}
+.top,footer,.bar,.cta{justify-content:space-between}
+.top{gap:14px;min-height:76px}
+.brand{font-weight:720;letter-spacing:-.6px;font-size:21px;color:var(--ink);gap:10px}
+.brand i{width:22px;height:24px;background:var(--mint);clip-path:polygon(0 20%,50% 0,100% 20%,100% 37%,50% 17%,0 37%,0 50%,50% 30%,100% 50%,100% 67%,50% 47%,0 67%,0 80%,50% 60%,100% 80%,100% 97%,50% 77%,0 97%)}
+small{color:var(--muted);font-size:14px;font-weight:480;letter-spacing:0}
+header nav{gap:6px}
+nav a,.cta,footer a{text-decoration:none}
+header nav a{display:flex;align-items:center;gap:8px;color:var(--text);padding:10px 14px;font-size:14px;font-weight:550;border-radius:7px}
+header nav b,.toc span{font:12px var(--mono);color:var(--muted)}
+header nav a[aria-current],header nav a:hover,.cta:hover{background:#1d3241;color:var(--mint)}
+[aria-current] b{color:inherit}
+.hero{display:grid;grid-template-columns:1.43fr 1fr;gap:5%;align-items:center;padding:64px 0 54px;border-bottom:1px solid var(--line)}
+.eyebrow,.byline,figcaption,.bar,footer{font:12px/1.55 var(--mono);color:var(--muted)}
+.eyebrow{text-transform:uppercase;letter-spacing:1.45px;color:var(--mint);font-weight:600}
+h1,h2,strong,summary,th{color:var(--ink)}
+h1,h2{line-height:1.13;letter-spacing:-.04em;text-wrap:balance}
+h1 span{white-space:nowrap}h1{font-size:clamp(38px,4.15vw,58px);margin:18px 0}
+.lead{font-size:19px;line-height:1.55;max-width:62ch}
+p{margin:0 0 18px}
+figure{background:linear-gradient(145deg,#17263a,#101b2a);border:1px solid #32465f;border-radius:14px;padding:20px 22px;margin:0;min-width:0}
+figure svg{display:block;width:100%;height:auto;font:14px var(--mono);fill:var(--text)}
+figcaption{border-top:1px solid #33445a;padding-top:13px;color:var(--text);font-size:13px}
+.bodygrid{display:grid;grid-template-columns:225px minmax(0,795px);gap:7%;padding:44px 0 0}
+.toc{position:sticky;top:35px;align-self:start;font-size:15px}
+.toc div{margin-bottom:14px;color:var(--muted)}
+.toc a{display:flex;align-items:center;gap:15px;padding:7px 12px;color:var(--text);border-left:1px solid var(--line)}
+.toc a:hover,.toc a.active{border-color:var(--mint);color:var(--mint);background:#142531}
+.copy{min-width:0;overflow-wrap:anywhere}
+.setup,.note{padding:16px 20px;font-size:15.5px;background:var(--panel);border-radius:0 8px 8px 0;border-left:3px solid var(--mint)}
+.setup strong{color:var(--mint)}
+.setup p,.note p,details p{margin:4px 0 0}
+.note{border-color:var(--gold);margin:24px 0}
+.note strong{color:var(--gold)}
+section{margin:44px 0}
+section+section{border-top:1px solid var(--line);padding-top:40px}
+h2{display:flex;align-items:baseline;gap:13px;margin:0 0 20px;font-size:clamp(26px,3vw,34px);line-height:1.2}
+h2 span{flex:none;white-space:nowrap;color:var(--mint);font:15px var(--mono)}
+.sample,.scroll{border:1px solid var(--line);border-radius:10px;margin:24px 0;overflow:hidden}
+.sample{background:#080f19}
+.bar{background:#182537;border-bottom:1px solid var(--line);padding:6px 10px 6px 16px;gap:10px;font-size:13px;color:#cfdbed}
+button{font-weight:600;line-height:1.4;font-family:inherit;font-size:13px;cursor:pointer;border:1px solid #436170;background:#132532;padding:8px 12px;border-radius:6px;color:var(--mint);flex-shrink:0}
+button:hover{background:#214350}
+pre{overflow:auto;margin:0;padding:20px;color:#d9edf9;tab-size:4;line-height:1.65;font-size:14px}
+code{font-family:var(--mono)}
+.scroll{overflow:auto}
+table{overflow-wrap:normal;width:100%;font-size:15px;line-height:1.5;border-collapse:collapse}
+td,th{padding:13px 15px;text-align:left;vertical-align:top}
+th{font-weight:600}
+thead{background:#1b2a3d}
+tbody tr{border-top:1px solid var(--line)}
+tbody th{color:var(--mint)}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--mint)}
+details p{padding:10px 0}
+ul{padding-left:20px}
+li{margin:8px 0}
+#tools{padding-top:34px;border-top:1px solid var(--line)}
+#tools h2{margin:10px 0}
+#tools p{font-size:15px}
+.links{flex-wrap:wrap;gap:10px}
+.cta{font-size:14px;gap:14px;background:var(--panel);border:1px solid #324860;border-radius:7px;padding:11px 14px;color:var(--text)}
+.cta span{color:var(--mint)}
+.cta:first-child{background:var(--mint);color:#0c2422;font-weight:650}
+.cta:first-child span{color:inherit}
+footer{padding:22px 0 32px;border-top:1px solid var(--line);gap:18px}
+.skip{position:fixed;left:8px;top:-120px;background:var(--panel);padding:10px;z-index:10}
+.skip:focus{top:5px}
+@media(max-width:940px){.top{flex-wrap:wrap;padding:14px 0;gap:8px}small{display:none}.bodygrid{grid-template-columns:175px minmax(0,1fr);gap:4%}.hero{gap:3%;grid-template-columns:1.25fr 1fr}.toc a{padding-left:6px;gap:8px}figure{padding:14px}}
+@media(max-width:760px){body{font-size:16px}.wrap{width:90%}.hero,.bodygrid{display:block}.hero{padding:36px 0 26px}figure{margin:26px 0 0;max-width:480px}.bodygrid{padding:22px 0 0}.toc{position:static;display:flex;flex-wrap:wrap;margin-bottom:22px;gap:4px}.toc a{font-size:13px;padding:5px 9px;background:var(--panel);border:0;border-radius:4px}.toc span,.toc div{display:none}.lead{font-size:17px}.top{display:block}.brand{font-size:19px}small{display:inline}header nav{justify-content:space-between;margin-top:10px;gap:0}header nav a{font-size:13px;padding:8px;gap:5px}pre{font-size:13px;padding:14px}.cta{width:100%}td,th{font-size:14px;padding:10px 8px}h2{gap:9px}section{margin:32px 0}section+section{padding-top:30px}.eyebrow{font-size:11px}.bar{font-size:12px}.byline{font-size:11px}footer a{flex-shrink:0}}
+@media(max-width:440px){header nav b{display:none}header nav a{font-size:12px;padding:9px 6px}h1{font-size:35px}.wrap{width:91%}.setup,.note{padding:14px}figure{padding:13px}figcaption{font-size:12px}.bar{padding-left:10px}button{padding:9px 10px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap top"><div class="brand"><i aria-hidden="true"></i> StackCheck <small>/ Engineering guides</small></div>
+<nav aria-label="Batch 2 guides"><a href="ffmpeg-vertical-mastering-p02-a.html"><b>01</b>Frame timing</a><a href="ffmpeg-vertical-mastering-p02-b.html"><b>02</b>Loudness</a><a href="ffmpeg-vertical-mastering-p02-c.html" aria-current="page"><b>03</b>Color range</a></nav></div></header>
+<main class="wrap" id="guide"><article>
+<div class="hero"><div><div class="eyebrow">FFmpeg / 9:16 mastering · Lab&nbsp;02C</div>
+<h1>BT.709 tags look right. Why are blacks crushed?</h1><p class="lead">Two files report limited-range BT.709. One loses shadow and highlight detail in playback. A five-patch test shows which file actually changed its pixels.</p>
+<div class="byline">FFmpeg 7.1.1 / 8.1.2 · Python 3.12 · 5&nbsp;steps</div></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 193" role="img" aria-label="Five neutral patches mapped from full to limited eight-bit luma values"><text x="4" y="18" font-size="14" fill="#a7bad1" text-anchor="start">Y′ CODE VALUES</text><text x="394" y="18" font-size="14" fill="#a7bad1" text-anchor="end">8-bit SDR</text><text x="4" y="58" font-size="14" fill="#ffbe75" text-anchor="start">Full</text><rect x="83" y="34" width="57" height="37" rx="3" fill="rgb(0,0,0)"/><text x="111" y="90" font-size="15" fill="#deebfa" text-anchor="middle">0</text><rect x="146" y="34" width="57" height="37" rx="3" fill="rgb(16,16,16)"/><text x="174" y="90" font-size="15" fill="#deebfa" text-anchor="middle">16</text><rect x="209" y="34" width="57" height="37" rx="3" fill="rgb(128,128,128)"/><text x="237" y="90" font-size="15" fill="#deebfa" text-anchor="middle">128</text><rect x="272" y="34" width="57" height="37" rx="3" fill="rgb(235,235,235)"/><text x="300" y="90" font-size="15" fill="#deebfa" text-anchor="middle">235</text><rect x="335" y="34" width="57" height="37" rx="3" fill="rgb(255,255,255)"/><text x="363" y="90" font-size="15" fill="#deebfa" text-anchor="middle">255</text><text x="4" y="135" font-size="14" fill="#66e5c1" text-anchor="start">Limited</text><rect x="83" y="111" width="57" height="37" rx="3" fill="rgb(16,16,16)"/><text x="111" y="167" font-size="15" fill="#deebfa" text-anchor="middle">16</text><rect x="146" y="111" width="57" height="37" rx="3" fill="rgb(30,30,30)"/><text x="174" y="167" font-size="15" fill="#deebfa" text-anchor="middle">30</text><rect x="209" y="111" width="57" height="37" rx="3" fill="rgb(126,126,126)"/><text x="237" y="167" font-size="15" fill="#deebfa" text-anchor="middle">126</text><rect x="272" y="111" width="57" height="37" rx="3" fill="rgb(218,218,218)"/><text x="300" y="167" font-size="15" fill="#deebfa" text-anchor="middle">218</text><rect x="335" y="111" width="57" height="37" rx="3" fill="rgb(235,235,235)"/><text x="363" y="167" font-size="15" fill="#deebfa" text-anchor="middle">235</text></svg><figcaption>The swatches illustrate numeric codes. Use the decoded samples below for measurement.</figcaption></figure></div>
+<div class="bodygrid"><nav class="toc" aria-label="Guide contents"><div class="eyebrow">On this page</div><a href="#s1"><span>01</span>Reference wedge</a><a href="#s2"><span>02</span>Failure control</a><a href="#s3"><span>03</span>Range mapping</a><a href="#s4"><span>04</span>Sample audit</a><a href="#s5"><span>05</span>Playback test</a><a href="#s6"><span>06</span>Repair choice</a><a href="#s7"><span>07</span>FAQ</a><a href="#s8"><span>08</span>References</a><a href="#tools"><span>↗</span>Tools</a></nav>
+<div class="copy"><div class="setup"><strong>Run the lab</strong> <p>Use a fresh directory and a POSIX shell. Run each block in order. You need Python 3, ffprobe and FFmpeg with FFV1, libx264, geq and scale. All media is generated locally. Existing output files are protected by the no-overwrite option.</p></div>
+<section id="s1"><h2><span>01</span>Start with known neutral samples</h2><p>BT.709 primaries, transfer and matrix describe different parts of the color pipeline. The range field separately describes how numeric samples represent the signal. A player expanding limited-range video can treat codes at or below 16 as black and at or above 235 as white. A full-range source mislabeled as limited can therefore lose detail at both ends on display.</p><p>Build a single 360 × 640 YUV frame with five equal-width vertical bars. Each bar is 72 pixels wide. Both chroma planes stay at neutral 128, isolating luma. The two adjacent dark patches and two bright patches act as sentinels for clipping.</p><div class="sample"><div class="bar"><span>01 &nbsp; / &nbsp; Build a five-patch wedge</span><button type="button" data-copy="cmd-1" aria-label="Copy Build a five-patch wedge"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-1" class="language-bash">ffmpeg -hide_banner -v error -n -f lavfi \
+  -i "nullsrc=s=360x640:r=1:d=1,format=yuv420p" \
+  -vf "geq=lum='if(lt(X,72),0,if(lt(X,144),16,if(lt(X,216),128,if(lt(X,288),235,255))))':cb=128:cr=128,"\
+"setparams=range=full:color_primaries=bt709:color_trc=bt709:colorspace=bt709" \
+  -c:v ffv1 -color_range pc -colorspace bt709 \
+  -color_primaries bt709 -color_trc bt709 wedge.mkv</code></pre></div><p>The generator writes luma directly. The following setparams stage declares that these generated samples already use full range and BT.709. This matters during format negotiation. In a trial without that declaration, the decoded reference became 0, 0, 130, 255, 255 on FFmpeg 8.1.2. An invalid reference would hide the very clipping we want to detect.</p><aside class="note"><strong>Scope of the test</strong><p>Use this workflow for known 8-bit SDR YUV with BT.709 primaries, transfer and matrix. Neutral patches cannot establish a color matrix or validate hue. Stop if the source is PQ, HLG, log or an unknown screen capture. Establish its transfer and gamut first.</p></aside></section><section id="s2"><h2><span>02</span>Make a convincing but wrong label</h2><p>Create a deliberately broken copy. The setparams filter changes the frame properties without performing the intended scaling of the sample values. FFV1 keeps this comparison lossless. The output now declares TV range, while the stored luma still reaches 0 and 255.</p><div class="sample"><div class="bar"><span>02 &nbsp; / &nbsp; Reproduce the wrong tag</span><button type="button" data-copy="cmd-2" aria-label="Copy Reproduce the wrong tag"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-2" class="language-bash">ffmpeg -hide_banner -v error -n -i wedge.mkv \
+  -vf "setparams=range=limited" -c:v ffv1 \
+  -color_range tv -colorspace bt709 -color_primaries bt709 \
+  -color_trc bt709 tag-only.mkv</code></pre></div><p>A range-aware renderer can map the original 0 and 16 to the same black, then map 235 and 255 to the same white. This is a playback interpretation error in the control file. Its original samples still exist. A downstream export that bakes in clipping may destroy them permanently.</p></section><section id="s3"><h2><span>03</span>Convert from the original once</h2><p>Read the full-range reference again. The scale filter explicitly maps PC input range to TV output range, without changing the raster. Keep the three BT.709 properties constant. Use lossless H.264 for this comparison so quantization by a delivery preset does not obscure the mapping.</p><div class="sample"><div class="bar"><span>03 &nbsp; / &nbsp; Map full to limited</span><button type="button" data-copy="cmd-3" aria-label="Copy Map full to limited"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-3" class="language-bash">ffmpeg -hide_banner -v error -n -i wedge.mkv \
+  -vf "scale=in_range=pc:out_range=tv,format=yuv420p" \
+  -c:v libx264 -crf 0 -preset veryfast -color_range tv \
+  -colorspace bt709 -color_primaries bt709 -color_trc bt709 mapped.mp4</code></pre></div><p>For 8-bit luma, multiply the full-range code by 219/255, add 16 and round to the nearest integer. The span is 235 − 16 = 219. In this model, full-range 16 becomes about 30, and 235 becomes about 218. The extra near-black and near-white patches reveal a conversion that a two-endpoint test might miss.</p><p>Chroma uses different nominal limits, 16 to 240 in limited-range 8-bit video. Do not reuse the luma formula for chroma. The neutral test does not exercise saturated colors.</p></section><section id="s4"><h2><span>04</span>Inspect the decoder before RGB conversion</h2><p>Probe all four signal properties and require a planar 8-bit 4:2:0 surface. Request raw video in the decoder’s native format to avoid an RGB or grayscale conversion. In a tightly packed raw frame, the first 360 × 640 bytes are Y′. Sample the center of each patch on row 320.</p><div class="sample"><div class="bar"><span>04 &nbsp; / &nbsp; Read native Y samples</span><button type="button" data-copy="cmd-4" aria-label="Copy Read native Y samples"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-4" class="language-bash">python3 - &lt;&lt;'PY'
+import json, subprocess
+
+for path, label, expected in [
+    ('wedge.mkv', 'pc', [0, 16, 128, 235, 255]),
+    ('tag-only.mkv', 'tv', [0, 16, 128, 235, 255]),
+    ('mapped.mp4', 'tv', [16, 30, 126, 218, 235])]:
+    s = json.loads(subprocess.check_output([
+        'ffprobe', '-v', 'error', '-select_streams', 'v:0',
+        '-show_entries', 'stream=width,height,pix_fmt,color_range,'
+        'color_space,color_transfer,color_primaries', '-of', 'json', path]
+    ))['streams'][0]
+    if (s['width'], s['height'], s['pix_fmt']) != (360, 640, 'yuv420p'):
+        raise ValueError('Unexpected plane layout')
+    if s['color_range'] != label or any(s[k] != 'bt709' for k in
+            ('color_space', 'color_transfer', 'color_primaries')):
+        raise ValueError('Incorrect signal description')
+    frame = subprocess.check_output([
+        'ffmpeg', '-v', 'error', '-i', path, '-map', '0:v:0',
+        '-frames:v', '1', '-c:v', 'rawvideo', '-f', 'rawvideo', '-'])
+    if len(frame) != 360 * 640 * 3 // 2:
+        raise ValueError('Invalid frame size')
+    y = [frame[320 * 360 + x] for x in range(36, 360, 72)]
+    print(path, label, y)
+    tolerance = 1 if path == 'mapped.mp4' else 0
+    if any(abs(a-b) &gt; tolerance for a, b in zip(y, expected)):
+        raise ValueError('Unexpected luma mapping')
+PY</code></pre></div><div class="scroll"><table><thead><tr><th scope="col">Decoded file</th><th scope="col">Range</th><th scope="col">Y′ at patch centers</th></tr></thead><tbody><tr><th scope="row">wedge.mkv</th><td>pc</td><td>0 · 16 · 128 · 235 · 255</td></tr><tr><th scope="row">tag-only.mkv</th><td>tv</td><td>0 · 16 · 128 · 235 · 255</td></tr><tr><th scope="row">mapped.mp4</th><td>tv</td><td>16 · 30 · 126 · 218 · 235</td></tr></tbody></table></div><p>The two TV-tagged files agree in metadata and diverge in every patch. The converted sample check allows a one-code rounding difference. The control must match exactly. If the first row fails, fix the generator or inspect automatically inserted format conversions before interpreting either output.</p><p>A lossless H.264 encode can require a profile some devices reject. Treat the file as a diagnostic intermediate. Recheck a representative section after applying the production codec and bitrate. Sample multiple interior pixels and inspect a waveform for lossy material.</p></section><section id="s5"><h2><span>05</span>Reproduce the crushed shadows</h2><p>Now model one range-aware player path. Let the scaler infer the range from each file, expand into packed RGB and inspect the red component of the neutral patches. The triplet stride is three bytes. This test is separate from the raw-plane audit because it deliberately interprets the tags.</p><div class="sample"><div class="bar"><span>05 &nbsp; / &nbsp; Model RGB playback</span><button type="button" data-copy="cmd-5" aria-label="Copy Model RGB playback"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-5" class="language-bash">python3 - &lt;&lt;'PY'
+import subprocess
+
+def render(path):
+    rgb = subprocess.check_output([
+        'ffmpeg', '-v', 'error', '-i', path, '-frames:v', '1',
+        '-vf', 'scale=in_range=auto:out_range=full:in_color_matrix=bt709,format=rgb24',
+        '-c:v', 'rawvideo', '-f', 'rawvideo', '-'])
+    if len(rgb) != 360 * 640 * 3:
+        raise ValueError('Unexpected RGB frame')
+    red = [rgb[3 * (320 * 360 + x)] for x in range(36, 360, 72)]
+    print(path, red)
+    return red
+
+reference = render('wedge.mkv')
+wrong = render('tag-only.mkv')
+fixed = render('mapped.mp4')
+if wrong[0] != wrong[1] or wrong[-1] - wrong[-2] &gt; 3:
+    raise ValueError('The control did not reproduce clipping')
+if len(set(reference)) != 5 or max(abs(a-b) for a,b in zip(reference, fixed)) &gt; 3:
+    raise ValueError('Unexpected differences after expansion')
+PY</code></pre></div><div class="scroll"><table><thead><tr><th scope="col">RGB render</th><th scope="col">Red values</th><th scope="col">Endpoint behavior</th></tr></thead><tbody><tr><th scope="row">Original</th><td>0 · 16 · 128 · 235 · 255</td><td>All five patches distinguishable</td></tr><tr><th scope="row">Label alone, 8.1.2</th><td>0 · 0 · 130 · 255 · 255</td><td>Both endpoint pairs merge.</td></tr><tr><th scope="row">Mapped, 8.1.2</th><td>0 · 16 · 128 · 235 · 255</td><td>Matches the original at each center.</td></tr><tr><th scope="row">Label alone, 7.1.1</th><td>0 · 0 · 129 · 253 · 255</td><td>Dark pair merges. Bright gap shrinks from 20 to 2.</td></tr><tr><th scope="row">Mapped, 7.1.1</th><td>0 · 15 · 126 · 233 · 253</td><td>Within two codes of the original here</td></tr></tbody></table></div><p>The same command left a two-code gap between near-white patches on our 7.1.1 build and none on our 8.1.2 build. Both lost the distinction between the two dark patches. These observations describe the tested builds. They do not establish a version-wide rule. The test permits up to three codes of rounding error on the corrected path and requires a collapsed dark pair in the control. This is one software renderer, so a display screenshot from a different player can differ.</p></section><section id="s6"><h2><span>06</span>Match the fix to the evidence</h2><div class="scroll"><table><thead><tr><th scope="col">Established evidence</th><th scope="col">Safe next step</th></tr></thead><tbody><tr><th scope="row">Already limited, tagged full</th><td>Correct the range declaration without compressing the levels again. Verify decoded values remain stable.</td></tr><tr><th scope="row">Full samples, limited delivery required</th><td>Perform a single full-to-limited conversion from the known original. Verify both the samples and metadata.</td></tr><tr><th scope="row">Limited samples remapped as full</th><td>Expect a lifted black near 30 and white near 218 when the original endpoints were 16 and 235. Go back to the earlier master.</td></tr><tr><th scope="row">Both endpoints already clipped</th><td>Compare with the source. If the stored samples have collapsed, retagging cannot recreate the missing differences.</td></tr></tbody></table></div><p>Do not infer range from the darkest and brightest pixels of an arbitrary shot. Fog, crushed creative grades, overshoot and letterbox bars all confound that shortcut. Use a known ramp through the same pipeline, then check a real shot in two color-managed players. If neutral levels pass but skin tones shift, investigate the matrix and transfer with a color chart.</p></section><section id="s7"><h2><span>07</span>Questions from the edit suite</h2><details><summary>Does yuv420p guarantee limited range?</summary><p>No. It describes planar 4:2:0 sampling and bit depth. Inspect the range field and compare decoded values with a known reference.</p></details><details><summary>Why does the file look washed out instead?</summary><p>A player treating nominal 16–235 as full 0–255 can lift black and dim white. A second unintended range compression can look similar. Compare the stored patch values to separate those causes.</p></details><details><summary>Can I use the raw byte offsets for 10-bit material?</summary><p>No. Ten-bit planar formats generally store samples in wider words. Nominal limited luma spans 64–940 at 10 bits. Check packing, endianness and plane layout before sampling.</p></details></section><section id="s8"><h2><span>08</span>Technical references</h2><ul><li><a href="https://ffmpeg.org/ffmpeg-filters.html#geq">FFmpeg filters · pixel expressions ↗</a></li><li><a href="https://ffmpeg.org/ffmpeg-filters.html#setparams">FFmpeg filters · frame color properties ↗</a></li><li><a href="https://ffmpeg.org/ffmpeg-filters.html#scale">FFmpeg filters · input and output sample range ↗</a></li><li><a href="https://ffmpeg.org/ffprobe.html#Main-options">FFprobe · selecting stream fields ↗</a></li></ul></section></div></div></article>
+<section id="tools"><div class="eyebrow">Optional resources</div><h2>Tools and starter kits</h2><p>The diagnostic steps above work independently. The first link opens StackCheck. The four kits open Gumroad.</p><div class="links"><a class="cta" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-c_tools">Open StackCheck tools <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-c_xrsiz">FFmpeg clean-export kit <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-c_ayazln">ShortForge video QA CLI <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-c_wahvap">Agent memory kit <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-c_mskxvc">Payment ledger kit <span>↗</span></a></div></section>
+</main><footer class="wrap"><span>StackCheck &nbsp; / &nbsp; Mastering series &nbsp; · &nbsp; Batch 02</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const btn of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  btn.addEventListener('click', async () => {
+    const el=document.getElementById(btn.dataset.copy);
+    const status=btn.lastElementChild;
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(el.textContent);
+      status.textContent='Copied';
+    } catch {
+      const range=document.createRange(), selection=window.getSelection();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let done=false;
+      try {done=document.execCommand('copy')} catch {}
+      if(done) selection.removeAllRanges();
+      status.textContent=done?'Copied':'Select & copy';
+    }
+    timer=setTimeout(()=>status.textContent='Copy',2200);
+  });
+}
+const links=Array.from(document.querySelectorAll('.toc a'));
+function track(){
+  let current=links[0];
+  for(const a of links) if(document.querySelector(a.hash).getBoundingClientRect().top<=110) current=a;
+  for(const a of links) a.classList.toggle('active',a===current);
+}
+addEventListener('scroll',track,{passive:true});
+track();
+</script></body></html>

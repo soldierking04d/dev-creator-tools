@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Why mono voice misses −14 LUFS in stereo</title><meta name="description" content="Measure a 3 LU channel-layout shift, run two-pass FFmpeg loudnorm on the final stereo mix and verify integrated loudness and true peak after AAC decoding.">
+<link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-b.html">
+<script type="application/ld+json">{"@context": "https://schema.org", "@type": "TechArticle", "headline": "Why mono voice misses −14 LUFS in stereo", "description": "Measure a 3 LU channel-layout shift, run two-pass FFmpeg loudnorm on the final stereo mix and verify integrated loudness and true peak after AAC decoding.", "url": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-b.html", "mainEntityOfPage": "https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-b.html", "inLanguage": "en", "author": {"@type": "Organization", "name": "StackCheck", "url": "https://soldierking04d.github.io/dev-creator-tools/"}, "articleSection": "Loudness", "proficiencyLevel": "Expert", "dependencies": "You need Python 3, ffprobe and FFmpeg with loudnorm, pan and the native AAC encoder."}</script><script type="application/ld+json">{"@context": "https://schema.org", "@type": "FAQPage", "mainEntity": [{"@type": "Question", "name": "When should I enable dual_mono?", "acceptedAnswer": {"@type": "Answer", "text": "Use it to meter a one-channel file intended for equal playback on both stereo speakers. Keep that assumption consistent in both passes. It does not create stereo channels and has no effect on an existing multichannel input."}}, {"@type": "Question", "name": "Is −14 LUFS a universal upload requirement?", "acceptedAnswer": {"@type": "Answer", "text": "No. It is the integrated target chosen for this experiment. A distribution service may use a different playback policy, and some delivery contracts specify another loudness or peak limit."}}, {"@type": "Question", "name": "Can I reuse first-pass statistics for a shorter edit?", "acceptedAnswer": {"@type": "Answer", "text": "No. A cut changes the population of measured blocks and may change gating, peaks and loudness range. Measure the exact final program again."}}]}</script>
+<style>
+:root{color-scheme:dark;--bg:#0e1621;--ink:#f2f6fd;--text:#c1cfe0;--muted:#9bafc8;--line:#2a3a4e;--panel:#141f2f;--mint:#66e5c1;--gold:#ffbe75;--mono:ui-monospace,SFMono-Regular,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box}
+html{scroll-padding-top:24px}
+body{margin:0;background:var(--bg);color:var(--text);font:17px/1.72 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
+a{color:var(--mint);text-underline-offset:4px}
+a:hover{color:white}
+a:focus-visible,button:focus-visible,pre:focus-visible,summary:focus-visible{outline:3px solid var(--gold);outline-offset:3px}
+.wrap{width:min(1160px,91%);margin:auto}
+header{border-bottom:1px solid var(--line);background:#101a28}
+.top,.brand,header nav,.bar,footer,.links,.cta{display:flex;align-items:center}
+.top,footer,.bar,.cta{justify-content:space-between}
+.top{gap:14px;min-height:76px}
+.brand{font-weight:720;letter-spacing:-.6px;font-size:21px;color:var(--ink);gap:10px}
+.brand i{width:22px;height:24px;background:var(--mint);clip-path:polygon(0 20%,50% 0,100% 20%,100% 37%,50% 17%,0 37%,0 50%,50% 30%,100% 50%,100% 67%,50% 47%,0 67%,0 80%,50% 60%,100% 80%,100% 97%,50% 77%,0 97%)}
+small{color:var(--muted);font-size:14px;font-weight:480;letter-spacing:0}
+header nav{gap:6px}
+nav a,.cta,footer a{text-decoration:none}
+header nav a{display:flex;align-items:center;gap:8px;color:var(--text);padding:10px 14px;font-size:14px;font-weight:550;border-radius:7px}
+header nav b,.toc span{font:12px var(--mono);color:var(--muted)}
+header nav a[aria-current],header nav a:hover,.cta:hover{background:#1d3241;color:var(--mint)}
+[aria-current] b{color:inherit}
+.hero{display:grid;grid-template-columns:1.43fr 1fr;gap:5%;align-items:center;padding:64px 0 54px;border-bottom:1px solid var(--line)}
+.eyebrow,.byline,figcaption,.bar,footer{font:12px/1.55 var(--mono);color:var(--muted)}
+.eyebrow{text-transform:uppercase;letter-spacing:1.45px;color:var(--mint);font-weight:600}
+h1,h2,strong,summary,th{color:var(--ink)}
+h1,h2{line-height:1.13;letter-spacing:-.04em;text-wrap:balance}
+h1 span{white-space:nowrap}h1{font-size:clamp(38px,4.15vw,58px);margin:18px 0}
+.lead{font-size:19px;line-height:1.55;max-width:62ch}
+p{margin:0 0 18px}
+figure{background:linear-gradient(145deg,#17263a,#101b2a);border:1px solid #32465f;border-radius:14px;padding:20px 22px;margin:0;min-width:0}
+figure svg{display:block;width:100%;height:auto;font:14px var(--mono);fill:var(--text)}
+figcaption{border-top:1px solid #33445a;padding-top:13px;color:var(--text);font-size:13px}
+.bodygrid{display:grid;grid-template-columns:225px minmax(0,795px);gap:7%;padding:44px 0 0}
+.toc{position:sticky;top:35px;align-self:start;font-size:15px}
+.toc div{margin-bottom:14px;color:var(--muted)}
+.toc a{display:flex;align-items:center;gap:15px;padding:7px 12px;color:var(--text);border-left:1px solid var(--line)}
+.toc a:hover,.toc a.active{border-color:var(--mint);color:var(--mint);background:#142531}
+.copy{min-width:0;overflow-wrap:anywhere}
+.setup,.note{padding:16px 20px;font-size:15.5px;background:var(--panel);border-radius:0 8px 8px 0;border-left:3px solid var(--mint)}
+.setup strong{color:var(--mint)}
+.setup p,.note p,details p{margin:4px 0 0}
+.note{border-color:var(--gold);margin:24px 0}
+.note strong{color:var(--gold)}
+section{margin:44px 0}
+section+section{border-top:1px solid var(--line);padding-top:40px}
+h2{display:flex;align-items:baseline;gap:13px;margin:0 0 20px;font-size:clamp(26px,3vw,34px);line-height:1.2}
+h2 span{flex:none;white-space:nowrap;color:var(--mint);font:15px var(--mono)}
+.sample,.scroll{border:1px solid var(--line);border-radius:10px;margin:24px 0;overflow:hidden}
+.sample{background:#080f19}
+.bar{background:#182537;border-bottom:1px solid var(--line);padding:6px 10px 6px 16px;gap:10px;font-size:13px;color:#cfdbed}
+button{font-weight:600;line-height:1.4;font-family:inherit;font-size:13px;cursor:pointer;border:1px solid #436170;background:#132532;padding:8px 12px;border-radius:6px;color:var(--mint);flex-shrink:0}
+button:hover{background:#214350}
+pre{overflow:auto;margin:0;padding:20px;color:#d9edf9;tab-size:4;line-height:1.65;font-size:14px}
+code{font-family:var(--mono)}
+.scroll{overflow:auto}
+table{overflow-wrap:normal;width:100%;font-size:15px;line-height:1.5;border-collapse:collapse}
+td,th{padding:13px 15px;text-align:left;vertical-align:top}
+th{font-weight:600}
+thead{background:#1b2a3d}
+tbody tr{border-top:1px solid var(--line)}
+tbody th{color:var(--mint)}
+details{border-bottom:1px solid var(--line);padding:15px 0}
+summary{font-weight:600;cursor:pointer}
+summary::marker{color:var(--mint)}
+details p{padding:10px 0}
+ul{padding-left:20px}
+li{margin:8px 0}
+#tools{padding-top:34px;border-top:1px solid var(--line)}
+#tools h2{margin:10px 0}
+#tools p{font-size:15px}
+.links{flex-wrap:wrap;gap:10px}
+.cta{font-size:14px;gap:14px;background:var(--panel);border:1px solid #324860;border-radius:7px;padding:11px 14px;color:var(--text)}
+.cta span{color:var(--mint)}
+.cta:first-child{background:var(--mint);color:#0c2422;font-weight:650}
+.cta:first-child span{color:inherit}
+footer{padding:22px 0 32px;border-top:1px solid var(--line);gap:18px}
+.skip{position:fixed;left:8px;top:-120px;background:var(--panel);padding:10px;z-index:10}
+.skip:focus{top:5px}
+@media(max-width:940px){.top{flex-wrap:wrap;padding:14px 0;gap:8px}small{display:none}.bodygrid{grid-template-columns:175px minmax(0,1fr);gap:4%}.hero{gap:3%;grid-template-columns:1.25fr 1fr}.toc a{padding-left:6px;gap:8px}figure{padding:14px}}
+@media(max-width:760px){body{font-size:16px}.wrap{width:90%}.hero,.bodygrid{display:block}.hero{padding:36px 0 26px}figure{margin:26px 0 0;max-width:480px}.bodygrid{padding:22px 0 0}.toc{position:static;display:flex;flex-wrap:wrap;margin-bottom:22px;gap:4px}.toc a{font-size:13px;padding:5px 9px;background:var(--panel);border:0;border-radius:4px}.toc span,.toc div{display:none}.lead{font-size:17px}.top{display:block}.brand{font-size:19px}small{display:inline}header nav{justify-content:space-between;margin-top:10px;gap:0}header nav a{font-size:13px;padding:8px;gap:5px}pre{font-size:13px;padding:14px}.cta{width:100%}td,th{font-size:14px;padding:10px 8px}h2{gap:9px}section{margin:32px 0}section+section{padding-top:30px}.eyebrow{font-size:11px}.bar{font-size:12px}.byline{font-size:11px}footer a{flex-shrink:0}}
+@media(max-width:440px){header nav b{display:none}header nav a{font-size:12px;padding:9px 6px}h1{font-size:35px}.wrap{width:91%}.setup,.note{padding:14px}figure{padding:13px}figcaption{font-size:12px}.bar{padding-left:10px}button{padding:9px 10px}}
+</style></head>
+<body id="top"><a class="skip" href="#guide">Skip to guide</a>
+<header><div class="wrap top"><div class="brand"><i aria-hidden="true"></i> StackCheck <small>/ Engineering guides</small></div>
+<nav aria-label="Batch 2 guides"><a href="ffmpeg-vertical-mastering-p02-a.html"><b>01</b>Frame timing</a><a href="ffmpeg-vertical-mastering-p02-b.html" aria-current="page"><b>02</b>Loudness</a><a href="ffmpeg-vertical-mastering-p02-c.html"><b>03</b>Color range</a></nav></div></header>
+<main class="wrap" id="guide"><article>
+<div class="hero"><div><div class="eyebrow">FFmpeg / 9:16 mastering · Lab&nbsp;02B</div>
+<h1>Why mono voice misses <span>−14 LUFS</span> in stereo</h1><p class="lead">A voice track hits its target in the editor, then reads about 3 LU louder after export. Measure the channel mapping before changing the limiter.</p>
+<div class="byline">FFmpeg 7.1.1 / 8.1.2 · Python 3.12 · 4&nbsp;steps</div></div>
+<figure><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 193" role="img" aria-label="Mono measures minus 22.67 LUFS, stereo minus 19.62, and the final decoded AAC minus 14.02"><text x="4" y="17" font-size="14" fill="#a7bad1" text-anchor="start">INTEGRATED LOUDNESS</text><text x="393" y="17" font-size="14" fill="#a7bad1" text-anchor="end">LUFS</text><text x="4" y="50" font-size="14" fill="#dce7f8" text-anchor="start">Mono</text><rect x="104" y="37" width="216" height="16" rx="2" fill="#293c52"/><rect x="104" y="37" width="47.95199999999998" height="16" rx="2" fill="#ffbe75"/><text x="393" y="50" font-size="15" fill="#ffbe75" text-anchor="end">-22.67</text><text x="4" y="92" font-size="14" fill="#dce7f8" text-anchor="start">Duplicated</text><rect x="104" y="79" width="216" height="16" rx="2" fill="#293c52"/><rect x="104" y="79" width="91.87199999999999" height="16" rx="2" fill="#ffbe75"/><text x="393" y="92" font-size="15" fill="#ffbe75" text-anchor="end">-19.62</text><text x="4" y="134" font-size="14" fill="#dce7f8" text-anchor="start">AAC decode</text><rect x="104" y="121" width="216" height="16" rx="2" fill="#293c52"/><rect x="104" y="121" width="172.512" height="16" rx="2" fill="#66e5c1"/><text x="393" y="134" font-size="15" fill="#66e5c1" text-anchor="end">-14.02</text><rect x="276" y="28" width="1.5" height="120" rx="0" fill="#e0effa"/><text x="104" y="171" font-size="14" fill="#a7bad1" text-anchor="start">−26</text><text x="276" y="171" font-size="14" fill="#66e5c1" text-anchor="middle">−14 target</text></svg><figcaption>Same source samples, two channel layouts. The white line marks the delivery target.</figcaption></figure></div>
+<div class="bodygrid"><nav class="toc" aria-label="Guide contents"><div class="eyebrow">On this page</div><a href="#s1"><span>01</span>Reference signal</a><a href="#s2"><span>02</span>Channel test</a><a href="#s3"><span>03</span>Two passes</a><a href="#s4"><span>04</span>Decode check</a><a href="#s5"><span>05</span>Reject paths</a><a href="#s6"><span>06</span>FAQ</a><a href="#s7"><span>07</span>References</a><a href="#tools"><span>↗</span>Tools</a></nav>
+<div class="copy"><div class="setup"><strong>Run the lab</strong> <p>Use a fresh directory and a POSIX shell. Run each block in order. You need Python 3, ffprobe and FFmpeg with loudnorm, pan and the native AAC encoder. All media is generated locally. Existing output files are protected by the no-overwrite option.</p></div>
+<section id="s1"><h2><span>01</span>Build a level change you can hear</h2><p>Use a mono tone for a controlled comparison. The first six seconds play at half amplitude, then the signal rises by about 6 dB. This gives the loudness meter two sustained levels while keeping speech pauses and background music out of the experiment.</p><div class="sample"><div class="bar"><span>01 &nbsp; / &nbsp; Create mono PCM</span><button type="button" data-copy="cmd-1" aria-label="Copy Create mono PCM"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-1" class="language-bash">ffmpeg -hide_banner -v error -n -f lavfi \
+  -i "sine=frequency=997:sample_rate=48000:duration=12" \
+  -af "volume='if(lt(t,6),0.5,1)':eval=frame" \
+  -c:a pcm_s24le voice.wav</code></pre></div><p>Keep playback low when auditioning test tones. The lab targets −14 LUFS integrated over the entire program. It requests a −2 dBTP processing ceiling and an 11 LU loudness range (LRA) target. These are example production choices. Check the actual delivery specification before adopting them.</p></section><section id="s2"><h2><span>02</span>Find the 3 LU shift</h2><p>Meter the same recording four ways. Compare ordinary mono with a meter configured for dual-mono playback. Then create actual stereo twice, at unity gain and at a center-pan coefficient of 1/√2 per channel. Read the meter’s input fields, since the null sink discards the normalized output.</p><div class="sample"><div class="bar"><span>02 &nbsp; / &nbsp; Compare channel layouts</span><button type="button" data-copy="cmd-2" aria-label="Copy Compare channel layouts"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-2" class="language-bash">python3 - &lt;&lt;'PY'
+import json, subprocess
+
+paths = [
+    ('mono', 'anull', 'false'),
+    ('dual meter', 'anull', 'true'),
+    ('unity L/R', 'pan=stereo|c0=c0|c1=c0', 'false'),
+    ('center pan', 'pan=stereo|c0=0.707107*c0|c1=0.707107*c0', 'false')]
+for mode, layout, dual in paths:
+    log = subprocess.run([
+        'ffmpeg', '-nostdin', '-hide_banner', '-i', 'voice.wav',
+        '-map', '0:a:0', '-af', layout +
+        ',loudnorm=I=-14:TP=-2:LRA=11:print_format=json:dual_mono=' + dual,
+        '-f', 'null', '-'], capture_output=True, text=True, check=True).stderr
+    report = json.JSONDecoder().raw_decode(log[log.rindex('{'):])[0]
+    print(mode, report['input_i'], 'LUFS', report['input_tp'], 'dBTP')
+PY</code></pre></div><div class="scroll"><table><thead><tr><th scope="col">Meter input</th><th scope="col">Integrated</th><th scope="col">True peak</th></tr></thead><tbody><tr><th scope="row">One channel</th><td>−22.67 LUFS</td><td>−18.06 dBTP</td></tr><tr><th scope="row">Dual-mono meter</th><td>−19.62 LUFS</td><td>−18.06 dBTP</td></tr><tr><th scope="row">Two unity copies</th><td>−19.62 LUFS</td><td>−18.06 dBTP</td></tr><tr><th scope="row">Center pan</th><td>−22.67 LUFS</td><td>−21.07 dBTP</td></tr></tbody></table></div><p>The unity copies read 3.05 LU above mono. The dual-mono meter predicts that reading while the center pan restores the mono loudness. For equally weighted channels carrying identical audio, summing the two channel energies doubles the power term. Ten times the base-10 logarithm of two is about 3.01 dB. Meter gating and quantization can move the reported difference slightly. Each channel still carries the same peak waveform.</p><p>If a mono pass suggests adding 8.67 dB, applying that gain to the duplicated stereo path predicts about −10.95 LUFS. The stereo measurement calls for roughly 5.62 dB. A peak meter alone cannot distinguish these cases.</p><aside class="note"><strong>Inspect the pan law</strong><p>A center pan that attenuates each leg by roughly 3 dB largely cancels the energy increase. Do not subtract a fixed 3 dB from every mono recording. Measure the actual mix bus.</p></aside></section><section id="s3"><h2><span>03</span>Freeze the mix before measuring</h2><p>Use one filter prefix for both passes. A project with trims, dialogue EQ, music ducking or a downmix must perform those operations identically before each measurement. For an already mixed stereo source, preserve its two channels. The pan filter below is specifically for a single-channel recording.</p><p>The script parses FFmpeg’s JSON report from the diagnostic stream. It supplies all four measured properties and the reported offset to the second pass. It also rejects non-finite statistics and screens for a gain that would cross the processing ceiling.</p><div class="sample"><div class="bar"><span>03 &nbsp; / &nbsp; Measure and render</span><button type="button" data-copy="cmd-3" aria-label="Copy Measure and render"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-3" class="language-bash">python3 - &lt;&lt;'PY'
+import json, math, subprocess
+
+base = ['ffmpeg', '-nostdin', '-hide_banner', '-n',
+        '-i', 'voice.wav', '-map', '0:a:0', '-af']
+chain = ('pan=stereo|c0=c0|c1=c0,'
+         'loudnorm=I=-14:TP=-2:LRA=11:print_format=json')
+
+def run(args):
+    log = subprocess.run(args, capture_output=True, text=True, check=True).stderr
+    return json.JSONDecoder().raw_decode(log[log.rindex('{'):])[0]
+
+m = run(base + [chain, '-f', 'null', '-'])
+fields = {'measured_I': 'input_i', 'measured_TP': 'input_tp',
+          'measured_LRA': 'input_lra', 'measured_thresh': 'input_thresh',
+          'offset': 'target_offset'}
+if not all(math.isfinite(float(m[k])) for k in fields.values()):
+    raise ValueError('Unusable measurement. Check silence and stream selection.')
+predicted = float(m['input_tp']) + (-14 - float(m['input_i']))
+print('Predicted peak', round(predicted, 2), 'dBTP', 'LRA', m['input_lra'])
+if predicted &gt; -2 or float(m['input_lra']) &gt; 11:
+    raise ValueError('Review peak headroom or dynamics before rendering')
+params = ''.join(f':{k}={m[v]}' for k, v in fields.items())
+r = run(base + [chain + ':linear=true' + params, '-ar', '48000',
+                '-c:a', 'aac', '-b:a', '192k', 'master.m4a'])
+print('Pass two', r['normalization_type'], r['output_i'], 'LUFS')
+if r['normalization_type'] != 'linear':
+    raise ValueError('Hold this render for dynamics review')
+PY</code></pre></div><div class="scroll"><table><thead><tr><th scope="col">Check</th><th scope="col">Observed</th><th scope="col">Why it matters</th></tr></thead><tbody><tr><th scope="row">Predicted true peak</th><td>−12.44 dBTP</td><td>−18.06 + 5.62 leaves generous headroom.</td></tr><tr><th scope="row">Source LRA</th><td>6.10 LU</td><td>The requested 11 LU permits linear gain.</td></tr><tr><th scope="row">Pass-two mode</th><td>linear</td><td>The filter reports the mode actually used.</td></tr><tr><th scope="row">Filter output</th><td>−14.49 LUFS</td><td>An intermediate reading before final delivery verification.</td></tr></tbody></table></div><p>A request for linear mode can fall back to dynamic processing. If the source range exceeds the target or the gain would breach the peak limit, the filter may need to change relative levels. The script stops for review in those cases. In dynamic mode the filter upsamples internally to 192 kHz for peak detection. The explicit output rate fixes the deliverable at 48 kHz.</p></section><section id="s4"><h2><span>04</span>Measure the file that leaves the editor</h2><p>Decode the M4A and inspect its layout before accepting the meter reading. The fresh measurement reports the delivered audio as its input. Reading the new output fields would describe a second normalization that the listener never receives.</p><div class="sample"><div class="bar"><span>04 &nbsp; / &nbsp; Meter the decoded AAC</span><button type="button" data-copy="cmd-4" aria-label="Copy Meter the decoded AAC"><span aria-hidden="true">⧉</span> <span aria-live="polite">Copy</span></button></div><pre tabindex="0"><code id="cmd-4" class="language-bash">python3 - &lt;&lt;'PY'
+import json, math, subprocess
+
+s = json.loads(subprocess.check_output([
+    'ffprobe', '-v', 'error', '-select_streams', 'a:0',
+    '-show_entries', 'stream=codec_name,sample_rate,channels,channel_layout',
+    '-of', 'json', 'master.m4a']))['streams'][0]
+if (s['codec_name'], s['sample_rate'], s['channels'], s['channel_layout']) != (
+        'aac', '48000', 2, 'stereo'):
+    raise ValueError('Delivery layout mismatch')
+log = subprocess.run([
+    'ffmpeg', '-nostdin', '-hide_banner', '-i', 'master.m4a', '-map', '0:a:0',
+    '-af', 'loudnorm=I=-14:TP=-2:LRA=11:print_format=json',
+    '-f', 'null', '-'], text=True, capture_output=True, check=True).stderr
+m = json.JSONDecoder().raw_decode(log[log.rindex('{'):])[0]
+i, peak = float(m['input_i']), float(m['input_tp'])
+print('Decoded stereo AAC', i, 'LUFS', peak, 'dBTP')
+if not (math.isfinite(peak) and abs(i + 14) &lt;= 0.5 and peak &lt;= -1.5):
+    raise ValueError('Hold delivery and inspect the encoded program')
+PY</code></pre></div><p>This run measured <strong>−14.02 LUFS and −12.34 dBTP</strong> from stereo AAC. The acceptance window here is −14 ±0.5 LUFS with a maximum of −1.5 dBTP after decoding. The 0.5 dB between the processing ceiling and the delivery ceiling is a margin to test, never a guarantee.</p><p>The intermediate summary and decoded meter differ by 0.47 LU in this run. These observations alone cannot assign that difference to the codec. For attribution, also render the identical graph to lossless PCM at the delivery sample rate and meter that intermediate with the same settings.</p></section><section id="s5"><h2><span>05</span>Respond to a failed delivery</h2><div class="scroll"><table><thead><tr><th scope="col">Symptom</th><th scope="col">Action</th></tr></thead><tbody><tr><th scope="row">The meter returns infinity</th><td>Confirm the selected stream contains audible content of adequate length. Check mute automation and gating before calculating gain.</td></tr><tr><th scope="row">Only the post-AAC peak fails</th><td>Lower the working peak ceiling, repeat both passes from the source and remeasure the new encode. Avoid cascading AAC generations.</td></tr><tr><th scope="row">Only integrated loudness fails</th><td>Compare channel layouts, trimmed running times and any mix changes after measurement. Confirm you read the input values on the delivery scan.</td></tr><tr><th scope="row">Pumping or damaged transients</th><td>Read the reported mode. Review compression, remix sharp peaks or agree on a less aggressive target before approving dynamic processing.</td></tr></tbody></table></div><p>For a vertical video, check the audio stream in the final mux too. A subsequent edit can select a camera scratch track, apply a fade or trim the program. Any of those changes invalidates the standalone acceptance result.</p></section><section id="s6"><h2><span>06</span>Questions from the edit suite</h2><details><summary>When should I enable dual_mono?</summary><p>Use it to meter a one-channel file intended for equal playback on both stereo speakers. Keep that assumption consistent in both passes. It does not create stereo channels and has no effect on an existing multichannel input.</p></details><details><summary>Is −14 LUFS a universal upload requirement?</summary><p>No. It is the integrated target chosen for this experiment. A distribution service may use a different playback policy, and some delivery contracts specify another loudness or peak limit.</p></details><details><summary>Can I reuse first-pass statistics for a shorter edit?</summary><p>No. A cut changes the population of measured blocks and may change gating, peaks and loudness range. Measure the exact final program again.</p></details></section><section id="s7"><h2><span>07</span>Technical references</h2><ul><li><a href="https://ffmpeg.org/ffmpeg-filters.html#loudnorm">FFmpeg filters · loudnorm parameters and fallback ↗</a></li><li><a href="https://ffmpeg.org/ffmpeg-filters.html#pan">FFmpeg filters · channel mapping and gain ↗</a></li><li><a href="https://ffmpeg.org/ffmpeg.html#Audio-Options">FFmpeg CLI · audio sample rate and channel options ↗</a></li></ul></section></div></div></article>
+<section id="tools"><div class="eyebrow">Optional resources</div><h2>Tools and starter kits</h2><p>The diagnostic steps above work independently. The first link opens StackCheck. The four kits open Gumroad.</p><div class="links"><a class="cta" href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-b_tools">Open StackCheck tools <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-b_xrsiz">FFmpeg clean-export kit <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/ayazln?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-b_ayazln">ShortForge video QA CLI <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/wahvap?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-b_wahvap">Agent memory kit <span>↗</span></a><a class="cta" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=dev_creator_tools&amp;utm_medium=guide&amp;utm_campaign=ffmpeg_vertical_mastering_p02&amp;utm_content=ffmpeg-vertical-mastering-p02-b_mskxvc">Payment ledger kit <span>↗</span></a></div></section>
+</main><footer class="wrap"><span>StackCheck &nbsp; / &nbsp; Mastering series &nbsp; · &nbsp; Batch 02</span><a href="#top">Back to top ↑</a></footer>
+<script>
+for (const btn of document.querySelectorAll('[data-copy]')) {
+  let timer;
+  btn.addEventListener('click', async () => {
+    const el=document.getElementById(btn.dataset.copy);
+    const status=btn.lastElementChild;
+    clearTimeout(timer);
+    try {
+      await navigator.clipboard.writeText(el.textContent);
+      status.textContent='Copied';
+    } catch {
+      const range=document.createRange(), selection=window.getSelection();
+      range.selectNodeContents(el);
+      selection.removeAllRanges();
+      selection.addRange(range);
+      let done=false;
+      try {done=document.execCommand('copy')} catch {}
+      if(done) selection.removeAllRanges();
+      status.textContent=done?'Copied':'Select & copy';
+    }
+    timer=setTimeout(()=>status.textContent='Copy',2200);
+  });
+}
+const links=Array.from(document.querySelectorAll('.toc a'));
+function track(){
+  let current=links[0];
+  for(const a of links) if(document.querySelector(a.hash).getBoundingClientRect().top<=110) current=a;
+  for(const a of links) a.classList.toggle('active',a===current);
+}
+addEventListener('scroll',track,{passive:true});
+track();
+</script></body></html>
