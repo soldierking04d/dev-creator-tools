@@ -2,7 +2,7 @@
 
 > Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=reconcile-stripe-payout-csv-with-orders-sql#ledger-reconciler)
 
 ## Explain a deposit that looks too small
 

@@ -1,0 +1,140 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Build and check five-field cron expressions, macOS launchd XML plists and Linux systemd timer and service files. Preview the next five runs offline.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Cron, systemd &amp; launchd Generator | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/cron-systemd-launchd-generator/">
+  <meta property="og:title" content="Cron, systemd &amp; launchd Generator | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Build and check five-field cron expressions, macOS launchd XML plists and Linux systemd timer and service files. Preview the next five runs offline.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/cron-systemd-launchd-generator/">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='14' fill='%23bcf66b'/%3E%3Cpath d='M16 6v10l6 4' fill='none' stroke='%230c1015' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+    {"@context":"https://schema.org","@type":"WebApplication","name":"ScheduleKit Schedule Verifier","applicationCategory":"DeveloperApplication","operatingSystem":"Any","browserRequirements":"Requires JavaScript","description":"Local cron, launchd plist and systemd timer generator, validator and next-five-run simulator.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}
+  </script>
+  <script defer src="tool.js"></script>
+</head>
+<body>
+<svg xmlns="http://www.w3.org/2000/svg" class="sprite" aria-hidden="true">
+  <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8 3v6c0 5-4 9-8 11-4-2-8-6-8-11V5z"/><path d="m8.5 11.5 2.5 2.6 4.7-5"/></symbol>
+  <symbol id="book" viewBox="0 0 24 24"><path d="M12 6C9 4 5 4 2 5v14c3-1 7-1 10 1 3-2 7-2 10-1V5c-3-1-7-1-10 1v14"/></symbol>
+  <symbol id="bug" viewBox="0 0 24 24"><rect x="6" y="7" width="12" height="14" rx="6"/><path d="M9 7V5a3 3 0 0 1 6 0v2m-9 4L3 8M6 14H2m5 3-4 3m15-9 3-3m-3 6h4m-5 3 4 3m-9-7v8"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0L22 18a2 2 0 0 1-1.7 3H3.7A2 2 0 0 1 2 18zM12 9v4m0 3.5v.1"/></symbol>
+  <symbol id="error" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
+  <symbol id="tune" viewBox="0 0 24 24"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></symbol>
+  <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="time" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+  <symbol id="calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2.5"/><path d="M7.5 3v4m9-4v4M3 10h18M8 14h.1m4 0h.1m4 0h.1M8 17.5h.1m4 0h.1"/></symbol>
+  <symbol id="icon-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H5a2 2 0 0 0-2 2v10h2"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m7 6-6 6 6 6m10-12 6 6-6 6M14 3l-4 18"/></symbol>
+  <symbol id="icon-edit" viewBox="0 0 24 24"><path d="m15 5 4 4M4 20l5-1L21 7a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z"/></symbol>
+  <symbol id="file" viewBox="0 0 24 24"><path d="M6 2h8l5 5v15H5V2zm8 0v6h5M9 13h6m-6 4h6"/></symbol>
+  <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  <symbol id="terminal" viewBox="0 0 24 24"><path d="m4 5 7 7-7 7m9-1h7"/></symbol>
+  <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><ellipse cx="12" cy="12" rx="4" ry="10"/><path d="M2 12h20"/></symbol>
+</svg>
+<header><div class="wrap nav">
+  <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M6 10a14 14 0 1 1 0 16M2 15h8m-6 6h6M19 10v9l6 3"/></svg>StackCheck</a>
+  <div class="privacy"><svg><use href="#shield"/></svg>100% Local JS — Zero Server Upload</div>
+  <button class="plain" id="guide"><svg><use href="#book"/></svg>Syntax guide</button>
+</div></header>
+<main class="wrap">
+  <section class="intro">
+    <div><h1>Schedule verifier</h1><p>Generate and validate cron, macOS launchd, and Linux systemd schedules.</p></div>
+    <div class="samples">
+      <button id="broken"><svg><use href="#bug"/></svg>Load Broken Production Sample</button>
+      <button id="clean"><svg><use href="#check"/></svg>Load Clean Sample</button>
+    </div>
+  </section>
+  <noscript>Enable JavaScript to run ScheduleKit locally.</noscript>
+  <div class="workspace">
+    <section class="panel builder">
+      <div class="heading"><h2><svg><use href="#tune"/></svg>Schedule builder</h2>
+        <label class="select"><select id="preset" aria-label="Schedule preset">
+          <option value="">Custom</option><option value="* * * * *">Every minute</option>
+          <option value="*/15 * * * *">Every 15 minutes</option><option value="0 * * * *">Hourly</option>
+          <option value="0 0 * * *">Daily at midnight</option><option value="30 2 * * 1-5">Weekdays</option>
+          <option value="0 9 * * 0,6">Weekends</option><option value="0 9 * * 1">Every Monday</option>
+          <option value="0 0 1 * *">Monthly</option>
+        </select><svg><use href="#down"/></svg></label>
+      </div>
+      <div class="fields" id="fields" role="group" aria-label="Five-field cron expression">
+        <label>Minute<input id="minute" aria-label="Minute" spellcheck="false" maxlength="240" autocomplete="off"></label>
+        <label>Hour<input id="hour" aria-label="Hour" spellcheck="false" maxlength="240" autocomplete="off"></label>
+        <label>Day<input id="day" aria-label="Day of month" spellcheck="false" maxlength="240" autocomplete="off"></label>
+        <label>Month<input id="month" aria-label="Month" spellcheck="false" maxlength="240" autocomplete="off"></label>
+        <label>Weekday<input id="weekday" aria-label="Weekday" spellcheck="false" maxlength="240" autocomplete="off"></label>
+      </div>
+      <div class="summary"><svg><use href="#time"/></svg><span id="phrase"></span></div>
+      <div class="job">
+        <label>Job name<input id="name" spellcheck="false" maxlength="100" autocomplete="off"></label>
+        <label>Command<input id="command" spellcheck="false" maxlength="2048" autocomplete="off"></label>
+      </div>
+    </section>
+    <section class="panel diagnostics" aria-live="polite">
+      <div class="heading"><h2><svg><use href="#pulse"/></svg>Diagnostics</h2><span class="live"><i></i>Live</span></div>
+      <div id="status"><svg><use href="#check"/></svg><div><strong id="verdict"></strong><span id="explain"></span></div></div>
+      <div class="counts">
+        <div><svg><use href="#error"/></svg><b id="errors">0</b><span>Errors</span></div>
+        <div><svg><use href="#warn"/></svg><b id="warnings">0</b><span>Warnings</span></div>
+        <div><svg><use href="#check"/></svg><b id="passed">0</b><span>Passed</span></div>
+      </div>
+      <ul id="issues"></ul>
+    </section>
+    <section class="panel output">
+      <div class="heading"><h2><svg><use href="#code"/></svg>Configuration</h2>
+        <button class="primary" id="copy"><svg><use href="#icon-copy"/></svg><span>Copy output</span></button>
+      </div>
+      <div class="tabs" role="group" aria-label="Output format">
+        <button data-format="launchd" aria-pressed="true"><svg viewBox="0 0 24 24" class="filled"><path d="M17 12.6c0-2.2 1.9-3.5 2-3.6-1-1.6-2.8-2.2-3.9-2.2-1.7-.2-3.2 1-4 1-.9 0-2.2-1-3.6-.9-1.9 0-3.6 1.1-4.5 2.8-2 3.4-.5 8.4 1.4 11 1 1.3 2 2.2 3.3 2.1 1.4-.1 1.9-.9 3.6-.9 1.6 0 2.1.9 3.5.9 1.5 0 2.4-1.1 3.3-2.5 1.1-1.5 1.5-3 1.5-3S17 16.3 17 12.6ZM14.8 5c.8-1 1.4-2.4 1.2-3.9-1.2.1-2.7.8-3.6 1.9-.8.9-1.5 2.3-1.3 3.6 1.3.1 2.8-.6 3.7-1.6Z"/></svg>launchd</button>
+        <button data-format="systemd" aria-pressed="false"><svg><use href="#terminal"/></svg>systemd</button>
+        <button data-format="cron" aria-pressed="false"><svg><use href="#time"/></svg>Cron</button>
+      </div>
+      <div class="filebar"><svg><use href="#file"/></svg><div id="files"></div>
+        <button class="plain" id="edit"><svg><use href="#icon-edit"/></svg><span>Edit &amp; validate</span></button>
+      </div>
+      <div id="draft" hidden>Checking your edits. Builder changes reset this draft. <button class="plain" id="reset">Reset</button></div>
+      <pre id="source" tabindex="0" aria-label="Generated configuration"><code></code></pre>
+      <textarea id="editor" maxlength="131072" spellcheck="false" wrap="off" hidden aria-label="Edit or paste configuration"></textarea>
+    </section>
+    <section class="panel forecast">
+      <div class="heading"><h2><svg><use href="#calendar"/></svg>Next 5 runs</h2>
+        <label class="select zone"><svg><use href="#globe"/></svg><select id="zone" aria-label="Simulation time zone"><option value="local">Local</option><option value="utc">UTC</option></select><svg><use href="#down"/></svg></label>
+      </div>
+      <ol id="runs"></ol>
+      <p id="zoneNote"></p>
+    </section>
+  </div>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>Agent WAL Kit</strong><p>Keep scheduled agent runs in sync with checkpoint and handoff templates.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=cron-systemd-launchd-generator&amp;utm_content=wahvap" target="_blank" rel="noopener noreferrer">Gumroad · $0+ / $19 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="help" aria-labelledby="helpTitle">
+  <div class="heading"><h2 id="helpTitle">Syntax guide</h2><button id="closeHelp" aria-label="Close guide"><svg><use href="#close"/></svg></button></div>
+  <p>Paste a five-field expression into any schedule box, or change each value separately.</p>
+  <dl><dt>Minute</dt><dd>0–59</dd><dt>Hour</dt><dd>0–23</dd><dt>Day</dt><dd>1–31</dd><dt>Month</dt><dd>1–12 or JAN–DEC</dd><dt>Weekday</dt><dd>0–7 or SUN–SAT. Sunday is 0 or 7.</dd></dl>
+  <p><code>*</code> matches every value. Use <code>1,3,5</code> for lists, <code>1-5</code> for ranges and <code>*/15</code> for steps. Two restricted day fields use OR. A leading wildcard step uses Cronie’s AND rule.</p>
+  <h3>Commands &amp; files</h3>
+  <p>Use an absolute executable path and quote arguments with spaces. For pipes or redirection, use an explicit shell, e.g. <code>/bin/sh -c 'date &gt; /tmp/log'</code>. Nothing is executed.</p>
+  <p>Select a format and choose Edit &amp; validate to paste your own file. Check both systemd files with the same job name. Copy output copies the selected file only. Editing the builder or loading a sample replaces drafts.</p>
+  <h3>Simulation limits</h3>
+  <p>Local and UTC model the target machine’s clock. Configure that zone on the host. Times are nominal, skipping missing clock minutes and counting repeated minutes twice. Sleep, clock jitter and running jobs may change actual starts.</p>
+  <p>Checks cover single user crontab entries, XML StartCalendarInterval schedules (up to 512 dictionaries), and calendar-based systemd pairs with recurring dates and whole-minute times. Other directives may need native verification. No host paths, permissions or installed units are checked.</p>
+</dialog>
+</body></html>

@@ -2,7 +2,7 @@
 
 > Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stripe-webhook-idempotency-postgresql#ledger-reconciler)
 
 ## Why a single invoice produced two credit grants
 

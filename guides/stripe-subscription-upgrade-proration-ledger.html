@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../styles.css">
+<script defer src="../attribution.js"></script>
 <script defer src="../app.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -69,12 +70,12 @@
 }</script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<header><nav class="wrap"><a class="brand" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=stripe-subscription-upgrade-proration-ledger"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Reconcile a Stripe subscription upgrade with signed proration lines</h1><p class="lead">Separate the unused-plan credit, replacement charge and cash collection. Replay a finalized invoice in PostgreSQL without recognizing the upgrade twice.</p>
-<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<a class="banner" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=stripe-subscription-upgrade-proration-ledger#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
 <h2>A twelve dollar upgrade produces three different numbers</h2>
 <p>A customer changes plans midway through a billing period. The invoice shows a credit of twelve dollars for unused service and a charge of twenty four dollars for the new service. The support screen reports a twenty four dollar sale because it summed only positive lines. A second report shows twelve dollars collected even though the payment is still waiting for authentication.</p>
 <p>Keep the plan change, invoice adjustments and cash settlement as separate facts. The example produces a net increase of twelve dollars in the amount billed before taxes or other adjustments. It says nothing about how much cash arrived. A credit balance could cover the invoice, a charge could fail or collection could happen on a later date.</p>
@@ -135,7 +136,7 @@ FROM change_line GROUP BY account, live, invoice, currency;</code></pre></div>
 <li><a href="postgresql-advisory-locks-vs-select-for-update.html">PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing</a></li>
 <li><a href="idempotency-key-expiration-cleanup-sql.html">Expire idempotency keys in PostgreSQL without reopening old payments</a></li>
 </ul></article></main>
-<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<footer class="wrap"><a href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=stripe-subscription-upgrade-proration-ledger">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

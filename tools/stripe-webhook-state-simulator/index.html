@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>Stripe Webhook State Simulator | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/stripe-webhook-state-simulator/">
+  <meta property="og:title" content="Stripe Webhook State Simulator | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Replay Stripe checkout.session and invoice events offline. Compare naive processing with an idempotent inbox and balanced ledger entries.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/stripe-webhook-state-simulator/">
+  <meta name="description" content="Replay Stripe checkout.session and invoice events offline. Compare naive processing with an idempotent inbox and balanced ledger entries.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23745aff'/%3E%3Cpath d='M8 22L16 8l8 14Z' fill='none' stroke='white' stroke-width='3'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Interactive Out-of-Order Stripe Webhook Event Sequence & Idempotency Simulator",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "JavaScript enabled",
+    "isAccessibleForFree": true,
+    "description": "A local browser simulator for replaying duplicate and reordered Stripe webhooks against naive and double-entry inbox handlers.",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
+  <script defer src="tool.js"></script>
+</head>
+<body>
+  <header><div class="wrap nav">
+    <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg class="logo" viewBox="0 0 36 36" aria-hidden="true">
+        <rect width="36" height="36" rx="10" fill="#7759f7"/>
+        <g fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round">
+          <path d="M16 14.5 11 23m4 1h10m-2-4-5-9"/>
+          <path d="M13 12a5.2 5.2 0 1 1 9-2M16 26a5.2 5.2 0 1 1-7-7M24 18.5a5.2 5.2 0 1 1-3 9"/>
+        </g>
+      </svg>StackCheck</a>
+    <span class="privacy"><i data-icon="shield"></i>100% Local JS — Zero Server Upload</span>
+    <button id="guide" class="bare"><i data-icon="help"></i>How it works</button>
+  </div></header>
+  <main class="wrap">
+    <section class="intro">
+      <div><h1>Stripe Webhook Simulator</h1>
+        <p>Replay duplicate and out-of-order events to test idempotency.</p></div>
+      <div class="samples">
+        <button id="broken" class="primary"><i data-icon="bolt"></i>Load Broken Production Sample</button>
+        <button id="clean"><i data-icon="check"></i>Load Clean Sample</button>
+      </div>
+    </section>
+    <noscript>Enable JavaScript to run the simulator locally.</noscript>
+    <section class="scores" aria-label="Live diagnostic scorecard" aria-live="polite">
+      <div class="score violet"><span class="tile"><i data-icon="layers"></i></span><div>Total deliveries<strong id="total"></strong></div></div>
+      <div class="score red" id="dupCard"><span class="tile"><i data-icon="copy"></i></span><div>Duplicates<strong id="dups"></strong></div></div>
+      <div class="score amber" id="lateCard"><span class="tile"><i data-icon="shuffle"></i></span><div>Out of order<strong id="late"></strong></div></div>
+      <div class="score green"><span class="tile"><i data-icon="shield"></i></span><div>Overcount prevented<strong id="saved"></strong></div></div>
+    </section>
+    <div class="workspace">
+      <section class="panel sequence">
+        <div class="head"><h2><i data-icon="list"></i>Event sequence</h2>
+          <button class="small" id="json"><i data-icon="code"></i>Edit JSON</button>
+        </div>
+        <div class="queue">
+          <p class="hint">Drag to reorder or click an event to edit.</p>
+          <ol id="events"></ol>
+          <div class="actions">
+            <button id="add"><i data-icon="plus"></i>Add event</button>
+            <button id="shuffle"><i data-icon="shuffle"></i>Shuffle</button>
+          </div>
+        </div>
+      </section>
+      <section class="panel comparison">
+        <div class="head"><h2><i data-icon="pulse"></i>Handler comparison</h2>
+          <button class="small" id="copy"><i data-icon="copy"></i><span>Copy output</span></button>
+        </div>
+        <div class="results">
+          <div class="pair">
+            <div class="handler red" id="naiveCard">
+              <h3><span class="dot"></span>Naive handler</h3>
+              <strong id="naive"></strong>
+              <div id="naiveNote" class="note"></div>
+            </div>
+            <div class="handler green">
+              <h3><span class="dot"></span>Double-entry inbox</h3>
+              <strong id="safe"></strong>
+              <div id="safeNote" class="note"></div>
+            </div>
+          </div>
+          <div class="plotHead"><h3>Cumulative ledger balance</h3><span>USD</span></div>
+          <div id="plot"></div>
+          <div class="playback">
+            <button class="primary" id="play"></button>
+            <button id="prev" class="icon" aria-label="Previous delivery" title="Previous delivery"><i data-icon="prev"></i></button>
+            <input id="seek" aria-label="Deliveries processed" type="range" min="0" value="0">
+            <button id="next" class="icon" aria-label="Next delivery" title="Next delivery"><i data-icon="next"></i></button>
+            <output id="step" for="seek"></output>
+          </div>
+        </div>
+      </section>
+    </div>
+    <section class="panel trace">
+      <div class="head"><h2><i data-icon="terminal"></i>Processing log</h2>
+        <div class="tabs" role="group" aria-label="Output view">
+          <button id="trace" aria-pressed="true">Event trace</button>
+          <button id="ledger" aria-pressed="false">Ledger entries</button>
+        </div>
+      </div>
+      <div id="log"></div>
+    </section>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>Payment Ledger &amp; AI Credit Kit</strong><p>Use the webhook idempotency and reconciliation templates to check your own implementation.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=stripe-webhook-state-simulator&amp;utm_content=mskxvc" target="_blank" rel="noopener noreferrer">Gumroad · $99 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="help" aria-labelledby="helpTitle">
+    <div class="head"><h2 id="helpTitle">How it works</h2><button class="icon close" aria-label="Close"><i data-icon="x"></i></button></div>
+    <div class="body">
+      <p>Start with a synthetic sample. Drag rows, duplicate a delivery or edit its JSON. Use Replay or the slider to inspect the first N deliveries. Copy output exports that snapshot as JSON.</p>
+      <h3>Naive handler</h3>
+      <p>Applies every arrival and books every paid signal. An older invoice can overwrite Paid, and retries can inflate the simulated balance.</p>
+      <h3>Double-entry inbox</h3>
+      <p>Records each event ID once. Within a single simulated transaction, a unique payment key permits one debit to Stripe clearing and one equal credit to customer balance. Paid is terminal. Earlier lifecycle stages cannot reopen it.</p>
+      <p>Use the same invoice ID on a Checkout Session and invoice to link them. Without an invoice, a session uses its own ID. Model one full payment per key, one Stripe account, USD cents only. No partial payments, refunds, fees, signature checks or live API calls.</p>
+      <h3>Reading the diagnostics</h3>
+      <p>Red marks repeated deliveries or extra postings. Amber flags a new event created before the latest seen time, or an attempted state regression. Equal timestamps alone are fine. Green indicates a balanced inbox. The graph shows cumulative posted amounts, not money charged by Stripe.</p>
+      <p>Use the grip with ↑ or ↓ to reorder by keyboard. All edits stay in memory until you reload or replace the sequence.</p>
+    </div>
+  </dialog>
+  <dialog id="editor" aria-labelledby="editorTitle">
+    <div class="head"><h2 id="editorTitle"></h2><button class="icon close" aria-label="Close"><i data-icon="x"></i></button></div>
+    <form id="form" class="body">
+      <div id="fields"></div>
+      <p id="error" role="alert"></p>
+      <div class="end"><button class="close" type="button">Cancel</button><button type="submit" id="save" class="primary">Apply changes</button></div>
+    </form>
+  </dialog>
+  <div id="message" role="status"></div>
+</body>
+</html>

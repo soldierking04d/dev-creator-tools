@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../styles.css">
+<script defer src="../attribution.js"></script>
 <script defer src="../app.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -68,12 +69,12 @@
 }</script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<header><nav class="wrap"><a class="brand" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=idempotency-key-expiration-cleanup-sql"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Expire idempotency keys in PostgreSQL without reopening old payments</h1><p class="lead">Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.</p>
-<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<a class="banner" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=idempotency-key-expiration-cleanup-sql#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
 <h2>The duplicate charge that appeared after housekeeping</h2>
 <p>An API caches each payment response for a day. A phone goes offline after submitting an order and retries two days later with the original key. The cleanup job has deleted the cache row, so the handler treats the request as new. The original payment still exists at the processor. The expensive mistake was giving a temporary response cache sole responsibility for a permanent business decision.</p>
 <p>Decide which promise expires. A server may stop returning the exact original HTTP body after a documented interval. That does not imply that an already settled order should be charged again. Keep a durable operation identity such as the tenant, order and payment attempt number. Bind the request key to that operation and to a digest of normalized parameters.</p>
@@ -145,7 +146,7 @@ ORDER BY p.request_key;</code></pre></div>
 <li><a href="stripe-subscription-upgrade-proration-ledger.html">Reconcile a Stripe subscription upgrade with signed proration lines</a></li>
 <li><a href="detect-zombie-subscriptions-webhook-drift.html">Detect zombie subscriptions after missed or reordered webhooks</a></li>
 </ul></article></main>
-<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<footer class="wrap"><a href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=idempotency-key-expiration-cleanup-sql">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

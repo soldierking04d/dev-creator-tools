@@ -2,7 +2,7 @@
 
 > Split signed invoice totals across lines without losing a minor unit. Compare USD, JPY and three-decimal accounting amounts with a deterministic remainder rule.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=multi-currency-cents-rounding-ledger-sql#ledger-reconciler)
 
 ## Three equal lines cannot all receive the same cent
 

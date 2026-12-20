@@ -2,7 +2,7 @@
 
 > Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=tiktok-shop-caption-safe-zone-overlay#video-preflight)
 
 ## A readable subtitle disappears when the product card opens
 

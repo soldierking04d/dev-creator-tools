@@ -2,7 +2,7 @@
 
 > Turn blackdetect and silencedetect logs into overlapping review intervals, then test a known bad splice without confusing a dramatic pause with missing media.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ffmpeg-detect-black-frames-silence-gaps#video-preflight)
 
 ## A bad splice hides between two good shots
 

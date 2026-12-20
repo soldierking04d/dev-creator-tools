@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../styles.css">
+<script defer src="../attribution.js"></script>
 <script defer src="../app.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -68,12 +69,12 @@
 }</script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<header><nav class="wrap"><a class="brand" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=instagram-reels-vfr-audio-desync-ffmpeg"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#video">Short video &amp; FFmpeg</a>
 <h1>Fix Instagram Reels audio drift from variable frame rate footage</h1><p class="lead">Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.</p>
-<a class="banner" href="../index.html#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
+<a class="banner" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=instagram-reels-vfr-audio-desync-ffmpeg#video-preflight">Test Your Own Video Instantly in Browser — Free, Zero Login</a>
 <h2>A clap starts in sync and ends four frames late</h2>
 <p>A phone recording plays correctly in the camera roll. After editing for Reels, a hand clap near the beginning looks convincing, but a closing product tap sounds early. Moving the entire soundtrack fixes the tap and spoils the clap. That is the signature of a timing problem that changes over the clip. A fixed offset alone cannot explain both observations.</p>
 <p>Keep the camera file, the editor export and a local copy of the upload candidate. For each, identify three visible impacts with sharp audio transients near the beginning, middle and end. Measure sound time minus picture time using the same convention throughout. A negative value means the sound arrives early. Check the source with wired monitoring or a waveform display to remove Bluetooth latency from the measurement.</p>
@@ -125,7 +126,7 @@ ffprobe -v error -select_streams v:0 -count_frames \
 <li><a href="automated-ffprobe-preflight-qa-pipeline.html">Build an automated ffprobe preflight for short-video exports</a></li>
 <li><a href="tiktok-shop-caption-safe-zone-overlay.html">Build a TikTok Shop caption safe zone overlay from actual screen captures</a></li>
 </ul></article></main>
-<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<footer class="wrap"><a href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=instagram-reels-vfr-audio-desync-ffmpeg">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

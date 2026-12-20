@@ -2,7 +2,7 @@
 
 > Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=detect-zombie-subscriptions-webhook-drift#ledger-reconciler)
 
 ## One customer keeps access and another loses it
 

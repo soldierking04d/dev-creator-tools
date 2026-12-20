@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>AI Token Margin Calculator | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/ai-token-margin-calculator/">
+  <meta property="og:title" content="AI Token Margin Calculator | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Compare monthly AI subscription revenue with p50, p95 and p99 LLM and MCP context costs. Estimate gross margins and a monthly hard credit cap locally.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/ai-token-margin-calculator/">
+  <meta name="description" content="Compare monthly AI subscription revenue with p50, p95 and p99 LLM and MCP context costs. Estimate gross margins and a monthly hard credit cap locally.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23bafa69' d='M1 27 6 14h7L8 27zm10 0 7-19h7l-7 19zm10 0 5-13h6l-5 13z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "Interactive AI SaaS Subscription vs Heavy-User Token Burn Gross-Margin Simulator",
+    "description": "Calculate per-user LLM and MCP context costs, gross margins and a monthly credit cap for an AI subscription.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "isAccessibleForFree": true,
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
+  <script src="tool.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 4 5v6q0 7 8 11 8-4 8-11V5z"/><path d="m8.5 11.5 2.5 2.6 4.8-5"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6c-3-2-6-2-10-1v14q5-2 10 1 5-3 10-1V5q-6-2-10 1v14"/></symbol>
+    <symbol id="warning" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14a2 2 0 0 1-1.7 3H4a2 2 0 0 1-1.7-3zM12 9v4m0 3v.3"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5-6"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="9" cy="18" r="2"/></symbol>
+    <symbol id="reset-icon" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 10a9 9 0 1 1 1.6 8"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4.5 18 3-9H22"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2"/></symbol>
+    <symbol id="external" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg viewBox="0 0 38 32" aria-hidden="true"><path fill="currentColor" d="m0 29 7-18h8L8 29zm11 0L21 3h8L19 29zm11 0 7-18h8l-7 18z"/></svg>StackCheck</a>
+      <div class="privacy"><svg class="icon"><use href="#shield"/></svg>100% Local JS — Zero Server Upload</div>
+      <button id="help" class="quiet"><svg class="icon"><use href="#book"/></svg>How it works</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <div class="intro">
+      <div>
+        <h1>AI token burn simulator</h1>
+        <p>Compare subscription revenue with monthly LLM and MCP costs per user.</p>
+      </div>
+      <div class="samples">
+        <button id="broken"><svg class="icon"><use href="#warning"/></svg>Load Broken Production Sample</button>
+        <button id="clean"><svg class="icon"><use href="#check"/></svg>Load Clean Sample</button>
+      </div>
+    </div>
+    <noscript>Enable JavaScript to run this calculator offline.</noscript>
+    <div class="workspace">
+      <section class="panel inputs" aria-labelledby="input-title">
+        <div class="panel-head">
+          <h2 id="input-title"><svg class="icon"><use href="#sliders"/></svg>Simulation inputs</h2>
+          <button class="quiet" id="jump">Results ↓</button>
+          <button class="quiet" id="reset" title="Restore default inputs"><svg class="icon"><use href="#reset-icon"/></svg>Reset</button>
+        </div>
+        <form id="inputs" autocomplete="off" novalidate>
+          <fieldset>
+            <legend>Subscription</legend>
+            <div class="fields">
+              <label>Monthly price<span class="field"><span>$</span><input name="price" inputmode="decimal" type="text" value="29" maxlength="14"></span></label>
+              <label>Target margin<span class="field"><input name="target" inputmode="decimal" type="text" value="70" maxlength="6"><span>%</span></span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Model pricing <span>per 1M tokens</span></legend>
+            <div class="fields">
+              <label>Input rate<span class="field"><span>$</span><input name="inputRate" inputmode="decimal" type="text" value="2.50" maxlength="16"></span></label>
+              <label>Output rate<span class="field"><span>$</span><input name="outputRate" inputmode="decimal" type="text" value="10.00" maxlength="16"></span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Tokens per request</legend>
+            <div class="fields">
+              <label>LLM input<span class="field"><input name="input" inputmode="numeric" type="text" value="3000" maxlength="12"></span></label>
+              <label>LLM output<span class="field"><input name="output" inputmode="numeric" type="text" value="750" maxlength="12"></span></label>
+              <label>MCP context<span class="field"><input name="mcp" inputmode="numeric" type="text" value="2000" maxlength="12"></span></label>
+            </div>
+          </fieldset>
+          <fieldset>
+            <legend>Monthly requests <span>per user</span></legend>
+            <div class="fields">
+              <label>P50<span class="field"><input name="p50" inputmode="numeric" type="text" value="220" maxlength="12"></span></label>
+              <label>P95<span class="field"><input name="p95" inputmode="numeric" type="text" value="950" maxlength="12"></span></label>
+              <label>P99<span class="field"><input name="p99" inputmode="numeric" type="text" value="2100" maxlength="12"></span></label>
+            </div>
+          </fieldset>
+        </form>
+        <p id="error" role="alert" hidden></p>
+      </section>
+
+      <div class="results">
+        <section class="panel analysis" aria-labelledby="output-title">
+          <div class="panel-head">
+            <h2 id="output-title"><svg class="icon"><use href="#pulse"/></svg>Gross margin</h2>
+            <span class="live" id="live">Live</span>
+            <button id="copy-output"><svg class="icon"><use href="#copy"/></svg><span>Copy output</span></button>
+          </div>
+          <div id="empty" hidden>Check your inputs to see updated results.</div>
+          <div id="report">
+            <div id="cards" aria-live="polite" aria-atomic="true"></div>
+            <div class="chart-head">
+              <h3>Monthly cost per user</h3>
+              <div class="legend"><span>LLM</span><span>MCP context</span><span>Plan price</span></div>
+            </div>
+            <div id="chart" role="group" aria-label="Monthly cost breakdown by usage percentile"></div>
+          </div>
+        </section>
+        <section class="cap" id="cap" aria-labelledby="cap-title">
+          <div class="shield"><svg class="icon"><use href="#shield"/></svg></div>
+          <div>
+            <h2 id="cap-title">Recommended hard cap</h2>
+            <div class="cap-value"><strong id="credits"></strong> credits<span> / user / month</span></div>
+          </div>
+          <div class="cap-detail"><strong id="budget"></strong><p id="equivalent"></p></div>
+        </section>
+      </div>
+    </div>
+    <div class="footnote">1 credit = $0.01 of model spend. MCP context is billed at the input rate. <button class="text-link" id="method">View formulas</button></div>
+    <textarea id="manual" aria-label="Report for manual copying" readonly hidden></textarea>
+    <div class="sr-only" id="message" role="status"></div>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>Payment Ledger &amp; AI Credit Kit</strong><p>Track usage against a credit balance with the PostgreSQL billing templates.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=ai-token-margin-calculator&amp;utm_content=mskxvc" target="_blank" rel="noopener noreferrer">Gumroad · $99 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><button class="quiet" aria-label="Close"><svg class="icon"><use href="#close"/></svg></button></form>
+    <h2 id="guide-title">How it works</h2>
+    <p>Enter your monthly price in USD and request counts at the 50th, 95th and 99th percentiles. Samples are illustrative. Each request uses the same token mix. Exclude MCP tokens from LLM input to avoid double counting.</p>
+    <h3>Cost per user</h3>
+    <p>LLM cost per request = (input tokens × input rate + output tokens × output rate) ÷ 1,000,000. MCP cost per request = extra context tokens × input rate ÷ 1,000,000. Multiply their sum by monthly requests.</p>
+    <h3>Gross margin</h3>
+    <p>(Price − monthly cost) ÷ price × 100. Green meets the target, amber falls below it and red loses money. At zero price, margin is undefined. Only model spend is included. Hosting, fees, discounts and taxes are excluded.</p>
+    <h3>Monthly credit cap</h3>
+    <p>Round price × (1 − target percentage ÷ 100) down to whole cents. Each cent buys one credit. Meter actual spend including fractions and block requests that would exceed the remaining budget. The request equivalent assumes the entered token mix.</p>
+    <p>All calculations stay in this tab. Copy output writes a plain-text report to your clipboard. Footer links open external sites without including your inputs.</p>
+  </dialog>
+</body>
+</html>

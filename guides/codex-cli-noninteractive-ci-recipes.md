@@ -2,7 +2,7 @@
 
 > Capture a structured final answer from codex exec, separate event logs from decisions and make CI reject missing, stale or malformed review artifacts.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=codex-cli-noninteractive-ci-recipes#agent-auditor)
 
 ## The green job that never produced a review
 

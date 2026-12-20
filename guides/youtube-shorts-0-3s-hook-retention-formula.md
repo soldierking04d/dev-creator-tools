@@ -2,7 +2,7 @@
 
 > Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=youtube-shorts-0-3s-hook-retention-formula#video-preflight)
 
 ## Give the opening one job
 

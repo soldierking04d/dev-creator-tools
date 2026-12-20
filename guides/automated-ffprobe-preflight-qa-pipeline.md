@@ -2,7 +2,7 @@
 
 > Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=automated-ffprobe-preflight-qa-pipeline#video-preflight)
 
 ## Write a delivery brief a script can test
 

@@ -2,7 +2,7 @@
 
 > Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=double-entry-ledger-schema-postgresql#ledger-reconciler)
 
 ## Follow the missing three dollars
 

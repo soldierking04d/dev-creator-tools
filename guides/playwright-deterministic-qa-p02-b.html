@@ -6,7 +6,7 @@
 <title>How to test focus ring contrast in Playwright</title>
 <meta name="description" content="Measure the pixels that change after Tab, distinguish a dim outline from a clipped one, and set a reproducible contrast gate for a rectangular control.">
 <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-b.html">
-<link rel="icon" href="data:,">
+<link rel="icon" href="../mark.svg">
 <style>:root{color-scheme:dark;--bg:#0c131f;--panel:#111d2c;--rim:#2b3b4e;--text:#c8d4e2;--muted:#a2b4c9;--white:#f3f8ff;--mint:#60e4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -134,6 +134,12 @@ details p{margin-top:10px}
     }
   ]
 }</script>
+
+<meta property="og:title" content="How to test focus ring contrast in Playwright">
+<meta property="og:description" content="Measure the pixels that change after Tab, distinguish a dim outline from a clipped one, and set a reproducible contrast gate for a rectangular control.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-b.html">
+<script defer src="../attribution.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -223,7 +229,7 @@ clear 12.32 996</samp></div></figure>
 <div class="callout"><span class="answer">Scope of the test</span>A passing result applies to this control, viewport and rendering setup. Keep both screenshots when the gate fails. Check the neighboring colors by eye and measure them separately on gradients. A single rectangle cannot certify accessibility across a page.</div></section>
 <section id="faq"><h2>Frequently asked questions</h2><details><summary>Why avoid a screenshot of just the locator?</summary><p>An outline often paints outside the element’s bounding box. A tight crop can remove the very evidence you need. Capture the viewport or include a known margin.</p></details><details><summary>Can I reuse 996 as the minimum area for every button?</summary><p>No. It is the exact band in this fixture. A different size, shape, outline width or offset changes the sample region. Derive the mask from the component contract.</p></details><details><summary>How should I handle high-density displays?</summary><p>Keep the screenshot grid and the geometry in the same units. This lab uses one device pixel per CSS pixel and requests CSS-scale screenshots. If using device pixels, scale both coordinates and area and review edge sampling.</p></details></section>
 <section id="sources" class="refs"><h2>References</h2><a href="https://www.w3.org/WAI/WCAG22/Understanding/focus-appearance.html">W3C · Focus Appearance, WCAG 2.2 ↗</a><a href="https://www.w3.org/WAI/WCAG22/Understanding/non-text-contrast.html">W3C · Non-text Contrast ↗</a><a href="https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html">W3C · Relative luminance and contrast ↗</a><a href="https://playwright.dev/python/docs/screenshots">Playwright · Screenshots ↗</a></section>
-<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
+<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="../index.html?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-b">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
 </div></div></article></main>
 <script>const button = document.querySelector('button');
 const label = button.querySelector('span');

@@ -2,7 +2,7 @@
 
 > Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=agents-md-codex-claude-shared-config#agent-auditor)
 
 ## Find the first instruction that diverged
 

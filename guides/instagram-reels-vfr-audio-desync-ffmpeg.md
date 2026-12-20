@@ -2,7 +2,7 @@
 
 > Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=instagram-reels-vfr-audio-desync-ffmpeg#video-preflight)
 
 ## A clap starts in sync and ends four frames late
 

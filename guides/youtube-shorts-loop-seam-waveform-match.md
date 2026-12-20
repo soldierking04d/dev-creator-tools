@@ -2,7 +2,7 @@
 
 > Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=youtube-shorts-loop-seam-waveform-match#video-preflight)
 
 ## The last frame matches and the loop still clicks
 

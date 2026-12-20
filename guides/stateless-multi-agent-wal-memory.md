@@ -2,7 +2,7 @@
 
 > Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stateless-multi-agent-wal-memory#agent-auditor)
 
 ## A worker disappeared after writing the export
 

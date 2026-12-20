@@ -6,7 +6,7 @@
 <title>How to prove SSE streaming in Playwright</title>
 <meta name="description" content="Prove that the page shows the first server-sent event before the last one is sent. Use a real HTTP origin and a release signal to expose buffering.">
 <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-c.html">
-<link rel="icon" href="data:,">
+<link rel="icon" href="../mark.svg">
 <style>:root{color-scheme:dark;--bg:#0c131f;--panel:#111d2c;--rim:#2b3b4e;--text:#c8d4e2;--muted:#a2b4c9;--white:#f3f8ff;--mint:#60e4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -134,6 +134,12 @@ details p{margin-top:10px}
     }
   ]
 }</script>
+
+<meta property="og:title" content="How to prove SSE streaming in Playwright">
+<meta property="og:description" content="Prove that the page shows the first server-sent event before the last one is sent. Use a real HTTP origin and a release signal to expose buffering.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-c.html">
+<script defer src="../attribution.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -235,7 +241,7 @@ idle|first|done</samp></div></figure>
 <div class="callout"><span class="answer">Scope of the test</span>The local test proves ordered delivery to the DOM. It does not measure frame presentation, production proxy behavior or a latency objective. For an actual service, use a disposable job whose producer can be paused after its first update. Keep the control out of public production endpoints.</div></section>
 <section id="faq"><h2>Frequently asked questions</h2><details><summary>Why not wait for the request to finish?</summary><p>An event stream may stay open for the entire session. Waiting for completion either blocks the test or loses the evidence that intermediate updates arrived. Observe each required state while the stream is open.</p></details><details><summary>Does flushing guarantee that the browser received an event?</summary><p>No. It flushes the writer at that point in the stack. Intermediaries can buffer the response and the browser still needs a complete event. The DOM observation checks the other end of the path.</p></details><details><summary>Will this catch a UI that replaces progress too quickly?</summary><p>It catches a UI that cannot show progress while the server is paused. The pause is deliberate, so the test cannot tell how long a user sees progress at normal production speed. Measure that separately under realistic workload.</p></details></section>
 <section id="sources" class="refs"><h2>References</h2><a href="https://html.spec.whatwg.org/multipage/server-sent-events.html">WHATWG · Server-sent event processing ↗</a><a href="https://developer.mozilla.org/en-US/docs/Web/API/Server-sent_events/Using_server-sent_events">MDN · Event stream format and closing a feed ↗</a><a href="https://playwright.dev/python/docs/test-assertions">Playwright · Retrying assertions ↗</a></section>
-<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
+<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="../index.html?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-c">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
 </div></div></article></main>
 <script>const button = document.querySelector('button');
 const label = button.querySelector('span');

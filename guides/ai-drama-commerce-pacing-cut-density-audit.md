@@ -2,7 +2,7 @@
 
 > Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-drama-commerce-pacing-cut-density-audit#video-preflight)
 
 ## Ask what the audience needs to see
 

@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../styles.css">
+<script defer src="../attribution.js"></script>
 <script defer src="../app.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -68,12 +69,12 @@
 }</script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<header><nav class="wrap"><a class="brand" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=mcp-server-token-cost-circuit-breaker"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#agents">AI coding &amp; agent architecture</a>
 <h1>Build a token budget for noisy MCP tools</h1><p class="lead">Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.</p>
-<a class="banner" href="../index.html#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
+<a class="banner" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=mcp-server-token-cost-circuit-breaker#agent-auditor">Test Your Own Config Instantly in Browser — Free, Zero Login</a>
 <h2>Follow one search through the host</h2>
 <p>An assistant looking for the owner of a release flag calls a documentation search tool. The server returns forty long snippets, including copies of the same archived manual. The assistant asks for another page, receives the first page again and asks once more. The search endpoint reports a small number of successful requests. The model sees several copies of a large document.</p>
 <p>Trace what actually crosses the boundary into the model request. An MCP tool result can carry text and structured content. A host may render one representation, both representations or a transformed summary. Counting only the number of documents on the server can miss duplication introduced by the adapter. Capture lengths and identifiers at each stage using a synthetic query that contains no sensitive data.</p>
@@ -137,7 +138,7 @@ class SearchBudget:
 <li><a href="stop-llm-context-rot-3kb-budget.html">Use a 3 KB handoff to reduce context drift</a></li>
 <li><a href="ai-agent-pre-completion-test-gate.html">A pre-completion test gate for coding agents</a></li>
 </ul></article></main>
-<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<footer class="wrap"><a href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=mcp-server-token-cost-circuit-breaker">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

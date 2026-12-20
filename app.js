@@ -380,7 +380,9 @@ o_5,ch_005,1000,59,941,credited,-4,6`;
 function initTools() {
   const tabs = [...document.querySelectorAll('[role="tab"]')];
   function selectTab() {
-    const current = tabs.find(t => t.hash === location.hash) || tabs[0];
+    // A jump to the tools directory must not reset a tab selected via a guide.
+    const selected = tabs.find(t => t.getAttribute('aria-selected') === 'true');
+    const current = tabs.find(t => t.hash === location.hash) || (location.hash && selected) || tabs[0];
     for (const tab of tabs) {
       tab.setAttribute('aria-selected', String(tab === current));
       tab.tabIndex = tab === current ? 0 : -1;

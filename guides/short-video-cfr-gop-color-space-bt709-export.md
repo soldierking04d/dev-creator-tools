@@ -2,7 +2,7 @@
 
 > Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=short-video-cfr-gop-color-space-bt709-export#video-preflight)
 
 ## Separate motion problems from color problems
 

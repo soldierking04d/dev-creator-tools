@@ -2,7 +2,7 @@
 
 > Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-agent-pre-completion-test-gate#agent-auditor)
 
 ## A successful command can prove too little
 

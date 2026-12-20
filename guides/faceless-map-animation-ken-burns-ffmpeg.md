@@ -2,7 +2,7 @@
 
 > Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=faceless-map-animation-ken-burns-ffmpeg#video-preflight)
 
 ## A smooth camera path begins with the right map crop
 

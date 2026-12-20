@@ -2,7 +2,7 @@
 
 > Measure a tools/list response, trim redundant prose and compare routing decisions against a fixed corpus before shipping a smaller tool catalog.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=mcp-tool-schema-token-compression#agent-auditor)
 
 ## Why a short question can start with a large prompt
 

@@ -2,7 +2,7 @@
 
 > Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=claude-code-subagent-context-isolation#agent-auditor)
 
 ## Why a correct review can describe yesterday’s code
 

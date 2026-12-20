@@ -6,7 +6,7 @@
 <title>How to verify CSV downloads in Playwright</title>
 <meta name="description" content="Catch missed download events, save files before teardown, and detect truncated or duplicated CSV rows even when the filename and row count look right.">
 <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html">
-<link rel="icon" href="data:,">
+<link rel="icon" href="../mark.svg">
 <style>:root{color-scheme:dark;--bg:#0c131f;--panel:#111d2c;--rim:#2b3b4e;--text:#c8d4e2;--muted:#a2b4c9;--white:#f3f8ff;--mint:#60e4cb;--mono:ui-monospace,SFMono-Regular,Consolas,monospace}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}
@@ -134,6 +134,12 @@ details p{margin-top:10px}
     }
   ]
 }</script>
+
+<meta property="og:title" content="How to verify CSV downloads in Playwright">
+<meta property="og:description" content="Catch missed download events, save files before teardown, and detect truncated or duplicated CSV rows even when the filename and row count look right.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html">
+<script defer src="../attribution.js"></script>
 </head>
 <body>
 <header><div class="wrap bar">
@@ -218,7 +224,7 @@ duplicate values</samp></div></figure>
 <div class="callout"><span class="answer">Scope of the test</span>For a live success test, require the single result “ok”. The other two outcomes are deliberate controls. If the export contract changes, update the fixture and its expectations in the same review. Store only redacted counts and a run ID in CI.</div></section>
 <section id="faq"><h2>Frequently asked questions</h2><details><summary>Why does the test pass locally but time out in CI?</summary><p>Check listener order and page ownership before changing timeouts. Faster transfers can finish before a late listener attaches. A preview page may also own a separate download action.</p></details><details><summary>Does save_as prove the export is complete?</summary><p>It waits for Playwright to finish saving the transfer. A server can successfully return a CSV that omits the final page of results. Reconcile the saved data with the requested scope.</p></details><details><summary>Should I compare a checksum instead?</summary><p>A digest is useful when the entire byte sequence is a stable contract. Generated timestamps, encoding markers and line endings can change the digest while preserving the rows. Parse fields when the business content is the contract.</p></details></section>
 <section id="sources" class="refs"><h2>References</h2><a href="https://playwright.dev/python/docs/downloads">Playwright · Download events and temporary files ↗</a><a href="https://playwright.dev/python/docs/api/class-download">Playwright · Download lifecycle and save_as ↗</a><a href="https://docs.python.org/3/library/csv.html">Python · CSV dialects and newline handling ↗</a></section>
-<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
+<section id="tools" class="tools"><h2>Related tools and templates</h2><p>Optional resources from Dev Creator Tools. The test above runs independently.</p><a href="../index.html?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore browser tools<b>Tools ↗</b></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Get the AI agent handoff templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore the video starter templates<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">View ShortForge Pro<b>Gumroad ↗</b></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=playwright_batch02&amp;utm_content=playwright-deterministic-qa-p02-a">Explore the ledger and AI billing kit<b>Gumroad ↗</b></a></section>
 </div></div></article></main>
 <script>const button = document.querySelector('button');
 const label = button.querySelector('span');

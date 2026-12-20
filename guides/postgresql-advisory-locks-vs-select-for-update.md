@@ -2,7 +2,7 @@
 
 > Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=postgresql-advisory-locks-vs-select-for-update#ledger-reconciler)
 
 ## Two workers both lock an empty result
 

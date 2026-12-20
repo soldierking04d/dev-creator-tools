@@ -2,7 +2,7 @@
 
 > Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=mcp-server-token-cost-circuit-breaker#agent-auditor)
 
 ## Follow one search through the host
 

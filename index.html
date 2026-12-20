@@ -6,7 +6,7 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <title>StackCheck — Zero-Upload Browser Diagnostic Tools</title>
-<meta name="description" content="Audit CLAUDE.md rules, check short video exports and reconcile Stripe CSVs. Three free tools for AI engineers and video creators. All processing stays in your browser.">
+<meta name="description" content="11 free browser tools for agent rules, MCP configs, AI token costs, payments, PostgreSQL, scheduling and video. Your inputs stay in your browser.">
 <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/">
 <meta property="og:title" content="StackCheck — Zero-Upload Browser Diagnostic Tools">
 <meta property="og:description" content="Run an agent audit, video preflight or ledger comparison locally in your browser.">
@@ -14,16 +14,18 @@
 <meta property="og:type" content="website">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2036%2036%22%20fill%3D%22none%22%20stroke-linejoin%3D%22round%22%20stroke-width%3D%223%22%3E%0A%20%20%3Cpath%20d%3D%22m2%2022%2016%209%2016-9%22%20stroke%3D%22%23487cff%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m2%2015%2016%209%2016-9%22%20stroke%3D%22%23649aff%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M2%209%2018%201l16%208-16%209z%22%20fill%3D%22%2375adff%22%2F%3E%0A%20%20%3Cpath%20d%3D%22m2%209%2016%209V9z%22%20fill%3D%22%233168ff%22%2F%3E%0A%3C%2Fsvg%3E%0A">
 <link rel="stylesheet" href="styles.css">
+<script defer src="attribution.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
 <header><nav class="wrap"><a class="brand" href="index.html"><img src="mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="guides/index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<a href="#tools"><i data-icon="layers"></i>More tools <small>8</small></a>
+<a href="guides/index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main class="wrap">
 <div class="hero">
 <h1>Zero-Upload Browser Diagnostic Tools<br><span>for AI Engineers &amp; Video Creators</span></h1>
-<p>Paste locally, get an instant red/green engineering audit in 3 seconds, zero server upload.</p>
+<p>Run a sample or paste your data. All 11 tools process your inputs in this browser.</p>
 </div>
 <noscript>Enable JavaScript for local analysis or read the <a href="guides/index.html">engineering guides</a>.</noscript>
 <div class="switcher">
@@ -100,7 +102,44 @@
 <div class="actions"><a class="primary" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=postgres_ledger">Gumroad · $99</a><a class="button" href="https://payhip.com/b/WAU0Z?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=postgres_ledger">Payhip · $99</a></div></aside>
 <div class="card extra"><h3><i data-icon="terminal"></i>SQL fix preview</h3><p>Read-only PostgreSQL checks for normalized staging tables. Investigate the cause and plan corrections separately.</p><div id="sql"></div></div>
 </section>
+<section id="tools" aria-labelledby="tools-title">
+<h2 id="tools-title">More tools</h2>
+<div class="tool-grid">
+<a href="tools/mcp-config-security-linter/">
+  <i data-icon="shield"></i><strong>MCP Config Security Linter</strong>
+  <span>Find hardcoded credentials, root mounts and wildcard shell permissions.</span>
+</a>
+<a href="tools/ai-token-margin-calculator/">
+  <i data-icon="pulse"></i><strong>AI Token Margin Calculator</strong>
+  <span>Compare model costs across usage levels and set a monthly credit cap.</span>
+</a>
+<a href="tools/postgres-lock-risk-explainer/">
+  <i data-icon="database"></i><strong>Postgres Lock Risk Explainer</strong>
+  <span>Check migration lock levels and review a staged SQL plan.</span>
+</a>
+<a href="tools/stripe-webhook-state-simulator/">
+  <i data-icon="layers"></i><strong>Stripe Webhook Simulator</strong>
+  <span>Replay duplicate and out-of-order events, then compare ledger entries.</span>
+</a>
+<a href="tools/ffmpeg-command-builder/">
+  <i data-icon="video"></i><strong>FFmpeg Command Builder</strong>
+  <span>Build a vertical export command with framing and loudness controls.</span>
+</a>
+<a href="tools/srt-reading-speed-auditor/">
+  <i data-icon="file"></i><strong>SRT Reading Speed Auditor</strong>
+  <span>Find subtitles that overlap, run too fast or leave long gaps.</span>
+</a>
+<a href="tools/gumroad-utm-funnel-calculator/">
+  <i data-icon="spark"></i><strong>Gumroad Funnel &amp; UTM Calculator</strong>
+  <span>Model free downloads and paid upgrades, then generate campaign links.</span>
+</a>
+<a href="tools/cron-systemd-launchd-generator/">
+  <i data-icon="terminal"></i><strong>Cron, systemd &amp; launchd Generator</strong>
+  <span>Generate a schedule and preview the next five runs in your timezone.</span>
+</a>
+</div>
+</section>
 </main>
-<footer class="wrap"><a href="guides/index.html">42 engineering guides</a><a href="https://soldierking8.gumroad.com/l/rsnbrb?utm_source=gh_pages&amp;utm_medium=footer_catalog&amp;utm_campaign=gis_atlas">1934–1936 · 16× 4K Historical GIS Atlas · $9.90</a><a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
+<footer class="wrap"><a href="guides/index.html">153 engineering guides</a><a href="https://soldierking8.gumroad.com/l/rsnbrb?utm_source=gh_pages&amp;utm_medium=footer_catalog&amp;utm_campaign=gis_atlas">1934–1936 · 16× 4K Historical GIS Atlas · $9.90</a><a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

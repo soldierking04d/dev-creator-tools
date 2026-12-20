@@ -1,0 +1,181 @@
+:root {
+  color-scheme: dark;
+  --bg: #0b1018;
+  --panel: #121b27;
+  --line: #293544;
+  --text: #f3f6fb;
+  --muted: #a4b2c6;
+  --mint: #5de8c6;
+  --red: #ff7885;
+  --amber: #ffbf60;
+  --purple: #ba9cff;
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  color: var(--text);
+  background: var(--bg);
+}
+* {box-sizing: border-box}
+body, h1, h2, p, pre {margin: 0}
+.wrap {width: min(1192px, 91%); margin: auto}
+[hidden], .symbols {display: none !important}
+.sr {position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)}
+svg {width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.85; flex: none}
+button, a, .privacy, h2, .brand, .live, .legend span {display: inline-flex; align-items: center; gap: 8px}
+button, a {font: inherit; cursor: pointer; transition: background .14s, color .14s, border-color .14s}
+button {justify-content: center; padding: 10px 14px; color: var(--text); font-weight: 550; font-size: 13px; border-radius: 8px; background: #182230; border: 1px solid #344154}
+button:hover {background: #202d3e; border-color: #566780}
+button:active {transform: translateY(1px)}
+button:disabled {opacity: .48; cursor: default; transform: none}
+:focus-visible {outline: 2px solid var(--mint); outline-offset: 3px}
+.plain {color: #c1cddd; border: 0; padding: 6px 0; background: transparent; font-weight: 500}
+.plain:hover, a:hover {background: transparent; color: var(--mint)}
+header {border-bottom: 1px solid #222c39; background: #0e151f}
+.nav, .hero, .samples, .timeline-head, .legend, .panel-head, .input-foot, footer, dialog form, #filter {display: flex; align-items: center}
+.nav {height: 72px; gap: 24px}
+.brand {font-size: 22px; letter-spacing: -.85px; font-weight: 720; gap: 11px; margin-right: auto}
+.brand svg {width: 33px; height: 33px; color: var(--mint); stroke-width: 2.7}
+.privacy {color: var(--mint); font-size: 12px; font-weight: 500; padding: 5px 10px; border-radius: 20px; border: 1px solid #20483f; background: #102924; gap: 6px}
+.privacy svg {width: 14px; height: 14px}
+.nav .plain {font-size: 14px}
+.hero {justify-content: space-between; gap: 20px; margin: 35px 0 26px}
+h1 {font-size: clamp(32px, 3vw, 40px); letter-spacing: -.042em; line-height: 1.17; font-weight: 700}
+.hero p {color: var(--muted); margin-top: 8px; font-size: 15px}
+.samples {gap: 10px; flex: none}
+.samples svg {width: 16px}
+#load-broken svg {color: var(--red)}
+#load-clean svg {color: var(--mint)}
+.panel, dialog {border: 1px solid var(--line); background: var(--panel); border-radius: 14px; box-shadow: 0 5px 15px #0000000c; overflow: hidden}
+h2 {font-size: 17px; font-weight: 640; letter-spacing: -.3px; gap: 10px}
+h2 svg {color: var(--mint); width: 20px; height: 20px}
+.timeline-head {justify-content: space-between; padding: 20px 24px 0; gap: 12px}
+.legend {gap: 21px; font-size: 12px; color: #c0cbda}
+.legend span {gap: 7px}
+.legend span::before, .live::before {content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--mint)}
+.legend span:nth-child(2)::before {background: var(--red)}
+.legend span:nth-child(3)::before {background: var(--purple)}
+.legend span:nth-child(4)::before {background: var(--amber)}
+.timeline {position: relative; margin: 16px 24px 13px}
+#chart {display: block; width: 100%; height: 113px; cursor: crosshair}
+#tip {position: absolute; top: -10px; padding: 5px 9px; background: #070c14; color: white; font-size: 12px; border-radius: 5px; border: 1px solid #42526a; pointer-events: none; font-variant-numeric: tabular-nums}
+.metrics {border-top: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr)}
+.metric {position: relative; gap: 14px; padding: 19px 24px; border: none; border-radius: 0; background: transparent; text-align: left; justify-content: flex-start}
+.metric + .metric::before {content: ""; position: absolute; left: 0; height: 52%; width: 1px; background: var(--line)}
+.metric:focus-visible, .issue:focus-visible, #issues:focus-visible {outline-offset: -3px}
+.metric[aria-pressed=true] {box-shadow: inset 0 -3px var(--tone); background: #1b2635}
+.bad {--tone: var(--red)}
+.warn {--tone: var(--amber)}
+.good {--tone: var(--mint)}
+.neutral {--tone: var(--muted)}
+.metric-icon {display: grid; place-items: center; flex: none; color: var(--tone); background: color-mix(in srgb, var(--tone) 11%, transparent); width: 42px; height: 42px; border-radius: 11px}
+.metric-icon svg {width: 23px; height: 23px}
+.metric-label {font-weight: 550; color: #deE6f1; font-size: 13px}
+.metric b {display: block; color: var(--tone); font-size: 25px; letter-spacing: -.6px; line-height: 1.2; margin-top: 2px; font-weight: 670}
+.metric small {font-weight: 450; font-size: 12px; color: var(--muted); letter-spacing: 0; margin-left: 7px; vertical-align: 3px}
+.workspace {display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin: 20px 0 25px}
+.workspace .panel {min-width: 0; display: flex; flex-direction: column; height: clamp(412px, 47vh, 610px)}
+.panel-head {padding: 0 21px; flex: 0 0 63px; border-bottom: 1px solid var(--line)}
+.panel-head h2 {margin-right: auto}
+#reset {padding-left: 16px; margin-left: 16px; position: relative}
+#reset::before {content: ""; position: absolute; left: 0; height: 17px; border-left: 1px solid #374457}
+#reset:hover {color: var(--red)}
+.editor {position: relative; background: #0e1621; flex: 1; min-height: 0; display: flex}
+.editor:focus-within, .editor.drag {box-shadow: inset 0 0 0 1px #51d9bd}
+.editor textarea, #lines, #manual textarea {font: 13px/22px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; padding: 16px 17px; color: #dbe6f5; border: none; background: transparent; resize: none; outline: none; tab-size: 2}
+.editor textarea {width: 100%; min-width: 0; white-space: pre; overflow: auto}
+textarea::placeholder {white-space: normal; color: #8b9ab1}
+textarea::selection {background: #265e64; color: white}
+#lines {border-right: 1px solid #222e3d; color: #7587a0; padding: 16px 12px 50px; min-width: 46px; text-align: right; overflow: hidden; flex: none; user-select: none}
+.input-foot {padding: 10px 20px; justify-content: space-between; font-size: 12px; color: var(--muted); border-top: 1px solid var(--line)}
+.live {gap: 6px; color: var(--mint)}
+.live::before {width: 6px; height: 6px; box-shadow: 0 0 0 3px #5de8c612}
+#count {background: #253244; padding: 1px 8px; border-radius: 6px; font-size: 12px; color: #d2dced}
+#copy-report {background: var(--mint); color: #08261f; border: none; font-weight: 650; padding: 8px 13px; border-radius: 7px}
+#copy-report:hover {background: #88f4da}
+#copy-report svg {width: 16px; height: 16px; stroke-width: 2.1}
+#issues {overflow: auto; flex: 1; min-height: 0}
+#issues, textarea {scrollbar-color: #39475b transparent; scrollbar-width: thin}
+.issue {display: grid; grid-template-columns: auto 1fr auto; gap: 4px 12px; padding: 15px 21px; width: 100%; text-align: left; background: transparent; border: 0; border-bottom: 1px solid #253141; border-radius: 0; line-height: 1.45}
+.issue:last-child {border: none}
+.issue > svg {color: var(--tone)}
+.issue .jump {color: #8697ae; width: 16px; height: 16px; grid-row: span 2}
+.issue:hover .jump {color: var(--mint)}
+.issue strong {font-size: 14px; font-weight: 600; color: var(--tone); display: flex; align-items: center; gap: 10px}
+.issue time, .issue em {font: 12px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; color: #a4b5cc}
+.issue em {font: 500 11px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #253142; color: #bfcbdb; padding: 1px 6px; border-radius: 4px; max-width: 32%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.issue time {margin-left: auto}
+.detail {grid-column: 2; color: #bac6d8; font-weight: 400; font-size: 13px; overflow-wrap: anywhere}
+#filter {padding: 5px 20px; justify-content: space-between; background: #1a2839; font-size: 13px}
+.empty {height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; color: var(--muted); padding: 20px; font-size: 14px}
+.empty svg {color: var(--tone); width: 33px; height: 33px; margin-bottom: 5px}
+.empty b {font-size: 17px; color: var(--text)}
+footer {gap: 16px 28px; flex-wrap: wrap; padding: 0 0 28px; font-size: 13px}
+a {color: var(--muted); text-decoration: none; gap: 4px}
+a:first-child {color: var(--mint); margin-right: auto}
+a:hover {text-decoration: underline}
+a svg {width: 14px; height: 14px}
+dialog {width: min(500px, 92vw); padding: 22px 25px; overflow: auto; color: var(--text)}
+dialog::backdrop {background: #03070ece}
+dialog form {justify-content: space-between; margin-bottom: 12px}
+dialog h2 {font-size: 21px}
+dt {font-weight: 600; margin-top: 13px}
+dd, dialog p {color: #b3c0d3; font-size: 14px; margin: 3px 0}
+#manual textarea {width: 100%; height: 45vh; background: var(--bg)}
+@media (max-width: 1100px) {
+  .hero {flex-wrap: wrap; gap: 18px; margin: 26px 0 22px}
+  .wrap {width: 94%}
+  .metric {padding: 16px; gap: 10px}
+  .metric-icon {width: 36px; height: 36px}
+  .metric small {font-size: 11px}
+  .workspace {gap: 14px}
+  .issue, .panel-head {padding-inline: 15px}
+}
+@media (max-width: 850px) {
+  .workspace {grid-template-columns: 1fr}
+  .workspace .source {height: 355px}
+  .metric {padding: 14px}
+  .metric small {display: none}
+  footer {justify-content: center}
+  a:first-child {margin-right: 0}
+}
+@media (max-width: 680px) {
+  .wrap {width: calc(100% - 32px)}
+  .nav {height: auto; min-height: 62px; gap: 8px; flex-wrap: wrap; padding: 12px 0}
+  .privacy {order: 3; width: 100%; border-radius: 0; padding: 0; border: none; background: none}
+  .brand {font-size: 20px}
+  .brand svg {width: 28px; height: 28px}
+  .hero {margin: 22px 0 16px; gap: 14px}
+  .hero p {font-size: 14px; margin-top: 6px}
+  .samples {width: 100%; gap: 7px}
+  .samples button {font-size: 12px; padding: 9px 6px; gap: 5px; flex: 1 auto; line-height: 1.35; align-self: stretch}
+  .timeline-head {align-items: start; flex-direction: column; padding: 15px 15px 0}
+  .legend {width: 100%; gap: 6px; justify-content: space-between; font-size: 11px}
+  .legend span {gap: 5px}
+  .timeline {margin: 10px 14px 6px}
+  #chart {height: 92px}
+  .metrics {grid-template-columns: 1fr 1fr}
+  .metric:nth-child(3)::before {display: none}
+  .metric:nth-child(n+3) {border-top: 1px solid var(--line)}
+  .metric {padding: 11px 14px}
+  .metric b {font-size: 21px}
+  .metric-icon svg {width: 20px; height: 20px}
+  .metric-label {font-size: 12px}
+  .workspace {margin: 15px 0 20px}
+  .panel-head {flex-basis: 55px}
+  h2 {font-size: 16px; gap: 7px}
+  #copy-report {font-size: 12px; padding: 8px 10px; gap: 5px}
+  #lines {padding-inline: 8px; min-width: 34px}
+  .editor textarea {padding-inline: 10px; font-size: 12px}
+  .issue {gap: 5px 8px; padding: 13px}
+  .issue strong {gap: 7px; font-size: 13px}
+  .issue time {font-size: 11px}
+  footer {gap: 13px 18px; font-size: 12px}
+}
+@media (max-width: 400px) {
+  .samples button svg, .issue .jump {display: none}
+  .issue {grid-template-columns: auto 1fr}
+  .samples button {font-size: 11px}
+  .metric {padding: 10px; gap: 7px}
+  .panel-head {padding-inline: 12px}
+  .panel-head h2 {font-size: 15px}
+  .panel-head h2 svg {display: none}
+  .metric-icon {width: 30px; height: 30px}
+}

@@ -2,7 +2,7 @@
 
 > Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=claude-md-anti-slop-rules#agent-auditor)
 
 ## Start with the row that went missing
 

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="description" content="Build a local FFmpeg command for vertical video with loudnorm, constant frame rate, safe framing, BT.709 and metadata removal. No uploads.">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>FFmpeg Command Builder | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/ffmpeg-command-builder/">
+  <meta property="og:title" content="FFmpeg Command Builder | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Build a local FFmpeg command for vertical video with loudnorm, constant frame rate, safe framing, BT.709 and metadata removal. No uploads.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/ffmpeg-command-builder/">
+  <meta name="referrer" content="no-referrer">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath fill='%23ff8549' d='M0 8 16 0l16 8-16 8zM0 16l5-2.5L16 19l11-5.5 5 2.5-16 8zM0 24l5-2.5L16 27l11-5.5 5 2.5-16 8z'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "FFmpeg Short-Video Clean-Export & Loudnorm Command Builder",
+    "description": "A zero-upload browser tool that generates FFmpeg shell commands for TikTok, YouTube Shorts and Instagram Reels.",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "Requires JavaScript",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
+  <script src="tool.js" defer></script>
+</head>
+<body>
+<svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+  <defs>
+    <symbol id="stack" viewBox="0 0 32 32"><path fill="currentColor" stroke="none" d="M0 8 16 0l16 8-16 8zM0 16l5-2.5L16 19l11-5.5 5 2.5-16 8zM0 24l5-2.5L16 27l11-5.5 5 2.5-16 8z"/></symbol>
+    <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5v6q0 7 8.5 11 8.5-4 8.5-11V5zM8.5 12l2.4 2.4L16 9"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q8 3 2 5v15q6-2 10 1 4-3 10-1V5q-6-2-10 1v15"/></symbol>
+    <symbol id="warning" viewBox="0 0 24 24"><path d="M10.3 4q1.7-3 3.4 0l8.4 14.3q1.4 2.7-1.7 2.7H3.6q-3.1 0-1.7-2.7zM12 9v4m0 3.6v.2"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 2.7 2.8L16.5 9"/></symbol>
+    <symbol id="fail" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m9 9 6 6m0-6-6 6"/></symbol>
+    <symbol id="sliders" viewBox="0 0 24 24"><path d="M3 6h5m4 0h9M3 12h10m4 0h4M3 18h3m4 0h11"/><circle cx="10" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="8" cy="18" r="2"/></symbol>
+    <symbol id="reset-icon" viewBox="0 0 24 24"><path d="M3 4v6h6M3.5 9a9 9 0 1 1 .6 8"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M2 12h5l3-9 4 18 3-9h5"/></symbol>
+    <symbol id="terminal" viewBox="0 0 24 24"><path d="m3 5 7 7-7 7m10 0h8"/></symbol>
+    <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V4q0-1.5-2-1.5H5Q2.5 2.5 2.5 5v8q0 2 2 2H5"/></symbol>
+    <symbol id="file" viewBox="0 0 24 24"><path d="M4 4q0-2 2-2h8l6 6v12q0 2-2 2H6q-2 0-2-2zM14 2v6h6"/><path fill="currentColor" stroke="none" d="M10 11v7l5-3.5z"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="sound" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-15v18m4-14v10m4-12v14m4-9v4"/></symbol>
+    <symbol id="color" viewBox="0 0 24 24"><circle cx="12" cy="8" r="5.5"/><circle cx="8" cy="15" r="5.5"/><circle cx="16" cy="15" r="5.5"/></symbol>
+    <symbol id="tag" viewBox="0 0 24 24"><path d="M3 3h9l10 10-9 9L3 12z"/><circle cx="8" cy="8" r="1.25"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5m0-9v.2"/></symbol>
+    <symbol id="out" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+  </defs>
+</svg>
+<header>
+  <div class="wrap bar">
+    <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg class="icon"><use href="#stack"/></svg>StackCheck</a>
+    <span class="privacy"><svg class="icon"><use href="#shield"/></svg>100% Local JS — Zero Server Upload</span>
+    <button id="help"><svg class="icon"><use href="#book"/></svg>How to use</button>
+  </div>
+</header>
+<main class="wrap">
+  <div class="intro">
+    <div>
+      <h1>FFmpeg Command Builder</h1>
+      <p>Build a clean vertical export for TikTok, YouTube Shorts, and Reels.</p>
+    </div>
+    <div class="samples">
+      <button id="broken"><svg class="icon"><use href="#warning"/></svg>Load Broken Production Sample</button>
+      <button id="clean"><svg class="icon"><use href="#check"/></svg>Load Clean Sample</button>
+    </div>
+  </div>
+  <noscript>Enable JavaScript locally to generate commands.</noscript>
+  <div class="workspace">
+    <section class="settings">
+      <div class="heading">
+        <h2><svg class="icon"><use href="#sliders"/></svg>Export settings</h2>
+        <button id="reset"><svg class="icon"><use href="#reset-icon"/></svg>Reset</button>
+      </div>
+      <form id="settings" autocomplete="off">
+        <fieldset>
+          <legend>Target platform</legend>
+          <div class="tabs">
+            <label><input type="radio" name="platform" value="tiktok" checked><span>
+              <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M14 2h3.6c.3 3 2 4.7 5 5v3.6q-3-.1-5-1.8v7.4A6.6 6.6 0 1 1 11 9.6v3.8a2.95 2.95 0 1 0 3 2.9Z"/></svg>TikTok</span></label>
+            <label><input type="radio" name="platform" value="shorts"><span>
+              <svg class="icon" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" fill-rule="evenodd" d="M5 6.2 14 1.7a4.45 4.45 0 0 1 4 8l-2.5 1.2a4.45 4.45 0 0 1 2.9 8L9.5 23a4.45 4.45 0 0 1-4-8l2.5-1.2a4.4 4.4 0 0 1-3-7.6ZM10 9v6.5l5.6-3.25Z"/></svg>Shorts</span></label>
+            <label><input type="radio" name="platform" value="reels"><span>
+              <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M3 9h18M7 3l4 6m3-6 4 6"/><path fill="currentColor" stroke="none" d="M10 11.5v7l6-3.5z"/></svg>Reels</span></label>
+          </div>
+        </fieldset>
+        <div class="paths">
+          <label>Input file<span class="field"><svg class="icon"><use href="#file"/></svg><input name="source" value="input.mp4" spellcheck="false" required></span></label>
+          <label>Output file<span class="field"><svg class="icon"><use href="#file"/></svg><input name="output" value="tiktok-clean.mp4" spellcheck="false" required></span></label>
+        </div>
+        <div class="frame">
+          <div class="choices">
+            <label>Frame rate<span class="field">
+              <select name="rate">
+                <option value="24">24 fps · CFR</option><option value="25">25 fps · CFR</option>
+                <option value="30" selected>30 fps · CFR</option><option value="50">50 fps · CFR</option>
+                <option value="60">60 fps · CFR</option><option value="source">Keep source timing</option>
+              </select><svg class="icon"><use href="#down"/></svg></span></label>
+            <label>Framing<span class="field">
+              <select name="framing"><option value="crop">Safe center crop</option><option value="fit">Fit with padding</option><option value="original">Keep source size</option></select>
+              <svg class="icon"><use href="#down"/></svg></span></label>
+          </div>
+          <figure title="Illustration only. Center crop trims edges. Fit keeps the whole image." id="preview" data-mode="crop" aria-label="Illustration of framing for a landscape source">
+            <svg id="landscape" viewBox="0 0 480 270" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <defs>
+                <linearGradient id="sky" x2="0" y2="1"><stop stop-color="#655887"/><stop offset=".27" stop-color="#e27459"/><stop offset=".53" stop-color="#ffb15b"/><stop offset=".68" stop-color="#ffe096"/><stop offset="1" stop-color="#dd6742"/></linearGradient>
+                <linearGradient id="lake" x2="0" y2="1"><stop stop-color="#fb9959"/><stop offset=".55" stop-color="#b55c56"/><stop offset="1" stop-color="#583b5b"/></linearGradient>
+                <path id="pine" d="M0 0-3 11-1 10-6 19-3 18-8 27-4 26-11 36-6 34-13 45-2 42-2 50H2V42L13 45 6 34 11 36 4 26 8 27 3 18 6 19 1 10 3 11Z"/>
+              </defs>
+              <rect width="480" height="270" fill="url(#sky)"/>
+              <path fill="#ffd293" opacity=".48" d="m31 67 80-5 40 5-23 3zm79 10 68-4 51 5zm170-26 89-8 70 7zm-17 10 48-3 20 3z"/>
+              <circle cx="245" cy="102" r="33" fill="#fff3bf"/>
+              <path fill="#bf5b4c" d="M0 80 53 103 97 74 137 106 160 97 200 116 218 109 263 134 325 85 345 93 403 65 480 85V200H0Z"/>
+              <path fill="#854058" d="M0 74 76 98 138 80 166 109 183 114 202 130 234 146 275 120 293 124 337 101 354 107 415 79 480 65V198H0Z"/>
+              <path fill="#512f4b" d="M0 94 92 117 117 102 172 140 199 147 231 163 274 151 307 136 338 130 386 100 480 108V186H0Z"/>
+              <path fill="#302643" d="m0 78 41 23 39 29 57 6 70 27 39 5 24-3 35-7 77-38 98-30v102H0Z"/>
+              <path fill="url(#lake)" d="M0 169h480v101H0z"/>
+              <path stroke="#ffcb78" stroke-width="2.2" d="M219 173h52m-41 5h30m-46 4h71m-58 7h36m-53 4h43m-6 6h34m-66 5h53m-39 9h22m-41 7h39" opacity=".85"/>
+              <g fill="#1a1c33"><path d="M0 136 120 156 223 184 146 190 194 202 0 224Zm480 0-87 12-61 22-58 16 50 2-33 8 189 10Z"/>
+                <g id="forest"><use href="#pine" transform="translate(98 114)"/><use href="#pine" transform="translate(116 91) scale(1.6)"/><use href="#pine" transform="translate(135 129)"/><use href="#pine" transform="translate(148 113) scale(1.3)"/><use href="#pine" transform="translate(160 142) scale(.7)"/><use href="#pine" transform="translate(172 134) scale(.9)"/><use href="#pine" transform="translate(184 149) scale(.65)"/><use href="#pine" transform="translate(193 159) scale(.46)"/><use href="#pine" transform="translate(201 157) scale(.54)"/></g>
+                <use href="#forest" transform="translate(486 0) scale(-1 1)"/>
+              </g>
+              <g fill="#0c1324"><path d="M0 163 73 176 148 219 193 229 220 248 298 218 365 202 430 166 480 159V270H0Z"/>
+                <g id="grove"><use href="#pine" transform="translate(23 41) scale(3.8)"/><use href="#pine" transform="translate(63 89) scale(2.5)"/><use href="#pine" transform="translate(96 106) scale(2.6)"/><use href="#pine" transform="translate(135 153) scale(1.8)"/><use href="#pine" transform="translate(157 167) scale(1.4)"/><use href="#pine" transform="translate(175 196) scale(.95)"/><use href="#pine" transform="translate(188 200) scale(.9)"/></g>
+                <use href="#grove" transform="translate(470 -8) scale(-1 1)"/>
+              </g>
+              <path stroke="#392633" stroke-width="2" fill="none" d="M182 75q5-1 9 4 1-5 8-6m-2-13q6 0 9 4 2-5 8-5m56-17q6 0 8 4 2-5 9-6"/>
+            </svg>
+            <div class="guide"><i></i><i></i></div>
+            <figcaption>9:16</figcaption>
+          </figure>
+        </div>
+        <div class="filters">
+          <label><svg class="icon"><use href="#sound"/></svg><span>Loudness normalization<small>−14 LUFS · −1.5 dBTP</small></span><input type="checkbox" role="switch" name="loudness" checked></label>
+          <label><svg class="icon"><use href="#color"/></svg><span>BT.709 color<small>SDR · Limited range</small></span><input type="checkbox" role="switch" name="color" checked></label>
+          <label><svg class="icon"><use href="#tag"/></svg><span>Strip metadata<small>Remove source tags and chapters</small></span><input type="checkbox" role="switch" name="strip" checked></label>
+        </div>
+      </form>
+    </section>
+    <div class="results">
+      <section class="diagnostics">
+        <div class="heading"><h2><svg class="icon"><use href="#pulse"/></svg>Export diagnostics</h2><span class="live">Live</span></div>
+        <div class="assessment" aria-live="polite">
+          <div id="gauge">
+            <svg viewBox="0 0 152 136" aria-hidden="true"><circle transform="rotate(135 76 76)" cx="76" cy="76" r="66" pathLength="100"/><circle transform="rotate(135 76 76)" id="meter" cx="76" cy="76" r="66" pathLength="100"/></svg>
+            <strong id="score"></strong><span id="verdict"></span>
+          </div>
+          <ul id="checks"></ul>
+        </div>
+      </section>
+      <section class="command">
+        <div class="heading">
+          <h2><svg class="icon"><use href="#terminal"/></svg>FFmpeg command</h2>
+          <button id="copy"><svg class="icon"><use href="#copy-icon"/></svg><span>Copy command</span></button>
+        </div>
+        <pre tabindex="0" aria-label="Generated shell command"><code id="code"></code></pre>
+        <p class="note" role="status"><svg class="icon"><use href="#info"/></svg><span id="message"></span></p>
+      </section>
+    </div>
+  </div>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>ShortForge CLI</strong><p>Check a folder of video exports locally before publishing.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=ffmpeg-command-builder&amp;utm_content=ayazln" target="_blank" rel="noopener noreferrer">Gumroad · $29 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+  <h2 id="guide-title">How to use</h2>
+  <ol>
+    <li>Choose a platform and enter local paths or filenames. All three share a 1080 × 1920 preset. Switching platforms updates the suggested filename. Samples replace all settings.</li>
+    <li>Use center crop for a centered subject. It trims the edges. Fit adds black padding to keep the whole frame. The landscape is an illustration. The score checks settings only.</li>
+    <li>Use BT.709 for SDR sources with BT.709 primaries and transfer. Convert HDR separately. Single-pass loudnorm targets −14 LUFS on the first audio track. Actual loudness can vary. Silent video stays silent.</li>
+    <li>Copy the command into Bash or Zsh in the source folder. Use FFmpeg 8.1+ with libx264. Existing files are protected. Review the exported MP4 before posting.</li>
+  </ol>
+  <form method="dialog"><button>Got it</button></form>
+</dialog>
+</body>
+</html>

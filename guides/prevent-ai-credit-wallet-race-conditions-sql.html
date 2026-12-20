@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../styles.css">
+<script defer src="../attribution.js"></script>
 <script defer src="../app.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -68,12 +69,12 @@
 }</script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<header><nav class="wrap"><a class="brand" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=prevent-ai-credit-wallet-race-conditions-sql"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Prevent AI credit wallet race conditions with SQL</h1><p class="lead">Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.</p>
-<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<a class="banner" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=prevent-ai-credit-wallet-race-conditions-sql#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
 <h2>Reproduce the overspend with two browser tabs</h2>
 <p>An illustration service offers a team 100 rendering credits. Two designers submit different jobs costing up to 70 credits each. Both API workers read 100 available, approve their jobs and send work to the renderer. A minute later the service has promised 140 credits and only collected enough for 100.</p>
 <p>Look at the balance after both handlers finish. A value of 30 suggests that each handler wrote its independently calculated answer over the previous one. A value of negative 40 suggests that both deductions were applied after a separate availability check. These symptoms have different arithmetic but the same cause. The decision to admit a job happened outside the operation that secured its budget.</p>
@@ -149,7 +150,7 @@ SELECT available FROM wallet WHERE team = &#x27;design&#x27;;</code></pre></div>
 <li><a href="double-entry-ledger-schema-postgresql.html">A double-entry ledger schema for PostgreSQL</a></li>
 <li><a href="reconcile-stripe-payout-csv-with-orders-sql.html">Reconcile a Stripe payout CSV with orders using SQL</a></li>
 </ul></article></main>
-<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<footer class="wrap"><a href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=prevent-ai-credit-wallet-race-conditions-sql">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

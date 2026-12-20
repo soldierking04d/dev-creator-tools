@@ -1,6 +1,6 @@
 # StackCheck
 
-> Three free, zero-upload diagnostic tools for AI engineers and video creators. All inputs stay in the browser.
+> 11 free browser tools for developers and video creators. Inputs stay in the browser.
 
 Base URL: https://soldierking04d.github.io/dev-creator-tools/
 
@@ -9,62 +9,217 @@ Base URL: https://soldierking04d.github.io/dev-creator-tools/
 - [Agent Auditor](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor): Audit CLAUDE.md, AGENTS.md and Cursor rules. Download the starter and WAL checkpoint.
 - [Video Preflight](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight): Review your spoken hook, export settings and loudness. Copy an FFmpeg command.
 - [Ledger Reconciler](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler): Compare normalized USD charge and order CSVs for duplicate credits, orphans and balance drift.
+- [AI Token Margin Calculator | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/ai-token-margin-calculator/): Compare monthly AI subscription revenue with p50, p95 and p99 LLM and MCP context costs. Estimate gross margins and a monthly hard credit cap locally.
+- [Cron, systemd & launchd Generator | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/cron-systemd-launchd-generator/): Build and check five-field cron expressions, macOS launchd XML plists and Linux systemd timer and service files. Preview the next five runs offline.
+- [FFmpeg Command Builder | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/ffmpeg-command-builder/): Build a local FFmpeg command for vertical video with loudnorm, constant frame rate, safe framing, BT.709 and metadata removal. No uploads.
+- [Gumroad Funnel Calculator & UTM Builder | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/gumroad-utm-funnel-calculator/): Forecast a digital product funnel from impressions to pay-what-you-want email leads and discounted Pro sales. Build clean UTM links for multiple channels locally.
+- [MCP Config Security Linter | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/mcp-config-security-linter/): Check Claude Desktop and MCP server JSON for exposed credentials, root mounts and wildcard shell access. Audit locally and copy a redacted report.
+- [PostgreSQL Lock Risk Explainer | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/postgres-lock-risk-explainer/): Check PostgreSQL ALTER TABLE and CREATE INDEX lock levels, spot outage hazards and draft expand-contract SQL in your browser. No uploads.
+- [SRT Reading Speed Auditor | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/srt-reading-speed-auditor/): Check SRT subtitle reading speed, overlaps, long gaps and opening timing locally. Paste captions, jump to flagged cues and copy a report. No uploads.
+- [Stripe Webhook State Simulator | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/stripe-webhook-state-simulator/): Replay Stripe checkout.session and invoice events offline. Compare naive processing with an idempotent inbox and balanced ledger entries.
 
 ## Engineering guides
 
-- [All 42 guides](https://soldierking04d.github.io/dev-creator-tools/guides/index.md)
-- [Full text and code](https://soldierking04d.github.io/dev-creator-tools/llms-full.txt)
+- [All 153 guides](https://soldierking04d.github.io/dev-creator-tools/guides/index.html) · [Markdown index](https://soldierking04d.github.io/dev-creator-tools/guides/index.md)
+- [Full text and code for 42 core guides](https://soldierking04d.github.io/dev-creator-tools/llms-full.txt)
 
 ## AI coding & agent architecture
 
-- [CLAUDE.md rules that catch plausible but wrong code](https://soldierking04d.github.io/dev-creator-tools/guides/claude-md-anti-slop-rules.md): Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.
-- [Cursor rules for smaller, easier-to-review diffs](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.md): Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.
-- [Stateless agents with a write-ahead work log](https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.md): Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.
-- [Share AGENTS.md between Codex and Claude Code](https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.md): Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.
-- [Use a 3 KB handoff to reduce context drift](https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.md): Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.
-- [Build a token budget for noisy MCP tools](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.md): Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.
-- [A pre-completion test gate for coding agents](https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.md): Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.
-- [A production refactor checklist for a vibe-coded app](https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.md): Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.
-- [Claude Code subagent context isolation when two reviewers disagree](https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.md): Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.
-- [Codex CLI noninteractive CI recipes for dependable JSON reviews](https://soldierking04d.github.io/dev-creator-tools/guides/codex-cli-noninteractive-ci-recipes.md): Capture a structured final answer from codex exec, separate event logs from decisions and make CI reject missing, stale or malformed review artifacts.
-- [Fix Cursor indexing gaps in a large monorepo without hiding source](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-large-monorepo-indexing-fix.md): Measure tracked file hot spots, narrow generated directories with .cursorindexingignore and prove that representative definitions still appear in codebase search.
-- [Prevent AI-generated tests from passing when the implementation is broken](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-test-mock-cheating.md): Use a deliberate mutation, a real SQLite constraint and an observable balance to find tests that only verify their own mocks.
-- [Compress MCP tool schemas without changing which calls are valid](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-tool-schema-token-compression.md): Measure a tools/list response, trim redundant prose and compare routing decisions against a fixed corpus before shipping a smaller tool catalog.
-- [Build a Git pre-commit size gate for AI-generated diffs](https://soldierking04d.github.io/dev-creator-tools/guides/git-pre-commit-ai-diff-size-gate.md): Count staged additions, deletions and binary changes safely, including the first commit and filenames containing tabs. Reuse the same policy on a pull request in CI.
+- [CLAUDE.md rules that catch plausible but wrong code](https://soldierking04d.github.io/dev-creator-tools/guides/claude-md-anti-slop-rules.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/claude-md-anti-slop-rules.md): Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.
+- [Cursor rules for smaller, easier-to-review diffs](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-rules-minimal-diff-discipline.md): Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.
+- [Stateless agents with a write-ahead work log](https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/stateless-multi-agent-wal-memory.md): Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.
+- [Share AGENTS.md between Codex and Claude Code](https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.md): Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.
+- [Use a 3 KB handoff to reduce context drift](https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/stop-llm-context-rot-3kb-budget.md): Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.
+- [Build a token budget for noisy MCP tools](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-server-token-cost-circuit-breaker.md): Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.
+- [A pre-completion test gate for coding agents](https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.md): Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.
+- [A production refactor checklist for a vibe-coded app](https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.md): Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.
+- [Claude Code subagent context isolation when two reviewers disagree](https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/claude-code-subagent-context-isolation.md): Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.
+- [Codex CLI noninteractive CI recipes for dependable JSON reviews](https://soldierking04d.github.io/dev-creator-tools/guides/codex-cli-noninteractive-ci-recipes.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/codex-cli-noninteractive-ci-recipes.md): Capture a structured final answer from codex exec, separate event logs from decisions and make CI reject missing, stale or malformed review artifacts.
+- [Fix Cursor indexing gaps in a large monorepo without hiding source](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-large-monorepo-indexing-fix.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/cursor-large-monorepo-indexing-fix.md): Measure tracked file hot spots, narrow generated directories with .cursorindexingignore and prove that representative definitions still appear in codebase search.
+- [Prevent AI-generated tests from passing when the implementation is broken](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-test-mock-cheating.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-test-mock-cheating.md): Use a deliberate mutation, a real SQLite constraint and an observable balance to find tests that only verify their own mocks.
+- [Compress MCP tool schemas without changing which calls are valid](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-tool-schema-token-compression.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-tool-schema-token-compression.md): Measure a tools/list response, trim redundant prose and compare routing decisions against a fixed corpus before shipping a smaller tool catalog.
+- [Build a Git pre-commit size gate for AI-generated diffs](https://soldierking04d.github.io/dev-creator-tools/guides/git-pre-commit-ai-diff-size-gate.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/git-pre-commit-ai-diff-size-gate.md): Count staged additions, deletions and binary changes safely, including the first commit and filenames containing tabs. Reuse the same policy on a pull request in CI.
 
 ## Short video & FFmpeg
 
-- [Why your TikTok stalled near 200 views](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-200-view-jail-technical-diagnosis.md): Check eligibility, inspect playback and compare similar posts before blaming a view cap or rebuilding an export.
-- [How to remove private video metadata while preserving AI disclosures](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.md): Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.
-- [Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.md): Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.
-- [How to test the first three seconds of a YouTube Short](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.md): Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.
-- [Export short video with the right frame rate, GOP and BT.709 color](https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.md): Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.
-- [TikTok shows zero views after a desktop upload. What can you verify?](https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.md): Trace a desktop upload through scheduling, publication, visibility and playback without changing VPN regions or guessing at a hidden restriction.
-- [Audit cut density in an AI-assisted product story](https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.md): Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.
-- [Build an automated ffprobe preflight for short-video exports](https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.md): Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.
-- [Fix Instagram Reels audio drift from variable frame rate footage](https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.md): Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.
-- [Build a TikTok Shop caption safe zone overlay from actual screen captures](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.md): Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.
-- [Detect black frames and silence gaps together with FFmpeg](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-detect-black-frames-silence-gaps.md): Turn blackdetect and silencedetect logs into overlapping review intervals, then test a known bad splice without confusing a dramatic pause with missing media.
-- [Match a YouTube Shorts loop seam by waveform and frame count](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.md): Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.
-- [Batch burn word-level SRT subtitles with FFmpeg and libass](https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.md): Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.
-- [Animate a map with FFmpeg zoompan without jitter or a stretched coastline](https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.md): Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.
+- [Why your TikTok stalled near 200 views](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-200-view-jail-technical-diagnosis.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-200-view-jail-technical-diagnosis.md): Check eligibility, inspect playback and compare similar posts before blaming a view cap or rebuilding an export.
+- [How to remove private video metadata while preserving AI disclosures](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-strip-ai-video-metadata-fingerprint.md): Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.
+- [Two-pass FFmpeg loudnorm for Shorts and TikTok at −14 LUFS](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-loudnorm-14-lufs-shorts-tiktok.md): Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.
+- [How to test the first three seconds of a YouTube Short](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.md): Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.
+- [Export short video with the right frame rate, GOP and BT.709 color](https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/short-video-cfr-gop-color-space-bt709-export.md): Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.
+- [TikTok shows zero views after a desktop upload. What can you verify?](https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/desktop-vpn-zero-views-tiktok-sandbox-fix.md): Trace a desktop upload through scheduling, publication, visibility and playback without changing VPN regions or guessing at a hidden restriction.
+- [Audit cut density in an AI-assisted product story](https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/ai-drama-commerce-pacing-cut-density-audit.md): Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.
+- [Build an automated ffprobe preflight for short-video exports](https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/automated-ffprobe-preflight-qa-pipeline.md): Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.
+- [Fix Instagram Reels audio drift from variable frame rate footage](https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/instagram-reels-vfr-audio-desync-ffmpeg.md): Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.
+- [Build a TikTok Shop caption safe zone overlay from actual screen captures](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/tiktok-shop-caption-safe-zone-overlay.md): Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.
+- [Detect black frames and silence gaps together with FFmpeg](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-detect-black-frames-silence-gaps.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-detect-black-frames-silence-gaps.md): Turn blackdetect and silencedetect logs into overlapping review intervals, then test a known bad splice without confusing a dramatic pause with missing media.
+- [Match a YouTube Shorts loop seam by waveform and frame count](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.md): Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.
+- [Batch burn word-level SRT subtitles with FFmpeg and libass](https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/batch-burn-word-level-srt-subtitles-ffmpeg.md): Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.
+- [Animate a map with FFmpeg zoompan without jitter or a stretched coastline](https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/faceless-map-animation-ken-burns-ffmpeg.md): Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.
 
 ## Payments & AI-credit billing
 
-- [Stripe webhook idempotency in PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.md): Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.
-- [A double-entry ledger schema for PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.md): Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.
-- [Prevent AI credit wallet race conditions with SQL](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.md): Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.
-- [Reconcile a Stripe payout CSV with orders using SQL](https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.md): Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.
-- [Handle out-of-order Stripe webhooks without rolling back access](https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.md): Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.
-- [Database design for usage-based AI token billing](https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.md): Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.
-- [SQL queries to audit silent SaaS revenue leakage](https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.md): Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.
-- [Record refunds, chargebacks and reversals in an immutable ledger](https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.md): Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.
-- [PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing](https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.md): Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.
-- [Reconcile a Stripe subscription upgrade with signed proration lines](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-subscription-upgrade-proration-ledger.md): Separate the unused-plan credit, replacement charge and cash collection. Replay a finalized invoice in PostgreSQL without recognizing the upgrade twice.
-- [Expire idempotency keys in PostgreSQL without reopening old payments](https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.md): Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.
-- [Detect zombie subscriptions after missed or reordered webhooks](https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.md): Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.
-- [Allocate rounding cents in a multi-currency PostgreSQL ledger](https://soldierking04d.github.io/dev-creator-tools/guides/multi-currency-cents-rounding-ledger-sql.md): Split signed invoice totals across lines without losing a minor unit. Compare USD, JPY and three-decimal accounting amounts with a deterministic remainder rule.
-- [Fix concurrent auto top-ups in a prepaid AI API wallet](https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.md): Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.
+- [Stripe webhook idempotency in PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-idempotency-postgresql.md): Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.
+- [A double-entry ledger schema for PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/double-entry-ledger-schema-postgresql.md): Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.
+- [Prevent AI credit wallet race conditions with SQL](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.md): Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.
+- [Reconcile a Stripe payout CSV with orders using SQL](https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/reconcile-stripe-payout-csv-with-orders-sql.md): Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.
+- [Handle out-of-order Stripe webhooks without rolling back access](https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/handle-out-of-order-stripe-webhooks.md): Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.
+- [Database design for usage-based AI token billing](https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/usage-based-ai-token-billing-database-design.md): Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.
+- [SQL queries to audit silent SaaS revenue leakage](https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/audit-silent-revenue-leakage-saas-queries.md): Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.
+- [Record refunds, chargebacks and reversals in an immutable ledger](https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/chargeback-refund-reversal-immutable-ledger.md): Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.
+- [PostgreSQL advisory locks vs SELECT FOR UPDATE when a row is missing](https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.md): Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.
+- [Reconcile a Stripe subscription upgrade with signed proration lines](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-subscription-upgrade-proration-ledger.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-subscription-upgrade-proration-ledger.md): Separate the unused-plan credit, replacement charge and cash collection. Replay a finalized invoice in PostgreSQL without recognizing the upgrade twice.
+- [Expire idempotency keys in PostgreSQL without reopening old payments](https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/idempotency-key-expiration-cleanup-sql.md): Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.
+- [Detect zombie subscriptions after missed or reordered webhooks](https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/detect-zombie-subscriptions-webhook-drift.md): Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.
+- [Allocate rounding cents in a multi-currency PostgreSQL ledger](https://soldierking04d.github.io/dev-creator-tools/guides/multi-currency-cents-rounding-ledger-sql.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/multi-currency-cents-rounding-ledger-sql.md): Split signed invoice totals across lines without losing a minor unit. Compare USD, JPY and three-decimal accounting amounts with a deterministic remainder rule.
+- [Fix concurrent auto top-ups in a prepaid AI API wallet](https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.html) · [Markdown](https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.md): Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.
+
+## Coding agent context
+
+- [How to diagnose context rot in Claude Code, Codex and Cursor](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-a.html): Separate stale handoffs from missing instructions and runtime overrides. Reproduce a retry-policy mismatch, then verify a fresh session against live evidence.
+- [How to catch hidden changes in an AI-generated Git diff](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-b.html): Audit staged, unstaged and untracked files separately. Reproduce a canceling edit and enforce a small review boundary before committing an AI patch.
+- [How to isolate worktree agents and catch clean merge failures](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p01-c.html): Give parallel coding agents separate checkouts and runtime resources. Reproduce a shared-state overwrite and catch a contract break after a clean Git merge.
+- [Why your coding agent forgot a rule after a file move](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-a.html): Trace instruction scope in Claude Code, Codex and Cursor. Reproduce a silent rule miss after a rename, then separate discovery failures from stale conversation context.
+- [Green tests, broken commit? Test the Git index](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-b.html): Audit a partially staged AI patch. Reproduce a passing Node test that fails on the staged files, isolate the missing hunk and verify the exact tree before committing.
+- [Why worktree subagents share a test database](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p02-c.html): Reproduce a SQLite collision across Git worktrees, trace the actual database opened by each worker and prove isolation with a two-way sentinel test.
+- [Context rot in coding agents: when a failed test looks green](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-a.html): Diagnose false passes in Claude Code, Codex and Cursor by tracing the test process, preserving its exit status and comparing failure evidence across reruns.
+- [Git diff discipline: catch hidden mode and binary changes](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-b.html): Audit an AI-generated Git patch for executable-bit flips and binary replacements with NUL-delimited raw records, then rebuild a focused candidate.
+- [Git worktree subagents: stop configuration leaking across workers](https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html): Reproduce Git configuration leaking across parallel agent worktrees, isolate each worker’s profile and detect command-level overrides before a job starts.
+
+## MCP security and cost
+
+- [Why did my MCP server change after an upgrade?](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-a.html): Trace an unexpected tool change back to the package, launch configuration or live catalog. Compare two independent records before restoring access.
+- [How to isolate MCP server credentials](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-b.html): Find where a local server inherits too much access or a remote request reuses the wrong grant. Test both boundaries with synthetic data.
+- [Shrink MCP tool schemas without breaking calls](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p01-c.html): Measure how much space tool definitions consume, shorten one description at a time and catch routing errors that aggregate accuracy hides.
+- [Audit an MCP server when the npm lockfile changes](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p02-a.html): Trace a nested package that keeps its version but changes its download source, integrity digest and install hooks. Check the bytes before restarting the server.
+- [Stop MCP credentials crossing tenant boundaries](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p02-b.html): Diagnose intermittent 401s after an account switch. Audit OAuth cache slots and separate grants by issuer, client, tenant, subject, resource and scope.
+- [Compress fixed MCP fields without accepting extra keys](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p02-c.html): Replace eight repeated coordinate schemas with one value rule. Measure the token savings and prove that a ninth stop still fails validation.
+- [Why a pinned MCP image runs different code on ARM](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-a.html): Trace an MCP server from its OCI index to the selected platform manifest. Separate a normal architecture switch from a deployment that needs to be held.
+- [Why an MCP server still has access after you clear its environment](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-b.html): Test environment variables and open file descriptors independently in a stdio launcher. Preserve MCP framing while removing unintended access from child processes.
+- [Why smaller MCP tool schemas can miss the prompt cache](https://soldierking04d.github.io/dev-creator-tools/guides/mcp-security-cost-p03-c.html): Measure how a reordered MCP tool catalog breaks a shared token prefix. Use SQLite to compare cached and uncached input costs before rolling out compression.
+
+## PostgreSQL double-entry ledgers
+
+- [Find imbalances in a PostgreSQL double-entry ledger](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-a.html): A daily total of zero can hide two broken journals. Audit each currency, find empty postings and distinguish a bad entry from a stale balance.
+- [Stop FOR UPDATE deadlocks in PostgreSQL transfers](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-b.html): Two transfers touch the same accounts in opposite directions. Reproduce SQLSTATE 40P01, then lock both rows in a stable order without changing who pays.
+- [Reconcile payouts to bank deposits in PostgreSQL](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p01-c.html): A payout can match the bank to the cent and still contain the wrong transactions. Check membership first, then prove cash arrived exactly once.
+- [When partial reversals exceed the original sale](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-a.html): Every journal balances, yet a $100 sale has returned $110. Trace the excess to its source line and enforce a shared limit across concurrent reversals.
+- [Why FOR UPDATE deadlocks on one wallet](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-b.html): Two workers insert different ledger lines, then lock the same wallet. Reproduce the hidden foreign-key lock upgrade and move the first lock ahead of the insert.
+- [Reconcile a returned payout and its replacement](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p02-c.html): A payout marked paid later fails. Follow the original debit, the return and the replacement through clearing so one $82 obligation ends with exactly one bank credit.
+- [A balanced journal hit the wrong tenant](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-a.html): Trace a zero-sum posting to the wrong account owner, then enforce tenant and currency boundaries with composite foreign keys in PostgreSQL.
+- [When FOR UPDATE returns rows out of order](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-b.html): Reproduce a PostgreSQL READ COMMITTED lock wait with two sessions, then separate mutable business priority from a stable account lock order.
+- [Two payouts, one bank deposit](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-c.html): Reconcile a consolidated bank credit against provider payouts, reject misleading amount matches and prove that each payout was allocated only once.
+- [Why one GPU job spent prepaid credits twice](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p23-a.html): Find duplicate GPU charges in PostgreSQL when each retry has a new attempt ID. Compare posted debits with the agreed price and test the replay rule in SQL.
+- [Why a wallet lock still lets two workers settle one job](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p23-b.html): Trace a duplicate settlement in PostgreSQL when a worker holds a wallet lock but acts on cached job state. Compare two decisions with read-only SQL.
+- [Why a payout batch balances when two jobs are wrong](https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p23-c.html): Reconcile a payout batch by job using read-only SQL. Detect offsetting overpayments and underpayments, missing lines and duplicate allocations in PostgreSQL.
+
+## Stripe webhook reliability
+
+- [Out-of-order Stripe and PayPal webhooks](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-a.html): A paid order flips back to pending. Trace duplicate deliveries, commit a durable inbox before acknowledging, and test a fulfillment rule against every arrival order.
+- [Stripe and PayPal idempotency keys after a timeout](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-b.html): A capture times out after the provider accepts it. Recover the original request key across restarts, reject changed amounts, and decide when an automatic retry is unsafe.
+- [Reconcile Stripe and PayPal dispute reversals](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p01-c.html): A dispute closes, but the balance still looks wrong. Separate case outcomes from cash movements, account for partial credits and fees, and find duplicate or missing postings with SQLite.
+- [When webhook workers finish out of order](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p02-a.html): Reproduce a stale Stripe or PayPal payment read, then use a per-resource generation and a conditional SQLite write to keep late workers from undoing a newer result.
+- [Two $15 refunds, one payment. Which is the retry?](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p02-b.html): Distinguish equal partial refunds from retried requests in Stripe and PayPal. Preserve operation IDs across timeouts and reserve the remaining refundable balance atomically.
+- [A lost dispute, two sellers and a $5 shortfall](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p02-c.html): Audit a Stripe Connect dispute across separate charges and transfers. Cap each seller’s reversal, account for earlier recoveries and reconcile an unresolved shortfall.
+- [When a payment webhook beats the order record](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-a.html): Recover Stripe Checkout and PayPal capture events that arrive before the local order mapping. Replay every arrival order and queue fulfillment once.
+- [When payment retries outlive their idempotency keys](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-b.html): Set a retry cutoff for Stripe API v1 and PayPal Create Order. Classify stale jobs, detect changed requests and recover timeouts without blind resubmission.
+- [A lost dispute turns into a credit after month-end](https://soldierking04d.github.io/dev-creator-tools/guides/stripe-webhook-reliability-p03-c.html): Reconcile a Stripe late win or PayPal chargeback reversal across a closed period. Separate hold releases from principal and catch offsetting case errors.
+
+## AI credit billing
+
+- [Why did a cached prompt cost more? | AI token wallet overcharges on cached prompts](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p01-a.html): Reconcile a 12,800-unit wallet debit against 6,656 units of usage. Separate cached input, pin the tariff and handle missing stream totals without guessing.
+- [One payment, two wallet credits | Prepaid top-up races and duplicate webhook grants](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p01-b.html): Reproduce a prepaid top-up race with two SQLite connections. Distinguish delivery retries from second payments and make the credit and balance update atomic.
+- [Healthy requests, falling margins | AI margin circuit breakers for retry costs](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p01-c.html): Trace a margin drop from 46% to 24% across failed attempts. Cap retry exposure before dispatch and test a route breaker with a single recovery probe.
+- [Why expired AI credits come back](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p02-a.html): Follow a token reservation across a grant expiry. Find the release that revived promotional credits and test how much of each grant should return to the wallet.
+- [When a refund beats the top-up webhook](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p02-b.html): Reproduce an out-of-order prepaid refund with two SQLite writers. Preserve early evidence, apply partial refunds once and reconcile the resulting wallet credit.
+- [When stale AI prices bypass the margin breaker](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p02-c.html): Audit the cost revision used at dispatch. Reject stale or conflicting route quotes, handle clock rollback and restore traffic only after a fresh quote clears the margin floor.
+- [Why smaller stream chunks drain a token wallet faster](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-a.html): Find rounding drift in streamed AI usage, reconstruct the correct request debit in SQLite, and test a cumulative meter across every partition of a 13-token response.
+- [Why one balance dip triggers two auto top-ups](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-b.html): Trace two successful payments to one low-balance crossing, race independent SQLite workers for a durable claim, and recover safely after a payment timeout.
+- [When a 71% AI margin hides a losing route](https://soldierking04d.github.io/dev-creator-tools/guides/ai-saas-credit-billing-p03-c.html): Reproduce a misleading average of request margins, measure route losses in SQLite, and test a circuit breaker that limits new spend while cost data catches up.
+
+## Vertical video with FFmpeg
+
+- [Fix stretched 9:16 video in FFmpeg](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p01-a.html): Choose between a center crop and a padded frame. Use a square and two edge markers to prove that a 1080 × 1920 export preserves the intended shape.
+- [Master AAC at −14 LUFS with FFmpeg loudnorm](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p01-b.html): Run two passes on the final stereo mix, catch dynamic fallback and measure the decoded AAC against a separate true-peak ceiling.
+- [Verify BT.709 levels and CFR frame timing](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p01-c.html): Repair a full-range SDR export with uneven timestamps. Check the decoded luma values and every presentation interval at 30000/1001 fps.
+- [Why a 30 fps vertical video still stutters](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-a.html): Diagnose judder in a 9:16 FFmpeg export by comparing decoded timestamps and picture hashes. Test two CFR rounding policies on the same 60-frame source.
+- [Why mono voice misses −14 LUFS in stereo](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-b.html): Measure a 3 LU channel-layout shift, run two-pass FFmpeg loudnorm on the final stereo mix and verify integrated loudness and true peak after AAC decoding.
+- [BT.709 tags look right. Why are blacks crushed?](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p02-c.html): Separate a range-label error from a pixel conversion in FFmpeg. Compare five decoded luma values before and after full-to-limited BT.709 SDR mapping.
+- [Fix dark PNG edges in a 9:16 FFmpeg overlay](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-a.html): Isolate a premultiplied alpha mismatch on a BT.709 vertical master. Compare two renders and measure the edge, background and opaque core after H.264 decoding.
+- [Why FFmpeg loudnorm falls back to dynamic mode](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-b.html): Diagnose a −14 LUFS master that ignores linear=true. Check loudness range and peak headroom, compare two AAC encodes, then verify an offset-corrected dynamic pass.
+- [Is your 29.97 fps MP4 really variable frame rate?](https://soldierking04d.github.io/dev-creator-tools/guides/ffmpeg-vertical-mastering-p03-c.html): Separate MP4 timescale rounding from a missing frame. Inspect decoded PTS with rational arithmetic, test a known gap and rebuild an exact 30000/1001 delivery grid.
+
+## Short video retention
+
+- [Where does your short lose viewers in the first 3 seconds?](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-a.html): Measure hook velocity one second at a time. Two edits can hold 56.7% of starts at three seconds and still need different cuts.
+- [Fix a loop that changes direction at the cut](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-b.html): Use FFmpeg and Python to track four decoded frames around a loop seam. A two-pixel step can hide a sudden reversal.
+- [Low views or a distribution restriction?](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p01-c.html): Check recommendation eligibility on Shorts, Reels and TikTok. Use SQLite to separate missing reports, flat exposure and slower distribution.
+- [Rebuild 0–3s hook velocity from late events](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-a.html): Recover first-pass retention from out-of-order playback events. Test retries, seeks, replays and missing sequence numbers before recutting a short.
+- [Lock the loop seam to a 128 BPM beat](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-b.html): Calculate the shortest bar-aligned loop at a fixed frame rate, render two FFmpeg fixtures and verify exact frame and PCM sample counts after decoding.
+- [Did a restriction cover the stalled post?](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p02-c.html): Test a suspected Shorts, Reels or TikTok sandbox against the exact account, post, surface and effective time. Use SQLite to merge overlapping notices without double-counting.
+- [How soon does your hook show the result?](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p03-a.html): Measure the first sustained visual cue in a Short, Reel or TikTok. A one-frame flash makes the original look faster, even though the recut delivers the result 700 ms earlier.
+- [Fix a click at the loop point](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p03-b.html): The picture loops cleanly, but the audio ticks on every replay. Use a 20 ms tail to repair the join while keeping all 48,000 samples in a one-second loop.
+- [Did distribution stall, or did the report change?](https://soldierking04d.github.io/dev-creator-tools/guides/shorts-reels-retention-p03-c.html): A view counter can flatten while the underlying report is still changing. Rebuild two snapshots in SQLite to distinguish revised counts, missing hours and a confirmed zero.
+
+## Short drama continuity
+
+- [Lock character and prop continuity across AI shots](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-a.html): Catch a key that changes hands, a costume that drifts and a duplicate prop. Compare adjacent cuts, then check each frame against the approved handoff.
+- [Fix rushed subtitles with a CPS budget](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-b.html): Measure reading speed from visible text, then calculate whether a cue can stay longer without crossing a reveal or crowding the next speaker.
+- [Remove audio cut pops without losing sync](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p01-c.html): Isolate a click at a dialogue edit, apply sample-accurate fades in FFmpeg and prove that the repaired track keeps its original length.
+- [Catch character swaps and duplicate props in reverse shots](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-a.html): Use SQLite to compare approved blocking with AI-generated takes, detect an extra envelope across two actors and keep hidden hands out of the pass count.
+- [Why subtitles exceed the CPS limit after frame snapping](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-b.html): Measure subtitle speed on a 24000/1001 timeline with Node.js. Count graphemes, test a two-frame gap and choose between extending a cue and rewriting it.
+- [Fix cut pops with a centered FFmpeg crossfade](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p02-c.html): Center a 480-sample FFmpeg crossfade on a locked edit using real handles. Verify the WAV length, sample steps and unchanged audio outside the repair.
+- [Did the edit flip the shot or did the AI move the prop?](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-a.html): Check a face scar, a lapel pin and a set sign across takes. Separate a mirrored shot from local character drift, then recover the crop without losing the actor.
+- [Fix subtitle CPS without rushing the reply](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-b.html): Set a safe reading speed in characters per second for two adjacent cues. Count visible graphemes, reserve the gap and find when a locked reaction forces a rewrite.
+- [Remove a stereo cut pop that mono hides](https://soldierking04d.github.io/dev-creator-tools/guides/short-drama-continuity-p03-c.html): Measure a stereo click that cancels in mono. Use FFmpeg to taper only the side signal, then verify the center, sample count and surrounding audio in Python.
+
+## GitHub Actions costs
+
+- [Trim a GitHub Actions matrix without losing required checks](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p01-a.html): Audit runner time by OS, Node version and suite. Build a four-job pull request matrix and keep all eight combinations on the full validation path.
+- [Why Docker layers rebuild on GitHub Actions](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p01-b.html): Trace a BuildKit cache miss to the first executed layer, isolate GitHub Actions cache scopes and calculate when cache transfers erase the speedup.
+- [Build a pre-commit guard for cross-service changes](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p01-c.html): Inspect the Git index, count both sides of renames and stop accidental cross-service commits. Test the hook against partial staging, deletions and unusual filenames.
+- [How many test shards does your GitHub Actions matrix need?](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-a.html): Find the smallest shard count that meets a test deadline. Replay eight suite timings, account for repeated setup and check the plan against real workflow runs.
+- [Fix BuildKit cache collisions in GitHub Actions](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-b.html): Reproduce a GitHub Actions cache scope collision between two images, separate the exporters and measure whether warm builds recover their transfer cost.
+- [Catch oversized Git commits before the hooks slow down](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p02-c.html): Build a pre-commit guard that reads staged Git objects, limits changed paths and bytes, and handles partial staging, unusual filenames and first commits.
+- [Why GitHub Actions runs an extra matrix job](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-a.html): Trace an incomplete macOS job to two include rules, then enforce exactly five supported combinations before GitHub schedules the matrix.
+- [Why npm downloads again after a BuildKit cache hit](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-b.html): Distinguish a cached install layer from a warm npm cache mount on GitHub Actions. Read interleaved BuildKit events and measure whether mount transfer pays off.
+- [Catch executable-bit changes before a Git commit](https://soldierking04d.github.io/dev-creator-tools/guides/github-actions-ci-finops-p03-c.html): Reproduce a zero-line permission change, inspect staged Git modes safely, and block unexpected executable transitions before they break a Linux runner.
+
+## Next.js and Supabase security
+
+- [Supabase RLS: Why does an update change zero rows?](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-a.html): Trace a Next.js edit from the signed-in user to the stored row. Distinguish invisible records from rejected ownership changes with a 12-case PostgreSQL test.
+- [Next.js env leaks: What actually reached the browser?](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-b.html): Use harmless markers to test a production build. Separate JavaScript inlining from Server Component output, then verify the fix against the bytes a browser receives.
+- [Edge rate limiting: Why do requests slip past the cap?](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p01-c.html): Diagnose a Next.js export route that accepts too many jobs. Test atomic admission under contention and return the right retry signal when the quota store fails.
+- [Why a Supabase view can count rows hidden by RLS](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-a.html): Trace a Supabase dashboard overcount to view ownership, test the security_invoker fix on PostgreSQL 15+, and verify tenant isolation with equal-count controls.
+- [When Next.js expands a private value into a public variable](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-b.html): Trace an indirect Next.js environment leak through dollar expansion, reproduce build-time precedence, and block unexpected public values before deployment.
+- [Weighted rolling limits for Supabase Edge Functions](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p02-c.html): Replay a Supabase Edge Function budget across minute boundaries, compute when a weighted request fits, and test exact expiration and duplicate timestamps.
+- [Why Supabase RLS lets an editor move a row between tenants](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-a.html): Reproduce a cross-workspace update for a dual member, isolate the missing column restriction, and keep ordinary title edits working.
+- [Why a Next.js secret can appear in HTML but skip the JS bundle](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-b.html): Trace a server environment value through Client Component props, test a narrow projection, and check HTML and React Server Component payloads with a synthetic marker.
+- [Why an edge API returns 429 again after Retry-After](https://soldierking04d.github.io/dev-creator-tools/guides/nextjs-supabase-rls-security-p03-c.html): Reconcile member and workspace limits on a Next.js route, round retry delays correctly, and separate genuine quota denials from rate-limit store failures.
+
+## Playwright testing
+
+- [Why Playwright passes before stale results appear](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-a.html): Force two searches to finish in reverse order, catch a stale render after a passing assertion, then test all 24 ways four requests can finish.
+- [Why a 4.50:1 contrast ratio can still fail](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-b.html): Measure an Export button in Chrome at rest and on hover. Catch a rounded WCAG AA failure, then find the first passing gray on a dark slate surface.
+- [Did the Save button actually write a row?](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p01-c.html): Trace a real browser submission through HTTP and SQLite. Replay the same request, read from a separate connection, then reopen the receipt in a fresh browser context.
+- [How to verify CSV downloads in Playwright](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-a.html): Catch missed download events, save files before teardown, and detect truncated or duplicated CSV rows even when the filename and row count look right.
+- [How to test focus ring contrast in Playwright](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-b.html): Measure the pixels that change after Tab, distinguish a dim outline from a clipped one, and set a reproducible contrast gate for a rectangular control.
+- [How to prove SSE streaming in Playwright](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p02-c.html): Prove that the page shows the first server-sent event before the last one is sent. Use a real HTTP origin and a release signal to expose buffering.
+- [Debug date drift in Playwright across daylight saving time](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p03-a.html): When a due date moves back a day or a reminder fires an hour late, run the same inputs in UTC and New York. Two probes separate date parsing from calendar arithmetic.
+- [Catch low-contrast SVG icons with Playwright screenshots](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p03-b.html): A pause icon can keep its approved fill color and still fade into the toolbar. Measure the painted bars against their immediate background in light and dark mode.
+- [Test stale saves in Playwright with real HTTP requests](https://soldierking04d.github.io/dev-creator-tools/guides/playwright-deterministic-qa-p03-c.html): Two editors open the same revision. Prove that the second save gets HTTP 412, keeps the unsaved draft visible and leaves the first writer’s data intact.
+
+## SQLite in production
+
+- [Why your SQLite WAL keeps growing](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-a.html): Measure checkpoint progress while a reader holds a snapshot, then choose a WAL checkpoint policy that keeps write latency and disk use within budget.
+- [How to catch a stale Litestream backup](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-b.html): Restore from the same Litestream replica before and after a sync. Use independent receipts to catch a missing commit even when both files pass integrity checks.
+- [Why SQLite ignores your busy timeout](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p01-c.html): Reproduce SQLITE_BUSY and SQLITE_BUSY_SNAPSHOT with two connections, then choose between a guarded update and a bounded transaction retry.
+- [Why one SQLite update writes two WAL frames](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-a.html): Measure the WAL cost of a queue index, test a partial index against the actual read path, and catch the queries that lose their sort order optimization.
+- [A clean Litestream restore from the wrong database](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-b.html): Restore two real file replicas, reject a healthy but unrelated SQLite database, and check dataset identity, lineage and recovery position before cutover.
+- [SQLite COMMIT is busy after UPDATE RETURNING](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p02-c.html): Reproduce a pending write cursor on two WAL connections, separate local COMMIT failure from writer contention, and release the lock without replaying a claim.
+- [Why a one-byte JSON edit writes 35 SQLite WAL frames](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-a.html): Measure how a wider counter shifts a 128 KiB JSON body across overflow pages. Compare three isolated WAL updates before changing checkpoint policy.
+- [Why invoices disappear after a clean Litestream restore](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-b.html): Restore a real file replica, trace an orphaned invoice to its missing customer and decide whether a structurally sound database is safe to promote.
+- [SQLite stays busy after a duplicate key error](https://soldierking04d.github.io/dev-creator-tools/guides/sqlite-wal-production-p03-c.html): Reproduce a leaked WAL writer with two connections. Trace SQLITE_BUSY back to a failed insert, then choose rollback or a targeted duplicate policy.
 
 ## Open-source tools
 
@@ -84,7 +239,7 @@ Base URL: https://soldierking04d.github.io/dev-creator-tools/
 
 > Use a broken CSV importer to turn vague quality demands into reviewable rules for validation, error handling and regression tests.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=claude-md-anti-slop-rules#agent-auditor)
 
 ## Start with the row that went missing
 
@@ -172,7 +327,7 @@ Change the rule and fixture together. Require an unsuccessful operation, check t
 
 > Constrain a TypeScript pagination fix with a scoped project rule, then find formatting churn, missing files and unrelated edits before review.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=cursor-rules-minimal-diff-discipline#agent-auditor)
 
 ## What belongs in a one-line fix?
 
@@ -266,7 +421,7 @@ Only when you can reliably distinguish them from the original work and meaningfu
 
 > Record intent before a job runs, reject stale claims and recover an interrupted export without blindly repeating its effects.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stateless-multi-agent-wal-memory#agent-auditor)
 
 ## A worker disappeared after writing the export
 
@@ -372,7 +527,7 @@ Begin with the current job row, the latest accepted evidence and any unresolved 
 
 > Keep one set of repository instructions, test what each assistant loads and troubleshoot nested rules that disappear in a monorepo.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=agents-md-codex-claude-shared-config#agent-auditor)
 
 ## Find the first instruction that diverged
 
@@ -462,7 +617,7 @@ Put a short-lived exception in the specific task or a dated release document wit
 
 > Replace an expanding debugging transcript with a byte-checked handoff that preserves the latest evidence, a rejected hypothesis and one next experiment.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stop-llm-context-rot-3kb-budget#agent-auditor)
 
 ## When a rejected theory keeps coming back
 
@@ -558,7 +713,7 @@ Assign one editor or require a version check before replacement. Parallel worker
 
 > Bound repeated search calls and oversized results before they enter the model context, then test the limits with a fake tool.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=mcp-server-token-cost-circuit-breaker#agent-auditor)
 
 ## Follow one search through the host
 
@@ -661,7 +816,7 @@ Cutting arbitrary bytes may create invalid data or remove a qualifier that chang
 
 > Require a named regression to run, catch skipped tests and distinguish a failed verification environment from a passing patch.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-agent-pre-completion-test-gate#agent-auditor)
 
 ## A successful command can prove too little
 
@@ -769,7 +924,7 @@ It can accurately report that the patch is ready for verification and list local
 
 > Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=vibe-coding-production-refactor-checklist#agent-auditor)
 
 ## Start with two people clicking the same seat
 
@@ -864,7 +1019,7 @@ The service may treat every completed SQL statement as success. An insert using 
 
 > Separate a missing instruction from a different checkout. Give a read-only Claude Code reviewer a reproducible evidence packet and test what crosses the delegation boundary.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=claude-code-subagent-context-isolation#agent-auditor)
 
 ## Why a correct review can describe yesterday’s code
 
@@ -953,7 +1108,7 @@ Build it deterministically in the intended checkout before delegating. Include t
 
 > Capture a structured final answer from codex exec, separate event logs from decisions and make CI reject missing, stale or malformed review artifacts.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=codex-cli-noninteractive-ci-recipes#agent-auditor)
 
 ## The green job that never produced a review
 
@@ -1060,7 +1215,7 @@ Retry a bounded number of transport failures after checking the service status. 
 
 > Measure tracked file hot spots, narrow generated directories with .cursorindexingignore and prove that representative definitions still appear in codebase search.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=cursor-large-monorepo-indexing-fix#agent-auditor)
 
 ## A search that keeps returning the compiled client
 
@@ -1157,7 +1312,7 @@ Consider it after confirming that the file is included, readable and within scop
 
 > Use a deliberate mutation, a real SQLite constraint and an observable balance to find tests that only verify their own mocks.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=prevent-ai-test-mock-cheating#agent-auditor)
 
 ## A duplicate refund survives a green suite
 
@@ -1262,7 +1417,7 @@ Coverage can tell you that execution reached a line. The unconditional update mu
 
 > Measure a tools/list response, trim redundant prose and compare routing decisions against a fixed corpus before shipping a smaller tool catalog.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=mcp-tool-schema-token-compression#agent-auditor)
 
 ## Why a short question can start with a large prompt
 
@@ -1366,7 +1521,7 @@ Keep examples that disambiguate a parameter close to that parameter. Put compreh
 
 > Count staged additions, deletions and binary changes safely, including the first commit and filenames containing tabs. Reuse the same policy on a pull request in CI.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=git-pre-commit-ai-diff-size-gate#agent-auditor)
 
 ## A small fix arrives with a formatter rewrite
 
@@ -1468,7 +1623,7 @@ One deleted permission check can cost a single line. The budget is a signal abou
 
 > Check eligibility, inspect playback and compare similar posts before blaming a view cap or rebuilding an export.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=tiktok-200-view-jail-technical-diagnosis#video-preflight)
 
 ## What would a view cap actually explain?
 
@@ -1557,7 +1712,7 @@ Play the clip in real time. Half-second samples can miss a one-frame flash, an a
 
 > Inspect tags with ffprobe, clear a private comment on an unsigned MP4, and protect credits, Content Credentials and required labels.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ffmpeg-strip-ai-video-metadata-fingerprint#video-preflight)
 
 ## Decide what needs to stay
 
@@ -1648,7 +1803,7 @@ A signature is bound to what was signed. Ask the issuer to produce a valid deriv
 
 > Measure a finished stereo mix, run a two-pass normalization, then check true peaks and dialogue on the encoded AAC file.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ffmpeg-loudnorm-14-lufs-shorts-tiktok#video-preflight)
 
 ## Choose a target you can explain
 
@@ -1765,7 +1920,7 @@ Decide how the mono track will play in the intended layout. Build that mix first
 
 > Use a three-second edit worksheet, a blind playback test and YouTube Studio metrics to spot where a promising opening loses viewers.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=youtube-shorts-0-3s-hook-retention-formula#video-preflight)
 
 ## Give the opening one job
 
@@ -1863,7 +2018,7 @@ Repeated viewing can affect the shape of retention and average percentage viewed
 
 > Diagnose uneven motion, keyframe spacing and washed-out SDR exports with timestamp checks and a scoped H.264 example.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=short-video-cfr-gop-color-space-bt709-export#video-preflight)
 
 ## Separate motion problems from color problems
 
@@ -1963,7 +2118,7 @@ Prepare a proper SDR version with suitable tone and gamut handling. Verify actua
 
 > Trace a desktop upload through scheduling, publication, visibility and playback without changing VPN regions or guessing at a hidden restriction.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=desktop-vpn-zero-views-tiktok-sandbox-fix#video-preflight)
 
 ## Locate the last confirmed event
 
@@ -2070,7 +2225,7 @@ Record the successful playback and the report’s observation time. Recheck the 
 
 > Count real shot boundaries, locate rushed demonstrations and check whether viewers can follow the action, product evidence and disclosures.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-drama-commerce-pacing-cut-density-audit#video-preflight)
 
 ## Ask what the audience needs to see
 
@@ -2172,7 +2327,7 @@ Preserve the required disclosure and make it readable. Recover time from repeate
 
 > Turn a delivery brief into a Python batch check with stream inspection, full decoding, structured results and explicit failure cases.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=automated-ffprobe-preflight-qa-pipeline#video-preflight)
 
 ## Write a delivery brief a script can test
 
@@ -2317,7 +2472,7 @@ The audio stream may contain silence, the wrong language or an unusable mix. Add
 
 > Measure sync at three landmarks, inspect presentation timestamps and export a constant frame rate copy with FFmpeg while preserving the original audio clock.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=instagram-reels-vfr-audio-desync-ffmpeg#video-preflight)
 
 ## A clap starts in sync and ends four frames late
 
@@ -2407,7 +2562,7 @@ This example assumes an SDR source suitable for an eight bit delivery copy. Insp
 
 > Map product cards and action buttons back to a 1080 × 1920 master, draw a disposable FFmpeg proof and test the longest caption before export.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=tiktok-shop-caption-safe-zone-overlay#video-preflight)
 
 ## A readable subtitle disappears when the product card opens
 
@@ -2496,7 +2651,7 @@ Reframe it first. The fixed scale in the example assumes a matching vertical asp
 
 > Turn blackdetect and silencedetect logs into overlapping review intervals, then test a known bad splice without confusing a dramatic pause with missing media.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ffmpeg-detect-black-frames-silence-gaps#video-preflight)
 
 ## A bad splice hides between two good shots
 
@@ -2605,7 +2760,7 @@ A room tone or dither above the chosen level keeps the signal active. Measure th
 
 > Find a low-error join near a musical bar, preserve an exact frame budget and audition three decoded repeats to catch clicks and doubled beats.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=youtube-shorts-loop-seam-waveform-match#video-preflight)
 
 ## The last frame matches and the loop still clicks
 
@@ -2709,7 +2864,7 @@ Squared differences are small near silence even when the musical phrases do not 
 
 > Pair video and subtitle files deterministically, reject overlapping word cues and prevent quoting errors when a batch contains spaces or apostrophes.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=batch-burn-word-level-srt-subtitles-ffmpeg#video-preflight)
 
 ## Why the right words appear on the wrong clip
 
@@ -2829,7 +2984,7 @@ Check whether the transcription service received audio with leading silence remo
 
 > Build a six second vertical Ken Burns move from a static map, calculate the final crop and verify that a landmark stays inside the frame.
 
-[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight)
+[Test Your Own Video Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=faceless-map-animation-ken-burns-ffmpeg#video-preflight)
 
 ## A smooth camera path begins with the right map crop
 
@@ -2919,7 +3074,7 @@ Compute the entire label rectangle at the final zoom. Move the crop origin withi
 
 > Accept repeat deliveries safely, distinguish a Stripe event from a paid invoice, and recover a stalled credit grant without granting it twice.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stripe-webhook-idempotency-postgresql#ledger-reconciler)
 
 ## Why a single invoice produced two credit grants
 
@@ -3028,7 +3183,7 @@ Two qualifying invoices create two awards under this policy. If the contract cap
 
 > Build a balanced journal with immutable postings, composite currency keys and a deferred constraint that catches incomplete entries at commit.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=double-entry-ledger-schema-postgresql#ledger-reconciler)
 
 ## Follow the missing three dollars
 
@@ -3149,7 +3304,7 @@ Record a linked correction that removes the obligation from the incorrect payabl
 
 > Reserve credits before starting model work, handle concurrent requests and recover abandoned holds without spending the same credits twice.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=prevent-ai-credit-wallet-race-conditions-sql#ledger-reconciler)
 
 ## Reproduce the overspend with two browser tabs
 
@@ -3264,7 +3419,7 @@ This example rolls them back, which permits a later retry after a top up. Produc
 
 > Normalize an itemized payout report, join settlement movements to orders and isolate missing records even when the bank total agrees.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=reconcile-stripe-payout-csv-with-orders-sql#ledger-reconciler)
 
 ## Explain a deposit that looks too small
 
@@ -3363,7 +3518,7 @@ Check the balance transaction availability date, payout membership and report in
 
 > Use a per-subscription refresh queue and a generation check to prevent stale API responses from overwriting newer billing state.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=handle-out-of-order-stripe-webhooks#ledger-reconciler)
 
 ## How a paid renewal became overdue again
 
@@ -3476,7 +3631,7 @@ Keep payment history and reminder policy per invoice. Evaluate workspace access 
 
 > Capture model usage by category, preserve historical rates and calculate invoice totals without rounding small requests out of existence.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=usage-based-ai-token-billing-database-design#ledger-reconciler)
 
 ## Find the requests that disappeared at rounding time
 
@@ -3574,7 +3729,7 @@ Identical prompts can represent legitimate separate purchases. Use explicit oper
 
 > Compare contracted service periods with billed lines, separate collection problems from missing charges and quantify exceptions without double counting.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=audit-silent-revenue-leakage-saas-queries#ledger-reconciler)
 
 ## Start with what the customer was entitled to receive
 
@@ -3678,7 +3833,7 @@ Maintain an effective-dated crosswalk and report unmatched identifiers before co
 
 > Trace a partial refund and a disputed balance through separate postings, then verify what was restored when the dispute closed.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=chargeback-refund-reversal-immutable-ledger#ledger-reconciler)
 
 ## Reconstruct the cash movements before changing an order
 
@@ -3782,7 +3937,7 @@ First verify that only one external refund occurred. Post a linked compensating 
 
 > Reproduce a first-invoice race in two sessions, choose a stable lock target and preserve uniqueness even when another writer skips the locking convention.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=postgresql-advisory-locks-vs-select-for-update#ledger-reconciler)
 
 ## Two workers both lock an empty result
 
@@ -3885,7 +4040,7 @@ Inspect `pg_stat_activity` and `pg_blocking_pids(pid)` from a third connection w
 
 > Separate the unused-plan credit, replacement charge and cash collection. Replay a finalized invoice in PostgreSQL without recognizing the upgrade twice.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=stripe-subscription-upgrade-proration-ledger#ledger-reconciler)
 
 ## A twelve dollar upgrade produces three different numbers
 
@@ -3985,7 +4140,7 @@ Deduplicate the transport events for processing and also enforce uniqueness on t
 
 > Purge cached responses in locked batches, preserve durable operation identities and test a retry that arrives after the response retention window.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=idempotency-key-expiration-cleanup-sql#ledger-reconciler)
 
 ## The duplicate charge that appeared after housekeeping
 
@@ -4095,7 +4250,7 @@ Ordinary deletes leave dead tuples until vacuum can reclaim space for reuse. Dis
 
 > Compare a complete Stripe snapshot with local entitlements, isolate paid users without access and avoid revoking customers on a partial sync.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=detect-zombie-subscriptions-webhook-drift#ledger-reconciler)
 
 ## One customer keeps access and another loses it
 
@@ -4198,7 +4353,7 @@ A successful response can mean that the endpoint accepted an event while a downs
 
 > Split signed invoice totals across lines without losing a minor unit. Compare USD, JPY and three-decimal accounting amounts with a deterministic remainder rule.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=multi-currency-cents-rounding-ledger-sql#ledger-reconciler)
 
 ## Three equal lines cannot all receive the same cent
 
@@ -4302,7 +4457,7 @@ Use the currency metadata and a decimal formatter at the presentation boundary. 
 
 > Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-api-prepaid-wallet-auto-topup-race-fix#ledger-reconciler)
 
 ## Ten inference workers notice the same low balance
 

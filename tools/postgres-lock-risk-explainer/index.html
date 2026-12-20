@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'none'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+  <title>PostgreSQL Lock Risk Explainer | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/postgres-lock-risk-explainer/">
+  <meta property="og:title" content="PostgreSQL Lock Risk Explainer | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Check PostgreSQL ALTER TABLE and CREATE INDEX lock levels, spot outage hazards and draft expand-contract SQL in your browser. No uploads.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/postgres-lock-risk-explainer/">
+  <meta name="description" content="Check PostgreSQL ALTER TABLE and CREATE INDEX lock levels, spot outage hazards and draft expand-contract SQL in your browser. No uploads.">
+  <link rel="icon" href="../../mark.svg">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context":"https://schema.org",
+    "@type":"WebApplication",
+    "name":"Lockscope — PostgreSQL DDL Migration Lock-Level & Outage Risk Analyzer",
+    "description":"Interactive zero-upload lock diagnostics and staged SQL plans for PostgreSQL migrations.",
+    "applicationCategory":"DeveloperApplication",
+    "operatingSystem":"Any",
+    "browserRequirements":"JavaScript enabled",
+    "isAccessibleForFree":true,
+    "offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}
+  }
+  </script>
+  <script defer src="tool.js"></script>
+</head>
+<body>
+<svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+  <symbol id="database" viewBox="0 0 24 24"><ellipse cx="12" cy="5" rx="9" ry="3.5"/><path d="M3 5v14c0 4.7 18 4.7 18 0V5M3 12c0 4.7 18 4.7 18 0"/></symbol>
+  <symbol id="shield" viewBox="0 0 24 24"><path d="M12 2 3.5 5.5V11c0 5 4 9 8.5 11 4.5-2 8.5-6 8.5-11V5.5Z"/><path d="m8.5 12 2.5 2.5 5-5"/></symbol>
+  <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14m0 3h.01"/></symbol>
+  <symbol id="code" viewBox="0 0 24 24"><path d="m6 7-5 5 5 5m12-10 5 5-5 5M15 3 9 21"/></symbol>
+  <symbol id="pulse" viewBox="0 0 24 24"><path d="M1 12h5l4-9 4 18 4-9h5"/></symbol>
+  <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></symbol>
+  <symbol id="danger" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l8 14A2 2 0 0 1 20 21H4a2 2 0 0 1-1.7-3Z"/><path d="M12 9v4m0 4h.01"/></symbol>
+  <symbol id="warn" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 7.5v5m0 4h.01"/></symbol>
+  <symbol id="check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="chevron" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></symbol>
+  <symbol id="layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7Zm-10 10 10 5 10-5M2 17l10 5 10-5"/></symbol>
+  <symbol id="copy-icon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5V3H3v12h2"/></symbol>
+</svg>
+<header><div class="wrap bar">
+  <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg class="icon"><use href="#database"/></svg>StackCheck</a>
+  <div class="utilities">
+    <button class="quiet" id="guide"><svg class="icon"><use href="#help"/></svg>How it works</button>
+    <span class="private"><svg class="icon"><use href="#shield"/></svg>100% Local JS — Zero Server Upload</span>
+  </div>
+</div></header>
+<main class="wrap">
+  <section class="hero">
+    <div class="intro">
+      <span class="eyebrow">PostgreSQL <span>/</span> DDL safety</span>
+      <h1>Migration lock analyzer</h1>
+      <p>Spot blocking locks and outage risks before you deploy. Get safer, staged SQL.</p>
+    </div>
+    <svg viewBox="0 0 430 170" class="art" aria-hidden="true">
+      <defs>
+        <pattern id="mesh" width="52" height="26" patternUnits="userSpaceOnUse"><path d="M0 13 26 0 52 13 26 26Z" fill="none" stroke="#356899" stroke-width=".65"/></pattern>
+        <radialGradient id="fade"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+        <mask id="veil"><rect width="430" height="170" fill="url(#fade)"/></mask>
+        <linearGradient id="wall"><stop stop-color="#2255aa"/><stop offset=".28" stop-color="#1c4587"/><stop offset=".74" stop-color="#102853"/><stop offset="1" stop-color="#234987"/></linearGradient>
+        <linearGradient id="top" x2=".7" y2="1"><stop stop-color="#326ac2"/><stop offset="1" stop-color="#163469"/></linearGradient>
+        <g id="disk" stroke="#68b1ff" stroke-width="1.25">
+          <path fill="url(#wall)" d="M-55 0v21a55 19 0 0 0 110 0V0Z"/>
+          <ellipse rx="55" ry="19" fill="url(#top)"/>
+          <path d="M-43 11v18m5-16v17m5-15v17" stroke="#68bcff" opacity=".5"/>
+          <circle cx="32" cy="24" r="2.3" fill="#71eaff" stroke="none"/>
+          <circle cx="40" cy="21" r="2.3" fill="#71eaff" stroke="none"/>
+        </g>
+      </defs>
+      <g mask="url(#veil)"><rect width="430" height="170" fill="url(#mesh)"/><path d="m-10 80 110-55 80 40m71 43 68 34 112-56M89 148l53-26-43-22-95 47" stroke="#418ee5" fill="none"/></g>
+      <g fill="none" stroke="#448ffc" stroke-width="1.4">
+        <path d="m53 68 55 27 34-17 64 32m52-44 44-22 34 17 38-19M138 136l70-35m79 7 42-21 44 22"/>
+        <path stroke-dasharray="4 5" d="m83 117 33 16 68-34m93-23 58-29 41 20"/>
+        <g fill="#8adfff"><circle cx="53" cy="68" r="3"/><circle cx="108" cy="95" r="3"/><circle cx="374" cy="42" r="3"/><circle cx="373" cy="109" r="3"/><circle cx="138" cy="136" r="3"/></g>
+      </g>
+      <g transform="translate(226 42)">
+        <ellipse cy="73" rx="72" ry="27" fill="#155cce" opacity=".18"/>
+        <use href="#disk" y="50"/><use href="#disk" y="25"/><use href="#disk"/>
+        <ellipse rx="42" ry="13" stroke="#74b7ff" fill="none" opacity=".55"/>
+      </g>
+      <g transform="translate(254 76) rotate(-9 24 32)" stroke="#95ceff" stroke-width="2">
+        <path d="M10 27V14a14 14 0 0 1 28 0v13" stroke="#1a3961" stroke-width="11" fill="none"/>
+        <path d="M10 27V14a14 14 0 0 1 28 0v13" stroke-width="6" fill="none"/>
+        <rect y="20" width="48" height="38" rx="7" fill="#2475ee"/>
+        <path stroke="none" fill="#e7f6ff" d="M21 40a5 5 0 1 1 6 0l1 7h-8Z"/>
+      </g>
+    </svg>
+  </section>
+  <div class="workspace">
+    <section class="panel input-panel">
+      <div class="heading"><h2><svg class="icon"><use href="#code"/></svg>Migration SQL</h2><button class="quiet" id="clear"><svg class="icon"><use href="#trash"/></svg>Clear</button></div>
+      <div class="samples">
+        <button id="broken"><svg class="icon high"><use href="#danger"/></svg>Load Broken Production Sample</button>
+        <button id="clean"><svg class="icon low"><use href="#check"/></svg>Load Clean Sample</button>
+      </div>
+      <div class="editor">
+        <pre aria-hidden="true" class="gutter" id="lines"></pre>
+        <pre aria-hidden="true" id="highlight"></pre>
+        <textarea id="sql" spellcheck="false" aria-label="Migration SQL" autocomplete="off" autocorrect="off" autocapitalize="off" wrap="off" placeholder="Paste ALTER TABLE or CREATE INDEX SQL here…"></textarea>
+      </div>
+      <div class="status"><span id="stats"></span><span>PostgreSQL 16</span></div>
+    </section>
+    <section class="panel risk-panel">
+      <div class="heading"><h2><svg class="icon"><use href="#pulse"/></svg>Risk assessment</h2><span class="live"><i></i>Live</span></div>
+      <div class="overview" aria-live="polite">
+        <div class="meter">
+          <svg viewBox="0 0 160 92" aria-hidden="true">
+            <path d="M10 80a70 70 0 0 1 140 0" pathLength="100" stroke="currentColor" id="track"/>
+            <g id="bands">
+              <path d="M10 80a70 70 0 0 1 140 0" pathLength="100" stroke="#34d6a2" stroke-dasharray="30 100"/>
+              <path d="M10 80a70 70 0 0 1 140 0" pathLength="100" stroke="#f6bb52" stroke-dasharray="30 100" stroke-dashoffset="-35"/>
+              <path d="M10 80a70 70 0 0 1 140 0" pathLength="100" stroke="#ff6874" stroke-dasharray="30 100" stroke-dashoffset="-70"/>
+              <circle id="marker" cx="10" cy="80" r="6.3" fill="#152033" stroke="#fff" stroke-width="3.5"/>
+            </g>
+          </svg>
+          <div><strong id="score"></strong><small>/100</small></div>
+        </div>
+        <div class="verdict"><h3 id="level"></h3><p id="impact"></p><div id="counts"></div></div>
+      </div>
+      <div id="findings"></div>
+    </section>
+  </div>
+  <section class="panel output-panel">
+    <div class="heading"><h2><svg class="icon"><use href="#layers"/></svg>Safer migration plan</h2>
+      <button id="copy"><svg class="icon"><use href="#copy-icon"/></svg><span>Copy SQL</span></button>
+    </div>
+    <div class="note">Expand–contract draft · Review each phase and test on staging before running.</div>
+    <div class="result"><pre class="gutter" id="output-lines" aria-hidden="true"></pre><pre id="output" tabindex="0" aria-label="Generated migration plan"></pre></div>
+    <div id="feedback" role="status"></div>
+  </section>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>Payment Ledger &amp; AI Credit Kit</strong><p>Review the PostgreSQL ledger schema and audit queries before your next billing migration.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=postgres-lock-risk-explainer&amp;utm_content=mskxvc" target="_blank" rel="noopener noreferrer">Gumroad · $99 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="info" aria-labelledby="help-title">
+  <form method="dialog"><button aria-label="Close">×</button></form>
+  <h2 id="help-title">How it works</h2>
+  <p>Paste PostgreSQL 16 DDL or try a sample. Open a finding for lock details. SQL stays in this tab. No database connection, uploads or saved history.</p>
+  <h3>Reading the score</h3>
+  <p>The highest rule score wins. The score measures relative risk, not outage probability. Low (0–32) allows normal writes, medium (33–66) needs review, and high (67–100) signals blocking work, breaking changes or invalid transaction use.</p>
+  <p>A combined ALTER TABLE uses the strongest required lock. Locks can last until commit. Even fast metadata changes can queue behind other sessions.</p>
+  <h3>Using the plan</h3>
+  <p>Assumes ordinary tables and standard string syntax. This is a pattern checker, not a SQL validator. It cannot see data, dependencies, partitions, existing constraints or traffic. Other statements and dynamic SQL require manual review.</p>
+  <p>Use a dedicated session with autocommit. Review names, casts, concurrent writes and rollback steps. Run one phase at a time. Keep old columns until all readers have switched.</p>
+</dialog>
+</body>
+</html>

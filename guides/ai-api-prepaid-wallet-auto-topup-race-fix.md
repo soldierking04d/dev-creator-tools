@@ -2,7 +2,7 @@
 
 > Serialize the low-balance decision, reserve one pending payment and credit the wallet once when a verified success races with a retry.
 
-[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler)
+[Test Your Own CSV Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=ai-api-prepaid-wallet-auto-topup-race-fix#ledger-reconciler)
 
 ## Ten inference workers notice the same low balance
 

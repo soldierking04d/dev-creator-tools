@@ -2,7 +2,7 @@
 
 > Count staged additions, deletions and binary changes safely, including the first commit and filenames containing tabs. Reuse the same policy on a pull request in CI.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=git-pre-commit-ai-diff-size-gate#agent-auditor)
 
 ## A small fix arrives with a formatter rewrite
 

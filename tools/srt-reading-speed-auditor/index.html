@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>SRT Reading Speed Auditor | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/srt-reading-speed-auditor/">
+  <meta property="og:title" content="SRT Reading Speed Auditor | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Check SRT subtitle reading speed, overlaps, long gaps and opening timing locally. Paste captions, jump to flagged cues and copy a report. No uploads.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/srt-reading-speed-auditor/">
+  <meta name="description" content="Check SRT subtitle reading speed, overlaps, long gaps and opening timing locally. Paste captions, jump to flagged cues and copy a report. No uploads.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23101824'/%3E%3Cpath stroke='%235bedd1' stroke-width='3' d='M6 13v6m5-11v16m5-20v24m5-18v12m5-9v6'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "CueScope SRT Pacing Checker",
+    "description": "A local SRT subtitle checker for characters per second, overlaps, long gaps and first-three-second hook timing.",
+    "applicationCategory": "MultimediaApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "JavaScript enabled",
+    "isAccessibleForFree": true,
+    "offers": {"@type":"Offer","price":"0","priceCurrency":"USD"}
+  }
+  </script>
+  <script defer src="tool.js"></script>
+</head>
+<body>
+  <svg class="symbols" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="lock" viewBox="0 0 24 24"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></symbol>
+    <symbol id="help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M9.4 9a2.7 2.7 0 1 1 4.2 2.3c-1.2.8-1.6 1.2-1.6 2.2m0 3.3v.1"/></symbol>
+    <symbol id="broken" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-8 3v4m0 3v.1"/></symbol>
+    <symbol id="clean" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8.5 14.5l2.5 2.6 4.5-5"/></symbol>
+    <symbol id="wave" viewBox="0 0 24 24"><path d="M2 10v4m4-8v12m4-16v20m4-15v10m4-13v16m4-11v6"/></symbol>
+    <symbol id="fast" viewBox="0 0 24 24"><path d="M3.6 19a10 10 0 1 1 16.8 0H3.6zM12 14l4.5-5"/><circle cx="12" cy="14" r="1"/></symbol>
+    <symbol id="overlap" viewBox="0 0 24 24"><rect x="3" y="3" width="12" height="12" rx="2.5"/><rect x="9" y="9" width="12" height="12" rx="2.5"/></symbol>
+    <symbol id="gap" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="M12 6v6l4 2"/></symbol>
+    <symbol id="hook" viewBox="0 0 24 24"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></symbol>
+    <symbol id="input" viewBox="0 0 24 24"><path d="M3 5h18M3 10h13M3 15h18M3 20h10"/></symbol>
+    <symbol id="open" viewBox="0 0 24 24"><path d="M3 19V6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2M3 19l3-8h16l-3 9H5q-2 0-2-1Z"/></symbol>
+    <symbol id="clear" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15m-8 4v7m4-7v7"/></symbol>
+    <symbol id="list" viewBox="0 0 24 24"><path d="M9 5h12M9 12h12M9 19h12M3 5h1M3 12h1M3 19h1"/></symbol>
+    <symbol id="copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="12.5" height="13" rx="2"/><path d="M15 5V4a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h.5"/></symbol>
+    <symbol id="jump" viewBox="0 0 24 24"><path d="M5 19 19 5M7 5h12v12"/></symbol>
+    <symbol id="error" viewBox="0 0 24 24"><path d="M10.3 4a2 2 0 0 1 3.4 0l9 15c.5 1-.2 2-1.7 2H3c-1.5 0-2.2-1-1.7-2zM12 10v4m0 3v.2"/></symbol>
+    <symbol id="pass" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.5"/><path d="m7.5 12 3 3 6-6"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg viewBox="0 0 36 36" aria-hidden="true"><path d="M10 3H6Q3 3 3 6v5m23-8h4q3 0 3 3v5M3 25v5q0 3 3 3h4m16 0h4q3 0 3-3v-5M8 16v4m5-9v14m5-18v22m5-16v10m5-7v4"/></svg>StackCheck</a>
+      <span class="privacy"><svg><use href="#lock"/></svg>100% Local JS — Zero Server Upload</span>
+      <button class="plain" id="rules"><svg><use href="#help"/></svg>How it works</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero" aria-labelledby="title">
+      <div><h1 id="title">SRT Pacing Checker</h1>
+      <p>Check subtitle reading speed, overlaps, long gaps, and your first 3 seconds.</p></div>
+      <div class="samples">
+        <button id="load-broken"><svg><use href="#broken"/></svg>Load Broken Production Sample</button>
+        <button id="load-clean"><svg><use href="#clean"/></svg>Load Clean Sample</button>
+      </div>
+    </section>
+
+    <section class="panel overview" aria-labelledby="overview-title">
+      <div class="timeline-head">
+        <h2 id="overview-title"><svg><use href="#wave"/></svg>Pacing timeline</h2>
+        <div class="legend"><span>On pace</span><span>Fast</span><span>Overlap</span><span>Long gap</span></div>
+      </div>
+      <div class="timeline">
+        <canvas id="chart" aria-label="Subtitle pacing by time. Use the diagnostics below to navigate flagged cues."></canvas>
+        <div id="tip" hidden></div>
+      </div>
+      <div class="metrics" id="metrics" aria-label="Filter diagnostics by check"></div>
+    </section>
+
+    <div class="workspace">
+      <section class="panel source" aria-labelledby="input-title">
+        <div class="panel-head">
+          <h2 id="input-title"><svg><use href="#input"/></svg>SRT input</h2>
+          <input hidden type="file" accept=".srt,text/plain,application/x-subrip" id="file">
+          <button class="plain" id="browse"><svg><use href="#open"/></svg>Open .srt</button>
+          <button class="plain" id="reset" aria-label="Clear input" title="Clear input"><svg><use href="#clear"/></svg></button>
+        </div>
+        <div class="editor">
+          <pre id="lines" aria-hidden="true"></pre>
+          <textarea id="captions" aria-labelledby="input-title" placeholder="Paste your SRT captions here or drop a .srt file…" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        </div>
+        <div class="input-foot"><span id="stats"></span><span class="live">Live analysis</span></div>
+      </section>
+      <section class="panel results" aria-labelledby="results-title">
+        <div class="panel-head">
+          <h2 id="results-title"><svg><use href="#list"/></svg>Diagnostics <span id="count"></span></h2>
+          <button id="copy-report"><svg><use href="#copy"/></svg><span>Copy report</span></button>
+        </div>
+        <div id="filter" hidden><span></span><button class="plain" id="show-all">Show all <svg><use href="#close"/></svg></button></div>
+        <div id="issues" tabindex="0" aria-label="Diagnostic results"></div>
+        <span class="sr" id="status" role="status"></span>
+      </section>
+    </div>
+    <noscript>Enable JavaScript in your browser to analyze captions locally.</noscript>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>Short Video Starter Kit</strong><p>Check the opening hook and export settings with the free checklist or the full $19 kit.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=srt-reading-speed-auditor&amp;utm_content=xrsiz" target="_blank" rel="noopener noreferrer">Gumroad · $0+ / $19 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="guide" aria-labelledby="guide-title">
+    <form method="dialog"><h2 id="guide-title">How it works</h2><button class="plain" aria-label="Close"><svg><use href="#close"/></svg></button></form>
+    <p>Replace the sample with SRT text or open a local UTF-8 file. Select a check to filter the list. Click a finding or the timeline to select its source.</p>
+    <dl>
+      <dt>Fast cues · over 20 CPS</dt><dd>Visible characters per second, including spaces and punctuation. Common formatting tags are ignored and line breaks count as one space.</dd>
+      <dt>Overlaps</dt><dd>A cue starts before an earlier cue ends. Touching boundaries are fine. Each incoming cue counts once.</dd>
+      <dt>Long gaps · over 4.5 seconds</dt><dd>Time without subtitles between cues, measured from the latest end so far. Check intentional pauses against the video.</dd>
+      <dt>3-second hook</dt><dd>Weak if captions start after 1 second or cover less than 1.5 seconds of the first 3. This checks timing only. Overlapping time counts once.</dd>
+    </dl>
+    <p>Timeline bars illustrate text rhythm using word length and reading speed. No audio is analyzed. Files and text stay in this tab. Copy report includes all findings, even when filtered.</p>
+  </dialog>
+  <dialog id="manual"><form method="dialog"><h2>Copy report manually</h2><button class="plain" aria-label="Close"><svg><use href="#close"/></svg></button></form><textarea readonly aria-label="Report"></textarea></dialog>
+</body>
+</html>

@@ -1,7 +1,7 @@
-<?xml version="1.0" encoding="UTF-8"?>
+<?xml version='1.0' encoding='UTF-8'?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/</loc></url>
-  <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/index.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/agents-md-codex-claude-shared-config.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/ai-agent-pre-completion-test-gate.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/ai-api-prepaid-wallet-auto-topup-race-fix.html</loc></url>
@@ -101,6 +101,9 @@
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-a.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-b.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p03-c.html</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p23-a.html</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p23-b.html</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgres-double-entry-ledger-p23-c.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/postgresql-advisory-locks-vs-select-for-update.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-credit-wallet-race-conditions-sql.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/prevent-ai-test-mock-cheating.html</loc></url>
@@ -152,4 +155,12 @@
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/vibe-coding-production-refactor-checklist.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-0-3s-hook-retention-formula.html</loc></url>
   <url><loc>https://soldierking04d.github.io/dev-creator-tools/guides/youtube-shorts-loop-seam-waveform-match.html</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/ai-token-margin-calculator/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/cron-systemd-launchd-generator/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/ffmpeg-command-builder/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/gumroad-utm-funnel-calculator/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/mcp-config-security-linter/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/postgres-lock-risk-explainer/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/srt-reading-speed-auditor/</loc></url>
+  <url><loc>https://soldierking04d.github.io/dev-creator-tools/tools/stripe-webhook-state-simulator/</loc></url>
 </urlset>

@@ -2,7 +2,7 @@
 
 > Use a deliberate mutation, a real SQLite constraint and an observable balance to find tests that only verify their own mocks.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=prevent-ai-test-mock-cheating#agent-auditor)
 
 ## A duplicate refund survives a green suite
 

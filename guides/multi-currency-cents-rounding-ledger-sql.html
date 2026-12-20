@@ -16,6 +16,7 @@
 <meta property="og:image" content="https://soldierking04d.github.io/dev-creator-tools/layers.svg">
 <link rel="icon" href="../mark.svg">
 <link rel="stylesheet" href="../styles.css">
+<script defer src="../attribution.js"></script>
 <script defer src="../app.js"></script>
 <script type="application/ld+json">{
   "@context": "https://schema.org",
@@ -69,12 +70,12 @@
 }</script>
 </head>
 <body>
-<header><nav class="wrap"><a class="brand" href="../index.html"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
-<a href="index.html"><i data-icon="book"></i>Guides <small>42</small></a>
+<header><nav class="wrap"><a class="brand" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=multi-currency-cents-rounding-ledger-sql"><img src="../mark.svg" width="32" height="32" alt="">StackCheck</a>
+<a href="index.html"><i data-icon="book"></i>Guides <small>153</small></a>
 <a href="https://github.com/soldierking04d"><i data-icon="github"></i>GitHub</a></nav></header>
 <main><article><a href="index.html#ledger">Payments &amp; AI-credit billing</a>
 <h1>Allocate rounding cents in a multi-currency PostgreSQL ledger</h1><p class="lead">Split signed invoice totals across lines without losing a minor unit. Compare USD, JPY and three-decimal accounting amounts with a deterministic remainder rule.</p>
-<a class="banner" href="../index.html#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
+<a class="banner" href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=multi-currency-cents-rounding-ledger-sql#ledger-reconciler">Test Your Own CSV Instantly in Browser — Free, Zero Login</a>
 <h2>Three equal lines cannot all receive the same cent</h2>
 <p>A one dollar adjustment belongs equally to three order lines. Rounding the individual shares to thirty three cents yields a total of ninety nine. An engineer fixes the discrepancy by adding a penny to the last row returned by the database. The report balances until a different query plan changes which row comes last. A subsequent refund reverses a different allocation.</p>
 <p>Decide which total is authoritative. For an imported invoice, preserve the provider’s signed integer amount in its stated unit. For an internally priced invoice, specify whether the contract rounds each line or the aggregate and how it handles a half unit. These policies can yield different correct totals. The allocation below begins after that decision has already been made.</p>
@@ -139,7 +140,7 @@ FROM allocated ORDER BY doc,currency,line;</code></pre></div>
 <li><a href="detect-zombie-subscriptions-webhook-drift.html">Detect zombie subscriptions after missed or reordered webhooks</a></li>
 <li><a href="ai-api-prepaid-wallet-auto-topup-race-fix.html">Fix concurrent auto top-ups in a prepaid AI API wallet</a></li>
 </ul></article></main>
-<footer class="wrap"><a href="../index.html">Free browser tools</a><a href="index.html">All engineering guides</a>
+<footer class="wrap"><a href="../index.html?utm_source=gh_pages&amp;utm_medium=pseo_batch2&amp;utm_campaign=multi-currency-cents-rounding-ledger-sql">Free browser tools</a><a href="index.html">All engineering guides</a>
 <a href="https://x.com/soldierking04d">@soldierking04d on X</a></footer>
 </body>
 </html>

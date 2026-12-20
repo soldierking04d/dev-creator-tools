@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="x-dns-prefetch-control" content="off">
+  <title>MCP Config Security Linter | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/mcp-config-security-linter/">
+  <meta property="og:title" content="MCP Config Security Linter | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Check Claude Desktop and MCP server JSON for exposed credentials, root mounts and wildcard shell access. Audit locally and copy a redacted report.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/mcp-config-security-linter/">
+  <meta name="description" content="Check Claude Desktop and MCP server JSON for exposed credentials, root mounts and wildcard shell access. Audit locally and copy a redacted report.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%234b95ff' d='M12 1 2 5v7q0 7 10 11 10-4 10-11V5Z'/%3E%3Cpath fill='none' stroke='white' stroke-width='2' d='m6 11 4 4 7-7'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "MCP Config Security Linter",
+    "applicationCategory": "DeveloperApplication",
+    "operatingSystem": "Any",
+    "browserRequirements": "JavaScript enabled",
+    "description": "A local static checker for credential leaks, root filesystem mounts and unrestricted commands in MCP server configurations.",
+    "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"}
+  }
+  </script>
+  <script src="tool.js" defer></script>
+</head>
+<body>
+  <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="shield" viewBox="0 0 24 24"><path d="m12 2 8.5 3.5V12q-.5 6-8.5 10-8-4-8.5-10V5.5Z"/><path d="m8.5 11.5 2.5 2.6 4.8-5"/></symbol>
+    <symbol id="book" viewBox="0 0 24 24"><path d="M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14"/></symbol>
+    <symbol id="braces" viewBox="0 0 24 24"><path d="M9 3H7q-2 0-2 2v4q0 3-3 3 3 0 3 3v4q0 2 2 2h2m6-18h2q2 0 2 2v4q0 3 3 3-3 0-3 3v4q0 2-2 2h-2"/></symbol>
+    <symbol id="formatIcon" viewBox="0 0 24 24"><path d="M3 5h18M8 10h11M8 15h9M3 20h18"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18m-16 0 1 15h12l1-15m-10 0V3h6v3m-5 4v7m4-7v7"/></symbol>
+    <symbol id="flask" viewBox="0 0 24 24"><path d="M9 3h6m-5 0v7L3.7 19A1.4 1.4 0 0 0 5 21h14a1.4 1.4 0 0 0 1.3-2L14 10V3M7 15h10"/></symbol>
+    <symbol id="check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+    <symbol id="pulse" viewBox="0 0 24 24"><path d="M1 12h5l4-9 4 18 4-9h5"/></symbol>
+    <symbol id="copyIcon" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M15 5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v8q0 2 2 2"/></symbol>
+    <symbol id="key" viewBox="0 0 24 24"><path d="M14 14a6 6 0 1 0-4-4l-8 8v4h5v-3h3v-2z"/><circle cx="16.5" cy="7.5" r="1"/></symbol>
+    <symbol id="folder" viewBox="0 0 24 24"><path d="M3 19V5q0-1 1-1h6l3 3h7q1 0 1 1v11q0 1-1 1H4q-1 0-1-1ZM3 10h18"/></symbol>
+    <symbol id="shell" viewBox="0 0 24 24"><path d="m4 6 6 6-6 6m9 0h7"/></symbol>
+    <symbol id="box" viewBox="0 0 24 24"><path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12L3 7m9 5 9-5m-13.5-2.5 9 5"/></symbol>
+    <symbol id="down" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+    <symbol id="arrow" viewBox="0 0 24 24"><path d="M5 19 19 5M6 5h13v13"/></symbol>
+    <symbol id="close" viewBox="0 0 24 24"><path d="m6 6 12 12M6 18 18 6"/></symbol>
+    <symbol id="info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5m0-9v.5"/></symbol>
+  </svg>
+  <header>
+    <div class="wrap top">
+      <a class="brand" href="../../index.html#tools" aria-label="StackCheck tools directory"><svg viewBox="0 0 36 40" width="32" height="36" aria-hidden="true">
+          <path fill="#418dff" d="M18 1 34 7v12c0 9-9 16-16 20C11 35 2 28 2 19V7Z"/>
+          <path fill="#2467ea" d="M18 1 34 7v12c0 9-9 16-16 20Z"/>
+          <path d="m14 13-6 6 6 6m8-12 6 6-6 6" fill="none" stroke="white" stroke-width="3" stroke-linejoin="round"/>
+        </svg>StackCheck</a>
+      <span class="privacy"><svg class="icon"><use href="#shield"/></svg>100% Local JS — Zero Server Upload</span>
+      <button id="guide"><svg class="icon"><use href="#book"/></svg>Rule guide</button>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="hero">
+      <div>
+        <h1>MCP Config Security Linter</h1>
+        <p>Paste MCP JSON to flag hardcoded secrets, root mounts, and wildcard shell access.</p>
+      </div>
+      <svg class="circuit" viewBox="0 0 470 168" fill="none" aria-hidden="true">
+        <defs>
+          <pattern id="dots" width="15" height="15" patternUnits="userSpaceOnUse"><circle cx="4" cy="4" r="1" fill="#4375ac" opacity=".45"/></pattern>
+          <linearGradient id="face" x2=".85" y2="1"><stop stop-color="#21549b"/><stop offset="1" stop-color="#0f2247"/></linearGradient>
+          <linearGradient id="edge"><stop stop-color="#153e83"/><stop offset=".5" stop-color="#236bf1"/><stop offset=".51" stop-color="#1242a5"/><stop offset="1" stop-color="#102f68"/></linearGradient>
+          <linearGradient id="glass" x2=".9" y2="1"><stop stop-color="#82d5ff"/><stop offset=".42" stop-color="#388bff"/><stop offset="1" stop-color="#1644c8"/></linearGradient>
+          <radialGradient id="halo"><stop stop-color="#176af6" stop-opacity=".46"/><stop offset="1" stop-color="#237dff" stop-opacity="0"/></radialGradient>
+          <g id="layer" stroke-linejoin="round">
+            <path d="m-75 0 75-35 75 35v10L0 46l-75-36Z" fill="url(#edge)" stroke="#438cff"/>
+            <path d="m-75 0 75-36L75 0 0 36Z" fill="url(#face)" stroke="#62b6ff"/>
+            <path d="m-60 0 60-29L60 0 0 29Z" stroke="#519aff" opacity=".65"/>
+            <path d="m-62 11 3 1.5m4 2 3 1.5m4 2 3 1.5" stroke="#87e7ff" stroke-width="2.5"/>
+          </g>
+        </defs>
+        <path fill="url(#dots)" d="M0 0h470v168H0z"/>
+        <ellipse cx="276" cy="92" rx="181" ry="87" fill="url(#halo)"/>
+        <g stroke="#2e6fd3" opacity=".72">
+          <path d="M0 78h91l48 27h73m-199 9h105l45 25h41l34-19m-191-73h91l47 26h44M142 21l62 35h28M360 89h45l48-28h17m-144 8h37l55-32h52m-135 75h61l34 19h40M309 123l60 33h69M161 82h-37l-30-17H48"/>
+          <path d="M344 99h87l28-16M208 96h-56L73 51M316 49l36-20h29"/>
+        </g>
+        <g fill="#65c1ff" stroke="#2358b5" stroke-width="2"><circle cx="91" cy="78" r="3.6"/><circle cx="163" cy="139" r="3"/><circle cx="204" cy="56" r="3"/><circle cx="396" cy="112" r="3.5"/><circle cx="418" cy="37" r="3"/><circle cx="352" cy="29" r="3"/><circle cx="431" cy="99" r="3"/><circle cx="138" cy="47" r="3"/></g>
+        <use href="#layer" x="280" y="109"/><use href="#layer" x="280" y="92"/><use href="#layer" x="280" y="75"/>
+        <path d="m280 12 39 14v31c0 24-24 43-39 50-15-7-39-26-39-50V26Z" fill="url(#glass)" stroke="#9ce4ff" stroke-width="2.5"/>
+        <path d="m280 19 32 12v26q0 24-32 43Z" fill="#1852d9" opacity=".68"/>
+        <path d="m280 19 32 12v26q0 24-32 43-32-19-32-43V31Z" stroke="#c3edff" opacity=".65"/>
+        <path d="m262 56 12 12 24-26" stroke="white" stroke-width="7.5" stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+    </section>
+    <noscript>Enable JavaScript to run this audit locally.</noscript>
+    <div class="workspace">
+      <section class="panel source">
+        <div class="bar">
+          <h2><svg class="icon"><use href="#braces"/></svg>Configuration</h2>
+          <button id="format"><svg class="icon"><use href="#formatIcon"/></svg>Format</button>
+          <button id="clear" aria-label="Clear configuration" title="Clear configuration"><svg class="icon"><use href="#trash"/></svg></button>
+        </div>
+        <div class="samples">
+          <button id="broken"><svg class="icon"><use href="#flask"/></svg>Load Broken Production Sample</button>
+          <button id="clean"><svg class="icon"><use href="#shield"/></svg>Load Clean Sample</button>
+        </div>
+        <div class="editor">
+          <div class="gutter" aria-hidden="true"><div id="numbers"></div></div>
+          <div class="viewport" aria-hidden="true"><pre id="highlight"></pre></div>
+          <textarea id="input" aria-label="MCP JSON configuration" wrap="off" spellcheck="false" autocomplete="off" autocapitalize="off" autocorrect="off" placeholder="Paste claude_desktop_config.json or mcp.json here…"></textarea>
+        </div>
+        <div class="status"><span id="validation"></span><span id="metadata"></span></div>
+      </section>
+      <section class="panel results">
+        <div class="bar">
+          <h2><svg class="icon"><use href="#pulse"/></svg>Audit results</h2>
+          <button id="copy" title="Copy a report without configuration values"><svg class="icon"><use href="#copyIcon"/></svg><span>Copy report</span></button>
+        </div>
+        <div class="score" id="score">
+          <div class="dial">
+            <svg viewBox="0 0 108 108" aria-hidden="true"><circle cx="54" cy="54" r="47"/><circle id="arc" cx="54" cy="54" r="47" pathLength="100"/></svg>
+            <strong id="points"></strong><small>/ 100</small>
+          </div>
+          <div aria-live="polite"><div class="eyebrow">Risk score</div><h3 id="level"></h3><p id="summary"></p></div>
+        </div>
+        <div id="filters" role="group" aria-label="Filter findings"></div>
+        <div id="findings"></div>
+        <div class="hint"><svg class="icon"><use href="#info"/></svg><span id="help">Select a finding to see the affected line and fix.</span></div>
+      </section>
+    </div>
+    <aside class="tool-offer" aria-label="Related product">
+      <div><strong>Agent WAL Kit</strong><p>Capture the fixes in your agent rules. Start with the free handoff templates or get the full $19 kit.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=mcp-config-security-linter&amp;utm_content=wahvap" target="_blank" rel="noopener noreferrer">Gumroad · $0+ / $19 ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+
+  <dialog id="rules" aria-labelledby="guideTitle">
+    <div class="bar"><h2 id="guideTitle"><svg class="icon"><use href="#book"/></svg>Rule guide</h2><button id="dismiss" aria-label="Close guide"><svg class="icon"><use href="#close"/></svg></button></div>
+    <div class="guideText">
+      <p>Paste the contents of <code>claude_desktop_config.json</code> or <code>mcp.json</code> into the editor. The audit runs on every edit.</p>
+      <div id="ruleList"></div>
+      <p>Each critical finding adds 25 points. Each warning adds 15. The score caps at 100. Any critical finding means high risk. Warnings alone mean review needed.</p>
+      <p>Static checks can miss risks. This tool never runs commands, resolves variables, or connects to servers. The editor displays your original text. Copied reports omit values and custom names. Clear the editor when done.</p>
+    </div>
+  </dialog>
+  <div role="status" id="toast" hidden></div>
+</body>
+</html>

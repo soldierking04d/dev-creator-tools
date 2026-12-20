@@ -149,6 +149,12 @@ footer{border-top:1px solid var(--line);font-size:.85rem;color:var(--mute);paddi
     }
   ]
 }</script>
+
+<meta property="og:title" content="Git worktree subagents: stop configuration leaking across workers">
+<meta property="og:description" content="Reproduce Git configuration leaking across parallel agent worktrees, isolate each worker’s profile and detect command-level overrides before a job starts.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/guides/ai-coding-context-p03-c.html">
+<script defer src="../attribution.js"></script>
 </head>
 <body id="top">
 <a class="skip" href="#article">Skip to article</a>
@@ -247,7 +253,7 @@ JS
 </article>
 <section id="tools"><div class="mini">Tool directory</div><h2>Tools and starter kits</h2>
 <p>The experiment is self-contained. StackCheck runs in your browser. The four optional kits open on Gumroad.</p>
-<div class="resources"><a href="https://soldierking04d.github.io/dev-creator-tools/?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_auditor"><span>Open StackCheck<small>Browser tools for checking agent rules, exports and ledgers.</small></span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_wahvap"><span>Agent memory kit<small>Rules and handoff templates for coding agents.</small></span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_xrsiz"><span>Video export kit<small>FFmpeg export checks and hook pacing.</small></span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_ayazln"><span>ShortForge CLI<small>Short-video preflight and hook analysis.</small></span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_mskxvc"><span>Payment ledger kit<small>Webhook idempotency and AI credit billing.</small></span></a></div></section>
+<div class="resources"><a href="../index.html?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_auditor#agent-auditor"><span>Open StackCheck<small>Browser tools for checking agent rules, exports and ledgers.</small></span></a><a href="https://soldierking8.gumroad.com/l/wahvap?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_wahvap"><span>Agent memory kit<small>Rules and handoff templates for coding agents.</small></span></a><a href="https://soldierking8.gumroad.com/l/xrsiz?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_xrsiz"><span>Video export kit<small>FFmpeg export checks and hook pacing.</small></span></a><a href="https://soldierking8.gumroad.com/l/ayazln?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_ayazln"><span>ShortForge CLI<small>Short-video preflight and hook analysis.</small></span></a><a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=engineering_guides&amp;utm_medium=referral&amp;utm_campaign=ai_coding_context_p03&amp;utm_content=ai-coding-context-p03-c_mskxvc"><span>Payment ledger kit<small>Webhook idempotency and AI credit billing.</small></span></a></div></section>
 </main></div>
 <footer><div class="wrap"><span>StackCheck / Worktree subagents</span><a href="#top">Back to top ↑</a></div></footer>
 <script>const buttons = document.querySelectorAll('button[data-copy]');

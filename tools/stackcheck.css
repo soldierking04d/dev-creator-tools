@@ -1,0 +1,53 @@
+/* Shared navigation and related product links for the standalone tools. */
+header a.brand {
+  color: inherit;
+  text-decoration: none;
+}
+header a.brand:hover { color: #afcfff }
+.tool-offer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 15px;
+  margin-top: 24px;
+  padding: 18px 22px;
+  border: 1px solid #2b4973;
+  border-radius: 14px;
+  background: linear-gradient(105deg, #132440, #101a2d);
+  color: #f1f5fc;
+  line-height: 1.5;
+}
+.tool-offer div { flex: 1 1 320px }
+.tool-offer strong { font-size: 16px }
+.tool-offer p { margin: 4px 0 0; color: #b7c5da; font-size: 14px }
+.tool-offer a {
+  display: block;
+  border: 1px solid #5683ff;
+  border-radius: 9px;
+  padding: 11px 17px;
+  background: #2b5dd8;
+  color: white;
+  text-decoration: none;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+}
+.tool-offer a:hover { background: #204bbc; color: white }
+footer.tool-footer {
+  display: flex;
+  gap: 12px 26px;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  margin: 0 auto;
+  padding: 24px 0 35px;
+  border: 0;
+}
+footer.tool-footer a { color: #afcfff; text-decoration: none; font-size: 14px }
+footer.tool-footer a:hover { text-decoration: underline; text-underline-offset: 4px }
+a:focus-visible { outline: 2px solid #91baff; outline-offset: 4px }
+@media (max-width: 600px) {
+  .tool-offer { padding: 16px }
+  .tool-offer a { width: 100% }
+}

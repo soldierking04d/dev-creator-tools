@@ -2,7 +2,7 @@
 
 > Turn a working workshop signup demo into a testable service that handles concurrent reservations, retries and safe rollout.
 
-[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html#agent-auditor)
+[Test Your Own Config Instantly in Browser — Free, Zero Login](https://soldierking04d.github.io/dev-creator-tools/index.html?utm_source=gh_pages&utm_medium=pseo_batch2&utm_campaign=vibe-coding-production-refactor-checklist#agent-auditor)
 
 ## Start with two people clicking the same seat
 
