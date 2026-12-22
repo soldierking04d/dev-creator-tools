@@ -43,7 +43,7 @@ PER_TOPIC = 14
 TABS = ["agent-auditor", "video-preflight", "ledger-reconciler"]
 SKUS = ["wahvap", "ayazln", "mskxvc"]
 TOOLS = {
-    "mcp-config-security-linter": "wahvap", "ai-token-margin-calculator": "mskxvc",
+    "mcp-config-security-linter": "cmhntu", "ai-token-margin-calculator": "mskxvc",
     "postgres-lock-risk-explainer": "mskxvc", "stripe-webhook-state-simulator": "mskxvc",
     "gumroad-utm-funnel-calculator": "xrsiz", "ffmpeg-command-builder": "ayazln",
     "srt-reading-speed-auditor": "xrsiz", "cron-systemd-launchd-generator": "wahvap",
