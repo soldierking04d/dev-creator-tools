@@ -128,7 +128,7 @@ def check_link(name, link, pages):
     if parsed.scheme or parsed.netloc:
         check(parsed.scheme == "https" and parsed.hostname and not parsed.username, f"{name}: unexpected URL {link}")
         if parsed.hostname == STORE:
-            check(parsed.path in {"/l/" + sku for sku in (*SKUS, "xrsiz", "rsnbrb")}, f"{name}: unknown SKU")
+            check(parsed.path in {"/l/" + sku for sku in (*SKUS, "xrsiz", "rsnbrb", "cmhntu")}, f"{name}: unknown SKU")
         if parsed.hostname in {"soldierking8.gumroad.com", "payhip.com"} or (
             parsed.hostname == "github.com" and parsed.path.startswith("/soldierking04d/")):
             q = parse_qs(parsed.query, keep_blank_values=True)
