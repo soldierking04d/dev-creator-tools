@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'self'; script-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Amazon FBA Stock Checker (SellerRadar StockSpy MV3) | StackCheck</title>
+  <link rel="canonical" href="https://soldierking04d.github.io/dev-creator-tools/tools/amazon-fba-stock-checker/">
+  <meta property="og:title" content="Amazon FBA Stock Checker (SellerRadar StockSpy MV3) | StackCheck">
+  <meta property="og:type" content="website">
+  <meta property="og:description" content="Inspect real Amazon FBA and FBM competitor stock counts and 7-day sales velocity across 8 marketplaces with zero cart pollution. Free Chrome MV3 extension download.">
+  <meta property="og:url" content="https://soldierking04d.github.io/dev-creator-tools/tools/amazon-fba-stock-checker/">
+  <meta name="description" content="Inspect real Amazon FBA and FBM competitor stock counts and 7-day sales velocity across 8 marketplaces with zero cart pollution. Free Chrome MV3 extension download.">
+  <link rel="stylesheet" href="../stackcheck.css">
+  <link rel="stylesheet" href="styles.css">
+  <script defer src="../../attribution.js"></script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebApplication",
+    "name": "SellerRadar StockSpy (MV3)",
+    "description": "Chrome Manifest V3 extension that inspects Amazon FBA/FBM competitor stock counts and restock-filtered daily sales velocity across 8 marketplaces with zero cart pollution.",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Chrome, Edge, Brave",
+    "isAccessibleForFree": true,
+    "offers": [
+      {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
+      {"@type": "Offer", "price": "19", "priceCurrency": "USD"}
+    ]
+  }
+  </script>
+  <script defer src="tool.js"></script>
+</head>
+<body>
+  <header>
+    <div class="wrap nav">
+      <a class="brand" href="../../index.html#tools">← StackCheck Tools</a>
+      <span class="privacy">Zero Cart Pollution · Chrome MV3</span>
+    </div>
+  </header>
+  <main class="wrap">
+    <section class="sr-hero">
+      <span class="sr-pill">8 AMAZON MARKETPLACES · US · JP · UK · DE · CA · FR · IT · ES</span>
+      <h1>SellerRadar StockSpy (MV3)<br><span>Real FBA &amp; FBM Competitor Stock Counts</span></h1>
+      <p class="sr-lead">The old 999 cart trick stopped working. SellerRadar probes Amazon's stateless All-Offers endpoint (<code>credentials: omit</code>) right below the Buy Box, tracks local stock snapshots, and filters out <code>+100</code> restock jumps to estimate daily sales velocity.</p>
+      <div class="sr-cta-row">
+        <a class="sr-btn-primary" href="../../downloads/SellerRadar-StockSpy-MV3-Free-v1.0.0.zip" download>Download Free MV3 Extension (.zip · 2 ASINs)</a>
+        <a class="sr-btn-gold" id="buy-pro-link" href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=amazon-fba-stock-checker&amp;utm_content=sellerradar_pro" target="_blank" rel="noopener noreferrer">Get SellerRadar Pro · $19 Lifetime (100 ASINs)</a>
+      </div>
+    </section>
+
+    <section class="sr-panel">
+      <div class="sr-panel-head">
+        <h2>Interactive AOD Stock &amp; Velocity Preview</h2>
+        <select id="market-pick" aria-label="Choose marketplace sample">
+          <option value="us">amazon.com (US) · B0CX23V9KQ</option>
+          <option value="jp">amazon.co.jp (JP) · B09Y8K4M1P</option>
+          <option value="de">amazon.de (DE) · B0B7M2L6QX</option>
+        </select>
+      </div>
+      <p class="sr-muted">Simulated local preview of what SellerRadar renders below the Buy Box. No external requests are made from this page.</p>
+      <div class="sr-table-wrap">
+        <table class="sr-table">
+          <thead>
+            <tr><th>Seller</th><th>Fulfillment</th><th>Price</th><th>Live Stock</th><th>7-Day Velocity</th><th>Restock Filter</th></tr>
+          </thead>
+          <tbody id="preview-rows"></tbody>
+        </table>
+      </div>
+      <div class="sr-summary" id="preview-summary"></div>
+    </section>
+
+    <section class="sr-grid">
+      <div class="sr-card">
+        <h3>Install in 30 Seconds</h3>
+        <ol>
+          <li>Download and unzip <code>SellerRadar-StockSpy-MV3-Free-v1.0.0.zip</code>.</li>
+          <li>Open <code>chrome://extensions</code> and enable <strong>Developer mode</strong>.</li>
+          <li>Click <strong>Load unpacked</strong> and pick the unzipped folder.</li>
+          <li>Open any supported Amazon product page to view FBA/FBM counts below the Buy Box.</li>
+        </ol>
+      </div>
+      <div class="sr-card">
+        <h3>Free vs Pro ($19 One-Time)</h3>
+        <ul>
+          <li><strong>Free Tier ($0):</strong> Instant Buy-Box AOD stock counts across 8 marketplaces + track up to 2 competitor ASINs.</li>
+          <li><strong>Pro Tier ($19 Lifetime):</strong> Track up to 100 ASINs locally, unlock 7-day sales velocity with <code>+100</code> restock-jump filtering, and activate offline with your <code>SR-PRO-XXXX-XXXX</code> key.</li>
+        </ul>
+      </div>
+    </section>
+
+    <aside class="tool-offer">
+      <div><strong>No Monthly Subscription · Own the Extension Forever</strong><p>Includes MV3 extension package, installation guide, and local Pro license key.</p></div>
+      <a href="https://soldierking8.gumroad.com/l/mskxvc?utm_source=gh_pages&amp;utm_medium=interactive_tool&amp;utm_campaign=amazon-fba-stock-checker&amp;utm_content=sellerradar_footer" target="_blank" rel="noopener noreferrer">View on Gumroad ↗</a>
+    </aside>
+  </main>
+  <footer class="wrap tool-footer">
+    <a href="../../index.html#tools">← All tools</a>
+    <a href="../../guides/index.html">Engineering guides</a>
+  </footer>
+</body>
+</html>

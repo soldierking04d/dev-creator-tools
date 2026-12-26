@@ -47,6 +47,7 @@ TOOLS = {
     "postgres-lock-risk-explainer": "mskxvc", "stripe-webhook-state-simulator": "mskxvc",
     "gumroad-utm-funnel-calculator": "xrsiz", "ffmpeg-command-builder": "ayazln",
     "srt-reading-speed-auditor": "xrsiz", "cron-systemd-launchd-generator": "wahvap",
+    "amazon-fba-stock-checker": "mskxvc",
 }
 BATCH23 = {f"postgres-double-entry-ledger-p23-{part}": "pg23_" + campaign
            for part, campaign in zip("abc", ("job", "lock", "payout"))}

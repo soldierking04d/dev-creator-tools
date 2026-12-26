@@ -1,6 +1,6 @@
 # StackCheck
 
-> 11 free browser tools for developers and video creators. Inputs stay in the browser.
+> 12 free browser tools for developers, Amazon sellers and video creators. Inputs stay in the browser.
 
 Base URL: https://soldierking04d.github.io/dev-creator-tools/
 
@@ -10,6 +10,7 @@ Base URL: https://soldierking04d.github.io/dev-creator-tools/
 - [Video Preflight](https://soldierking04d.github.io/dev-creator-tools/index.html#video-preflight): Review your spoken hook, export settings and loudness. Copy an FFmpeg command.
 - [Ledger Reconciler](https://soldierking04d.github.io/dev-creator-tools/index.html#ledger-reconciler): Compare normalized USD charge and order CSVs for duplicate credits, orphans and balance drift.
 - [AI Token Margin Calculator | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/ai-token-margin-calculator/): Compare monthly AI subscription revenue with p50, p95 and p99 LLM and MCP context costs. Estimate gross margins and a monthly hard credit cap locally.
+- [Amazon FBA Stock Checker | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/amazon-fba-stock-checker/): Inspect real Amazon FBA and FBM competitor stock counts and 7-day sales velocity across 8 marketplaces with zero cart pollution (SellerRadar StockSpy MV3).
 - [Cron, systemd & launchd Generator | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/cron-systemd-launchd-generator/): Build and check five-field cron expressions, macOS launchd XML plists and Linux systemd timer and service files. Preview the next five runs offline.
 - [FFmpeg Command Builder | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/ffmpeg-command-builder/): Build a local FFmpeg command for vertical video with loudnorm, constant frame rate, safe framing, BT.709 and metadata removal. No uploads.
 - [Gumroad Funnel Calculator & UTM Builder | StackCheck](https://soldierking04d.github.io/dev-creator-tools/tools/gumroad-utm-funnel-calculator/): Forecast a digital product funnel from impressions to pay-what-you-want email leads and discounted Pro sales. Build clean UTM links for multiple channels locally.
