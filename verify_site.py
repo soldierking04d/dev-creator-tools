@@ -47,7 +47,7 @@ TOOLS = {
     "postgres-lock-risk-explainer": "mskxvc", "stripe-webhook-state-simulator": "mskxvc",
     "gumroad-utm-funnel-calculator": "xrsiz", "ffmpeg-command-builder": "ayazln",
     "srt-reading-speed-auditor": "xrsiz", "cron-systemd-launchd-generator": "wahvap",
-    "amazon-fba-stock-checker": "mskxvc",
+    "amazon-fba-stock-checker": "kfsdzt",
 }
 BATCH23 = {f"postgres-double-entry-ledger-p23-{part}": "pg23_" + campaign
            for part, campaign in zip("abc", ("job", "lock", "payout"))}
@@ -129,7 +129,7 @@ def check_link(name, link, pages):
     if parsed.scheme or parsed.netloc:
         check(parsed.scheme == "https" and parsed.hostname and not parsed.username, f"{name}: unexpected URL {link}")
         if parsed.hostname == STORE:
-            check(parsed.path in {"/l/" + sku for sku in (*SKUS, "xrsiz", "rsnbrb", "cmhntu")}, f"{name}: unknown SKU")
+            check(parsed.path in {"/l/" + sku for sku in (*SKUS, "xrsiz", "rsnbrb", "cmhntu", "kfsdzt")}, f"{name}: unknown SKU")
         if parsed.hostname in {"soldierking8.gumroad.com", "payhip.com"} or (
             parsed.hostname == "github.com" and parsed.path.startswith("/soldierking04d/")):
             q = parse_qs(parsed.query, keep_blank_values=True)
